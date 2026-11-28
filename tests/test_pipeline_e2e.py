@@ -1,0 +1,347 @@
+"""End-to-end tests of the one command line of B4, with stubs and a fake server.
+
+Every input wav is synthetic, made here from a tone and silence: no recording
+of a person is in the repo or in the test. Every request of the loop goes to
+the loopback fake of :mod:`fake_llm`, so no test reaches the network.
+"""
+
+import logging
+import os
+import re
+import socket
+import subprocess
+import sys
+import wave
+
+import numpy as np
+import pytest
+
+import fake_llm
+from hybrid_voice_kit.pipeline import __main__ as cli
+from hybrid_voice_kit.pipeline import audio_io, core, stubs
+
+OPEN_QUESTION = "quantos dias tem um ano"
+"""An open question with no proper noun, so no place, person or brand is named."""
+
+LOCAL_REQUEST = "coloca um timer de cinco minutos"
+MODEL = "modelo-de-teste"
+
+PROXY_VARIABLES = (
+    "HTTP_PROXY",
+    "http_proxy",
+    "HTTPS_PROXY",
+    "https_proxy",
+    "ALL_PROXY",
+    "all_proxy",
+    "NO_PROXY",
+    "no_proxy",
+)
+
+STAGE_LINE = re.compile(r"(?:^|\s)stage=(\w+) ms=(\d+\.\d+)$")
+ROUTE_LINE = re.compile(r"(?:^|\s)route=(\w+) total_ms=(\d+\.\d+)$")
+
+
+def _write_input(path, *, tone_s=0.4, silence_s=0.3, rate=audio_io.SAMPLE_RATE):
+    """Write a synthetic wav: a tone, then silence, at ``rate`` mono 16-bit."""
+    times = np.arange(int(rate * tone_s), dtype=np.float64) / rate
+    tone = 0.3 * np.sin(2.0 * np.pi * 220.0 * times)
+    silence = np.zeros(int(rate * silence_s), dtype=np.float64)
+    samples = np.concatenate([tone, silence]).astype(np.float32)
+    return audio_io.write_wav(path, samples)
+
+
+def _environment():
+    """The test environment, with every proxy variable and the key removed."""
+    return {
+        name: value
+        for name, value in os.environ.items()
+        if name.lower() not in {variable.lower() for variable in PROXY_VARIABLES}
+        and name != "HVK_LLM_API_KEY"
+    }
+
+
+def _run_cli(tmp_path, transcript, *, server_url, extra=(), write_transcript=True):
+    """Run the CLI as a subprocess and return ``(completed, out_path)``."""
+    in_path = _write_input(tmp_path / "entrada.wav")
+    if write_transcript:
+        in_path.with_suffix(".txt").write_text(transcript + "\n", encoding="utf-8")
+    out_path = tmp_path / "saida.wav"
+    command = [
+        sys.executable,
+        "-m",
+        "hybrid_voice_kit.pipeline",
+        "--in",
+        str(in_path),
+        "--out",
+        str(out_path),
+        "--server-url",
+        server_url,
+        "--server-model",
+        MODEL,
+        *extra,
+    ]
+    completed = subprocess.run(
+        command, capture_output=True, text=True, timeout=120, env=_environment(), check=False
+    )
+    return completed, out_path
+
+
+def _stage_lines(stderr):
+    """Return the ``(name, milliseconds)`` pairs and the route line of a log."""
+    stages = []
+    route = None
+    for line in stderr.splitlines():
+        stage = STAGE_LINE.search(line)
+        if stage:
+            stages.append((stage.group(1), float(stage.group(2))))
+            continue
+        match = ROUTE_LINE.search(line)
+        if match:
+            route = (match.group(1), float(match.group(2)))
+    return stages, route
+
+
+def _free_unused_port():
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        return sock.getsockname()[1]
+
+
+def test_an_open_question_goes_to_the_server_once_and_writes_a_wav(tmp_path):
+    with fake_llm.FakeLlmServer() as server:
+        completed, out_path = _run_cli(tmp_path, OPEN_QUESTION, server_url=server.url)
+
+    assert completed.returncode == 0, completed.stderr
+    assert len(server.requests) == 1
+    assert server.requests[0]["body"]["messages"][-1] == {
+        "role": "user",
+        "content": OPEN_QUESTION,
+    }
+    with wave.open(str(out_path), "rb") as handle:
+        assert handle.getnchannels() == 1
+        assert handle.getframerate() == 16_000
+        assert handle.getsampwidth() == 2
+        assert handle.getnframes() > 0
+    samples, rate = audio_io.read_wav(out_path)
+    assert rate == 16_000
+    assert np.any(samples != 0.0)
+
+
+def test_a_local_intent_keeps_the_turn_off_the_server(tmp_path):
+    with fake_llm.FakeLlmServer() as server:
+        completed, out_path = _run_cli(tmp_path, LOCAL_REQUEST, server_url=server.url)
+
+    assert completed.returncode == 0, completed.stderr
+    assert server.requests == []
+    _stages, route = _stage_lines(completed.stderr)
+    assert route is not None
+    assert route[0] == core.LOCAL_ROUTE
+    assert out_path.is_file()
+    assert "stage=server" not in completed.stderr
+
+
+def test_the_log_has_a_stage_line_per_stage_and_the_total(tmp_path):
+    with fake_llm.FakeLlmServer() as server:
+        completed, _out_path = _run_cli(tmp_path, OPEN_QUESTION, server_url=server.url)
+
+    stages, route = _stage_lines(completed.stderr)
+
+    assert [name for name, _ms in stages] == ["wake", "vad", "stt", "decide", "server", "tts"]
+    assert all(milliseconds >= 0.0 for _name, milliseconds in stages)
+    assert route is not None
+    assert route[0] == core.SERVER_ROUTE
+    printed_total = sum(milliseconds for _name, milliseconds in stages)
+    assert route[1] == pytest.approx(printed_total, abs=0.0005 * len(stages) + 1e-9)
+
+
+def test_the_log_has_no_server_line_for_a_local_turn(tmp_path):
+    with fake_llm.FakeLlmServer() as server:
+        completed, _out_path = _run_cli(tmp_path, LOCAL_REQUEST, server_url=server.url)
+
+    stages, route = _stage_lines(completed.stderr)
+
+    assert [name for name, _ms in stages] == ["wake", "vad", "stt", "decide", "tts"]
+    assert route[0] == core.LOCAL_ROUTE
+
+
+def test_a_server_that_is_down_speaks_the_fallback_and_exits_zero(tmp_path):
+    url = f"http://127.0.0.1:{_free_unused_port()}/v1"
+    completed, out_path = _run_cli(tmp_path, OPEN_QUESTION, server_url=url)
+
+    assert completed.returncode == 0, completed.stderr
+    _stages, route = _stage_lines(completed.stderr)
+    assert route is not None
+    assert route[0] == core.SERVER_ERROR_ROUTE
+    assert core.SERVER_FALLBACK_REPLY not in completed.stderr
+    samples, _rate = audio_io.read_wav(out_path)
+    assert np.any(samples != 0.0)
+
+
+def test_a_turn_with_no_speech_writes_no_output_file(tmp_path):
+    in_path = audio_io.write_wav(
+        tmp_path / "silencio.wav", np.zeros(8_000, dtype=np.float32)
+    )
+    in_path.with_suffix(".txt").write_text(OPEN_QUESTION + "\n", encoding="utf-8")
+    out_path = tmp_path / "saida.wav"
+    with fake_llm.FakeLlmServer() as server:
+        completed = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "hybrid_voice_kit.pipeline",
+                "--in",
+                str(in_path),
+                "--out",
+                str(out_path),
+                "--server-url",
+                server.url,
+                "--server-model",
+                MODEL,
+            ],
+            capture_output=True,
+            text=True,
+            timeout=120,
+            env=_environment(),
+            check=False,
+        )
+
+    assert completed.returncode == 0, completed.stderr
+    _stages, route = _stage_lines(completed.stderr)
+    assert route[0] == core.STOPPED_ROUTE
+    assert not out_path.exists()
+    assert server.requests == []
+
+
+def test_a_missing_transcript_file_is_reported_and_exits_two(tmp_path):
+    completed, out_path = _run_cli(
+        tmp_path, OPEN_QUESTION, server_url="http://127.0.0.1:1/v1", write_transcript=False
+    )
+
+    assert completed.returncode == 2
+    assert "entrada.txt" in completed.stderr
+    assert not out_path.exists()
+
+
+def test_backends_real_is_refused_by_name_until_t22(tmp_path):
+    completed, out_path = _run_cli(
+        tmp_path, OPEN_QUESTION, server_url="http://127.0.0.1:1/v1", extra=["--backends", "real"]
+    )
+
+    assert completed.returncode == 2
+    assert "T22" in completed.stderr
+    assert not out_path.exists()
+
+
+def test_a_missing_input_wav_is_reported_and_exits_two(tmp_path, capsys):
+    code = cli.main(
+        [
+            "--in",
+            str(tmp_path / "sem-arquivo.wav"),
+            "--out",
+            str(tmp_path / "saida.wav"),
+            "--server-url",
+            "http://127.0.0.1:1/v1",
+            "--server-model",
+            MODEL,
+        ]
+    )
+
+    assert code == 2
+    assert "sem-arquivo.wav" in capsys.readouterr().err
+
+
+def test_the_key_from_the_environment_never_reaches_the_log(tmp_path, monkeypatch, caplog):
+    secret = "sk-test-nao-vaze-esta-chave"
+    monkeypatch.setenv("HVK_LLM_API_KEY", secret)
+
+    with caplog.at_level(logging.DEBUG, logger="hybrid_voice_kit"):
+        in_path = _write_input(tmp_path / "entrada.wav")
+        in_path.with_suffix(".txt").write_text(OPEN_QUESTION + "\n", encoding="utf-8")
+        with fake_llm.FakeLlmServer(mode=500, echo_auth=True) as server:
+            result = cli.run(
+                in_path,
+                tmp_path / "saida.wav",
+                server_url=server.url,
+                server_model=MODEL,
+            )
+
+    assert result.route == core.SERVER_ERROR_ROUTE
+    assert secret not in caplog.text
+
+
+def test_the_stub_keyword_decider_reads_the_closed_list():
+    decide = stubs.keyword_decider()
+
+    assert decide("coloca um timer de cinco minutos") == (
+        "set_timer",
+        stubs.KEYWORD_PROBABILITY,
+    )
+    assert decide("Toca minha playlist!") == ("play_music", stubs.KEYWORD_PROBABILITY)
+    assert decide("qual é o status do pedido")[0] == "order_status"
+    assert decide("chama o atendente")[0] == "talk_to_support"
+    assert decide(OPEN_QUESTION) == ("other", stubs.OTHER_PROBABILITY)
+
+
+def test_the_stub_energy_vad_keeps_the_loud_span_and_silence_is_none():
+    vad = stubs.energy_vad()
+    silence = np.zeros(audio_io.SAMPLE_RATE, dtype=np.float32)
+    tone = np.concatenate(
+        [silence[:4000], np.full(8000, 0.2, dtype=np.float32), silence[:4000]]
+    )
+
+    assert vad(silence) is None
+    assert vad(np.zeros(0, dtype=np.float32)) is None
+    speech = vad(tone)
+    assert speech is not None
+    assert np.max(speech) == pytest.approx(0.2)
+    assert 0 < speech.size <= tone.size
+    assert speech.size < tone.size
+
+
+def test_the_stub_vad_rejects_an_unusable_frame_or_threshold():
+    with pytest.raises(ValueError, match="frame_ms"):
+        stubs.energy_vad(frame_ms=0.0)
+    with pytest.raises(ValueError, match="threshold"):
+        stubs.energy_vad(threshold=-1.0)
+
+
+def test_the_stub_tone_length_follows_the_text():
+    tts = stubs.tone_tts()
+
+    short = tts("oi")
+    long = tts("uma resposta bem mais longa do que a outra")
+
+    assert len(long) > len(short)
+    assert short.dtype == np.float32
+    assert np.max(np.abs(short)) == pytest.approx(0.2, abs=1e-6)
+
+
+def test_the_stub_tts_rejects_unusable_settings():
+    with pytest.raises(ValueError, match="ms_per_char"):
+        stubs.tone_tts(ms_per_char=0.0)
+    with pytest.raises(ValueError, match="amplitude"):
+        stubs.tone_tts(amplitude=0.0)
+    with pytest.raises(ValueError, match="fade_ms"):
+        stubs.tone_tts(fade_ms=-1.0)
+
+
+def test_the_stub_wake_stage_always_fires():
+    assert stubs.wake_stage()(np.zeros(16, dtype=np.float32)) is True
+
+
+def test_importing_the_cli_loads_no_heavy_library():
+    code = (
+        "import sys\n"
+        "import hybrid_voice_kit.pipeline.__main__\n"
+        "import hybrid_voice_kit.pipeline.stubs\n"
+        "heavy = [name for name in "
+        "('ctranslate2', 'faster_whisper', 'kokoro_onnx', 'onnxruntime', 'piper', "
+        "'sherpa_onnx', 'torch', 'transformers') if name in sys.modules]\n"
+        "print(','.join(heavy))\n"
+    )
+
+    result = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, check=True
+    )
+
+    assert result.stdout.strip() == ""
