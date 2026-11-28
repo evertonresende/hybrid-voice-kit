@@ -545,7 +545,7 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
     - a model row: MIT from the upstream weights, the note that the export repo has no licence file of its own, the full revision, the date checked;
     - the "Used for" cell of the sherpa-onnx row names both sherpa-onnx ids.
   - `docs/BENCHMARKS.md`:
-    - a candidates row: the exact files, 375,485,327 B (358.1 MiB), sherpa-onnx 2.0.3, ONNX Runtime 1.32.0;
+    - a candidates row: the exact files, 375,485,327 B (358.1 MiB), sherpa-onnx 2.0.3, and ONNX Runtime `1.28.2` — the version the sherpa-onnx 2.0.3 wheel carries and requires, read from `readelf -V` on the wheel, not the `1.32.0` the `bench` extra pins for the `onnxruntime` package; the paragraph under the table says which runtime uses which (`docs/BENCHMARKS.md`);
     - a Results row of `not run`;
     - one line under Limits on the 29.5 s cut.
   - `docs/PHONE_PROTOCOL.md`:
@@ -822,12 +822,20 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
   git checkout --detach <SHA> && git rev-parse HEAD       # <SHA>
   git status --porcelain                                  # nothing
   bash colab/m2_bench.sh setup
+  python -c 'import sherpa_onnx; print("onnxruntime:", sherpa_onnx.onnxruntime_version)'   # expected: onnxruntime: 1.28.2 (not run on Colab yet)
   python -c 'from transformers import AutoProcessor; t = AutoProcessor.from_pretrained("models/asr/whisper-large-v3", local_files_only=True).tokenizer; print("asr tokenizer:", len(t.all_special_ids), t.convert_tokens_to_ids("<|pt|>") in t.all_special_ids)'   # asr tokenizer: 108 True (F-02)
   bash colab/m2_bench.sh stt --limit 5                    # smoke: out/smoke/stt-<id>.json, n = 5 each
   bash colab/m2_bench.sh tts --limit 5                    # the T09b smoke, moved here by F-02: out/smoke/tts-<id>.json
   bash colab/m2_bench.sh stt                              # full: out/results/stt-<id>.json
   python3 -c 'import json; r=[json.loads(l) for l in open("data/fleurs_pt_br/manifest.jsonl")]; print(len(r), sum(x["duration_s"] >= 29.5 for x in r))'
   ```
+
+  The `onnxruntime:` line prints the ONNX Runtime that the installed
+  sherpa-onnx wheel actually carries, which is the version the two
+  sherpa-onnx backends run on: `1.28.2` for 2.0.3, and not the `1.32.0` that
+  the `bench` extra pins for `onnxruntime`, `kokoro-onnx`, `piper-tts` and
+  Silero VAD (`docs/BENCHMARKS.md`). It goes in the cell log, and a value other
+  than `1.28.2` is handed over as written instead of being assumed away.
 
   The T09b smoke runs here, before the full `stt`. So the first real load of the reference ASR, and its first `generate` on the GPU, come about 12 min into the session instead of about 85 min (A1–A3, not measured). If the `asr tokenizer:` line does not print `108 True`, or the smoke fails, the executor stops and hands the log over (principle 7).
 
@@ -836,6 +844,7 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
   - [ ] Each id of `BACKENDS` has a smoke JSON with `n` 5, and then a full JSON.
   - [ ] `setup` prints its `import check:` and `cuda check:` lines (F-01) before the first download.
   - [ ] The `asr tokenizer:` line prints `108 True` (F-02), before the STT smoke.
+  - [ ] The `onnxruntime:` line is in the cell log, with the version the wheel carries (`1.28.2` for sherpa-onnx 2.0.3).
   - [ ] The runtime session stays open for T09b.
 - **Gate:** GPU
 - **Depends on:** T02, T08a, T27 (or the owner's no to it, order 8 of "Execution order"), T28, F-01, F-02, F-03

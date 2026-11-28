@@ -11,8 +11,23 @@ The confirmed candidates and their licences are in [THIRD_PARTY.md](../THIRD_PAR
 | Id | Exact files | Size on disk | Runtime |
 |---|---|---|---|
 | `whisper-small-ct2` | `Systran/faster-whisper-small` at `536b066`: `config.json`, `model.bin`, `tokenizer.json`, `vocabulary.txt` | 486,212,372 B (463.7 MiB) | faster-whisper 1.2.1, CTranslate2 4.9.1 |
-| `parakeet-v3-int8` | `csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8` at `ed5d745`: `encoder.int8.onnx`, `decoder.int8.onnx`, `joiner.int8.onnx`, `tokens.txt` | 670,576,784 B (639.5 MiB) | sherpa-onnx 2.0.3, ONNX Runtime 1.32.0 |
-| `whisper-small-int8` | `csukuangfj/sherpa-onnx-whisper-small` at `8f3c18b`: `small-encoder.int8.onnx`, `small-decoder.int8.onnx`, `small-tokens.txt` | 375,485,327 B (358.1 MiB) | sherpa-onnx 2.0.3, ONNX Runtime 1.32.0 |
+| `parakeet-v3-int8` | `csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8` at `ed5d745`: `encoder.int8.onnx`, `decoder.int8.onnx`, `joiner.int8.onnx`, `tokens.txt` | 670,576,784 B (639.5 MiB) | sherpa-onnx 2.0.3, ONNX Runtime 1.28.2 |
+| `whisper-small-int8` | `csukuangfj/sherpa-onnx-whisper-small` at `8f3c18b`: `small-encoder.int8.onnx`, `small-decoder.int8.onnx`, `small-tokens.txt` | 375,485,327 B (358.1 MiB) | sherpa-onnx 2.0.3, ONNX Runtime 1.28.2 |
+
+The ONNX Runtime of the two sherpa-onnx rows is `1.28.2`, not the `1.32.0` of
+the `bench` extra. `1.32.0` is the pin of the `onnxruntime` Python package
+(`pyproject.toml`), which `kokoro-onnx`, `piper-tts` and Silero VAD use; the
+sherpa-onnx wheels install their own `sherpa_onnx/lib/libonnxruntime.so` and the
+extension requires its `VERS_1.28.2`, which is also the version
+`cmake/onnxruntime-linux-x86_64.cmake` downloads at `v2.0.3`. The `1.28.2` here
+was read on 2026-11-28 on the local machine (Linux x86_64) with `readelf -V` on
+the `sherpa-onnx==2.0.3` cp313 Linux wheels: the extension
+(`_sherpa_onnx.cpython-313-x86_64-linux-gnu.so`, in `sherpa-onnx-2.0.3`) lists
+`libonnxruntime.so` with `VERS_1.28.2`, and `libonnxruntime.so` in
+`sherpa_onnx_core-2.0.3` carries the version string `1.28.2`. The wheels were
+downloaded with `pip download --no-deps` and were not installed or imported. The
+version a run actually used is read from `sherpa_onnx.onnxruntime_version` in
+T08b, so a wheel built differently cannot pass unnoticed.
 
 ### Results
 
