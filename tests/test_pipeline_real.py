@@ -758,22 +758,29 @@ def test_the_cli_takes_the_trained_tau_when_no_tau_flag_is_given(tmp_path, monke
 
 
 @pytest.mark.parametrize(("flag", "value", "expected"), [
-    ("--stt", "nao-existe", "whisper-small-ct2"),
-    ("--tts", "nao-existe", "piper-pt-faber"),
+    ("--stt", "nao-existe", ("parakeet-v3-int8", "whisper-small-ct2", "whisper-small-int8")),
+    ("--tts", "nao-existe", ("piper-pt-faber",)),
 ])
 def test_the_cli_exits_two_listing_the_valid_ids(
     tmp_path, monkeypatch, capsys, flag, value, expected
 ):
-    """Acceptance 2 through the CLI: exit 2, and the valid ids on stderr."""
+    """Acceptance 2 through the CLI: exit 2, and the valid ids on stderr.
+
+    The ``--stt`` case names all three ids, not only the first one, so a
+    message that lost ``whisper-small-int8`` fails here as it fails in
+    ``test_an_unknown_stt_id_lists_the_valid_ones``.
+    """
     calls = _record_loaders(monkeypatch)
     _record_wake(monkeypatch, calls)
     _fake_backbone(monkeypatch)
-    extra = ("--stt", value) if flag == "--stt" else ("--tts", value)
+    extra = (flag, value)
 
     status = _cli_run(tmp_path, monkeypatch, extra=extra)
 
     assert status == 2
-    assert expected in capsys.readouterr().err
+    err = capsys.readouterr().err
+    for stt_id in expected:
+        assert stt_id in err
     assert calls["stt"] == [] and calls["tts"] == []
 
 
