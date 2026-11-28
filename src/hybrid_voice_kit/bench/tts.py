@@ -43,15 +43,16 @@ Measurements:
   the round-trip and floor WER use the same rows, so the two numbers stay
   comparable;
 - a clip whose 16 kHz array is longer than ``ASR_SHORT_FORM_SAMPLES`` (30 s,
-  480,000 samples) is sent with ``return_timestamps=True``, because the
-  pipeline sends a longer input untruncated and ``generate`` raises without the
-  flag; a shorter clip, the floor included, keeps the plain call. That is the
-  boundary of the call, not of the decoding: ``transformers`` still takes the
-  short-form path until the mel frames pass 3,000, which the pinned extractor
-  reaches at 480,160 samples, so a clip of 480,001 to 480,159 samples carries
-  the flag without needing it. The flag is not neutral there: it removes the
-  ``<|notimestamps|>`` prompt token and adds a timestamp logits processor, so
-  whether that band transcribes as it would without the flag is `not run`.
+  480,000 samples) is sent with ``return_timestamps=True``. The cut sits where
+  the pipeline stops truncating: past it the input reaches ``generate``
+  untruncated. A shorter clip, the floor included, keeps the plain call. That
+  is the boundary of the call, not of the decoding: ``generate`` needs the
+  flag only from 3,001 mel frames, which the pinned extractor reaches at
+  480,160 samples, and raises without it there. A clip of 480,001 to 480,159
+  samples still decodes in short form and carries the flag anyway. The flag
+  is not neutral there: ``generate`` then leaves ``<|notimestamps|>`` out of
+  the prompt and adds a timestamp logits processor, so whether that band
+  transcribes as it would without the flag is `not run`.
 """
 
 import argparse
@@ -90,9 +91,9 @@ ASR_FILES = (
     "tokenizer_config.json",
 )
 ASR_SAMPLE_RATE = 16_000
-# n_samples is 480000 in the pinned config; a longer input needs return_timestamps=True.
-# The flag is the boundary of the call: the short-form decoding ends at 3001 mel
-# frames, which is 480160 samples at the pinned hop_length of 160.
+# The pinned preprocessor_config.json has n_samples 480000: past it the pipeline
+# does not truncate, and the call adds return_timestamps=True. generate needs the
+# flag only from 3001 mel frames, which is 480160 samples at hop_length 160.
 ASR_SHORT_FORM_SAMPLES = 30 * ASR_SAMPLE_RATE
 
 
@@ -262,13 +263,13 @@ def load_asr(model_dir=None, *, device=-1):
 
     A clip whose 16 kHz array is longer than 30 s (480,000 samples) is sent
     with ``return_timestamps=True``; a shorter one keeps the plain call. That is
-    the boundary of the call, not of the decoding: the flag is what ``generate``
-    needs past 3,000 mel frames, and the pinned extractor only reaches 3,001 of
-    them at 480,160 samples, so a clip between 480,001 and 480,159 samples
-    carries the flag without needing it. There the flag still changes the
-    generation: it drops the ``<|notimestamps|>`` prompt token and adds
-    ``WhisperTimeStampLogitsProcessor``, so the transcript of that band is
-    `not run`, not assumed equal to the plain call.
+    the boundary of the call, not of the decoding: ``generate`` needs the flag
+    only from 3,001 mel frames, which the pinned extractor reaches at 480,160
+    samples, so a clip of 480,001 to 480,159 samples carries the flag without
+    needing it. There the flag still changes the generation: ``<|notimestamps|>``
+    is left out of the prompt and ``WhisperTimeStampLogitsProcessor`` is added,
+    so the transcript of that band is `not run`, not assumed equal to the plain
+    call.
     """
     model_dir = Path(model_dir) if model_dir is not None else DEFAULT_ASR_MODEL_ROOT
     _check_model_files(model_dir, ASR_FILES)

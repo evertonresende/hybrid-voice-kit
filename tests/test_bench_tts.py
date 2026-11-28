@@ -745,13 +745,13 @@ def test_the_reference_asr_loads_the_local_files_and_builds_the_pipeline(
 def test_a_clip_over_30_s_reaches_the_asr_with_the_timestamps_flag(
     tmp_path, monkeypatch, sample_rate, n_samples, flagged
 ):
-    """The cut of the call is 480,000 samples: past it, ``generate`` needs the flag.
+    """The cut of the call is 480,000 samples: past it, the call carries the flag.
 
-    The flag is forwarded for the two cases that pass the cut, so the test proves
-    which calls carry it. It proves nothing about the decoding mode: the pinned
-    extractor only leaves short-form at 480,160 samples, so a clip of 480,001 to
-    480,159 samples carries the flag without needing it, and the flag still
-    changes the generation there. The transcript of that band is `not run`.
+    ``generate`` needs the flag only past 3,000 mel frames, which the pinned
+    extractor reaches at 480,160 samples, so a clip of 480,001 to 480,159
+    samples carries the flag without needing it, and the flag still changes the
+    generation there. The test proves which calls carry the flag, and nothing
+    about the decoding mode or the transcript of that band, which is `not run`.
     """
     import numpy
 
