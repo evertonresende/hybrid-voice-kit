@@ -647,6 +647,11 @@ Effort is implementation time. For GPU tasks it is the runner's work; the wall-c
 
 ## T15. Decision model training code
 
+- **Status:** done, in commit `98788e5`, with the `reliability_bins` helper of `2d6a9d0`. Re-checked on 2026-11-28 on the local machine (Linux x86_64, 8 CPUs):
+  - `.venv/bin/python -m pytest -q`: 228 passed; `.venv/bin/ruff check .`: clean; `.venv/bin/python -m pytest -q tests/test_train.py`: 26 passed; `.venv/bin/python -m pytest -q tests/test_decision_metrics.py`: 30 passed.
+  - `train_head` on synthetic separable features reaches accuracy 1.0; save then load gives a maximum probability difference of 0.0.
+  - The stub `run` over 60 train / 30 valid / 30 test rows wrote `artifacts/decision_v0/head.npz` (748 bytes) and `config.json`, with T and tau fixed on validation only.
+  - The real backbone was not loaded and no model was downloaded: `embed` and `load_backbone` run only through stubs, so the real embedding path is `not run` (T16, Colab). The `train` extra was not installed or resolved.
 - **Goal:** a Jev-style decision model: a frozen backbone, a pooled hidden state, a linear decision head with calibrated probabilities over the closed list (B3).
 - **Files:**
   - `src/hybrid_voice_kit/decision/train.py` (new):
@@ -654,14 +659,15 @@ Effort is implementation time. For GPU tasks it is the runner's work; the wall-c
     - `train_head(X, y)`: multinomial logistic regression in numpy (L2), with no new dependency;
     - `run(...)`: train the head, fit the temperature and pick τ on validation, score the test set once, save `artifacts/decision_v0/head.npz` and `config.json` (backbone id and revision, pooling, label order, T, τ, feature size), and write `benchmarks/results/decision_v0.json` with every metric of T14 and the run record;
     - `python -m hybrid_voice_kit.decision.train --backbone <id> [--limit N]`;
+  - `src/hybrid_voice_kit/decision/metrics.py`: add `reliability_bins`, the per-bin table `ece` reads, without changing the `ece` signature;
   - `pyproject.toml`: extra `train`;
   - `tests/test_train.py` (new).
 - **Acceptance:**
-  - [ ] On separable toy features, `train_head` reaches accuracy 1.0.
-  - [ ] Saving then loading the head gives the same probabilities.
-  - [ ] `run` with a stub embedder on a tiny dataset writes the JSON with every field and the run record, and τ comes from validation only.
-  - [ ] Importing `decision.train` loads no heavy library.
-  - [ ] `.venv/bin/python -m pytest -q` is green.
+  - [x] On separable toy features, `train_head` reaches accuracy 1.0.
+  - [x] Saving then loading the head gives the same probabilities.
+  - [x] `run` with a stub embedder on a tiny dataset writes the JSON with every field and the run record, and τ comes from validation only.
+  - [x] Importing `decision.train` loads no heavy library.
+  - [x] `.venv/bin/python -m pytest -q` is green.
 - **Test command:** `.venv/bin/python -m pytest -q tests/test_train.py`
 - **Gate:** none
 - **Depends on:** T03, T04, T12, T14
