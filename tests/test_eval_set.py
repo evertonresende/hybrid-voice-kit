@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from hybrid_voice_kit.decision.dataset import TEMPLATES, generate
+from hybrid_voice_kit.decision.dataset import TEMPLATES, drop_accents, generate
 from hybrid_voice_kit.decision.intents import INTENT_IDS, KNOWN_INTENT_IDS, OTHER
 from hybrid_voice_kit.metrics import normalize_ptbr
 
@@ -113,26 +113,49 @@ def test_no_text_equals_generator_output(seed):
     assert not collisions, collisions
 
 
+def eval_key(text):
+    """Normalise ``text`` the way the generator does when it drops accents."""
+    return drop_accents(normalize_ptbr(text))
+
+
 def test_no_text_copies_a_template_without_slots():
-    plain_templates = {normalize_ptbr(template.text) for template in TEMPLATES if "{" not in template.text}
+    plain_templates = {eval_key(template.text) for template in TEMPLATES if "{" not in template.text}
 
     collisions = [
         row["text"]
         for row in read_eval_set()
-        if normalize_ptbr(row["text"]) in plain_templates
+        if eval_key(row["text"]) in plain_templates
     ]
     assert not collisions, collisions
 
 
 def template_skeleton(template):
-    """Return a regex matching any text that fills every slot of ``template``."""
+    """Return a regex matching any text that fills every slot of ``template``.
+
+    Accents are dropped on both sides, because the generator emits the
+    accent-dropped form of every template and an eval line that happens to carry
+    no accented character would otherwise look unlike the template it echoes.
+    """
     parts = []
     for part in re.split(r"(\{[a-z]+\})", template.text):
         if re.fullmatch(r"\{[a-z]+\}", part):
             parts.append(".+")
-        elif normalize_ptbr(part):
-            parts.append(re.escape(normalize_ptbr(part)))
+        elif eval_key(part):
+            parts.append(re.escape(eval_key(part)))
     return re.compile(" ".join(parts))
+
+
+def text_variants(text):
+    """Return ``text`` and ``text`` without its first word.
+
+    A line that only adds one word in front of a template is still a copy of it,
+    so the skeleton has to be tried against the stripped form too.
+    """
+    key = eval_key(text)
+    words = key.split()
+    if len(words) < 2:
+        return (key,)
+    return (key, " ".join(words[1:]))
 
 
 def test_no_text_matches_a_template_skeleton():
@@ -140,10 +163,10 @@ def test_no_text_matches_a_template_skeleton():
 
     collisions = []
     for row in read_eval_set():
-        text = normalize_ptbr(row["text"])
-        for template_id, skeleton in skeletons:
-            if skeleton.fullmatch(text):
-                collisions.append((row["text"], template_id))
+        for variant in text_variants(row["text"]):
+            for template_id, skeleton in skeletons:
+                if skeleton.fullmatch(variant):
+                    collisions.append((row["text"], template_id))
     assert not collisions, collisions
 
 
