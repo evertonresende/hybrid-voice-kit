@@ -113,7 +113,7 @@ flowchart TD
   T05 --> T08a
   T06 --> T08a
   T07 --> T08a
-  T27 --> T08a
+  T27 --> T08b
   T02 --> T08b
   T08a --> T08b
   T28 --> T08b
@@ -181,8 +181,8 @@ The "Depends on" column below is the source of truth; the graph is drawn from it
 | T07 | TTS benchmark runner | B2 | none | T03, T04, T05 | 3 h |
 | T27 | Whisper small int8 for sherpa-onnx | B2 | none | D3, T06, T11 | 2 h |
 | T28 | History rewrite of D1 | B6 | none; the force-push is DONO (decided in D1) | D1 | 1 h, plus the review |
-| T08a | M2 Colab script | B2 | none | T05, T06, T07, T27 | 2–3 h |
-| T08b | STT run on Colab | B2 | GPU | T02, T08a, T28 | see the estimate |
+| T08a | M2 Colab script | B2 | none | T05, T06, T07 | 2–3 h |
+| T08b | STT run on Colab | B2 | GPU | T02, T08a, T27, T28 | see the estimate |
 | T08c | STT results into the repo | B2 | none | T08b | 0.5 h |
 | T09b | TTS run on Colab | B2 | GPU | T08b (same runtime session and script) | see the estimate |
 | T09c | TTS results into the repo | B2 | none | T09b | 0.5 h |
@@ -210,9 +210,9 @@ The "Depends on" column below is the source of truth; the graph is drawn from it
 
 Effort is implementation time. The GPU parts are in hours of a connected Colab runtime, in the estimate below; none of them has been measured.
 
-## Execution order (from 2026-11-28, after T22)
+## Execution order (from 2026-11-28, after T16a)
 
-Done: T01–T07, T11–T15, T18–T22. Rules for the order:
+Done: T01–T07, T11–T15, T18–T22, T28 and T16a. Waiting for the owner: T27 (the licence of the export repo, which has no licence file of its own) and the GPL reading of T23 (before T23a). Rules for the order:
 
 - one editing child at a time, and each edit is reviewed before its push;
 - T28 comes before any Colab run, because the runs record SHAs and T28 changes them all;
@@ -221,24 +221,22 @@ Done: T01–T07, T11–T15, T18–T22. Rules for the order:
 
 | Order | Who | What | Ends with |
 |---|---|---|---|
-| 1 | editing child | T28 steps 1–6: the rewrite, the SHA commit and the Status commit, all local | its report: `LEASE`, `REWRITTEN`, the map |
-| 2 | Reviewer | T28 step 7 | APPROVED, or findings that go back to order 1 |
-| 3 | orchestrator, or the T28 child on its order | T28 steps 8–10: force-push with the lease, CI and GitHub checks, the closing Status commit and its normal push | green CI on the new tip |
-| 4 | editing child | T27, review, push | green CI |
-| 5 | editing child | T08a, review, push | green CI |
-| 6 | editing child | T16a, review, push | green CI on a tip that has both scripts |
-| 7 | GPU executor | one runtime session at the tip of order 6: T08b, then T09b, then T16b | the hand-over files and the cell log |
-| 8 | editing child | T08c, T09c and T16c, one commit each, review, push | green CI |
-| 9 | editing child | T10, review, push | green CI |
-| 10 | editing child | T17, review, push | green CI |
-| 11 | editing child | T23a, review, push; the GPL reading of T23 is confirmed first | green CI |
-| 12 | GPU executor | a second runtime session: T23b | the hand-over file and the cell log |
-| 13 | editing child | T23c, review, push | green CI |
-| 14 | editing child | T24, review, push | green CI |
-| 15 | Reviewer | T25 | the sweep report |
-| 16 | editing child | T26 | the final check |
+| 1 | GPU executor | T16b in a runtime session of its own, at `3beea88eecf7d7ec1da998a47737c2e34e1e28e6`, the tip that holds T16a (CI run `46143810741`, `success`) | the hand-over files and the cell log |
+| 2 | editing child | T08a, review, push; it may run while order 1 runs, because the GPU executor edits nothing | green CI |
+| 3 | editing child | T16c, review, push | green CI |
+| 4 | editing child | T17, review, push | green CI |
+| 5 | editing child | T27 once the owner answers, review, push. On a no, the orchestrator drops `whisper-small-int8` from D3-A and T08 instead, and T08b measures the other two ids | green CI |
+| 6 | GPU executor | one runtime session at a green tip that holds orders 2 and 5: T08b, then T09b | the hand-over files and the cell log |
+| 7 | editing child | T08c and T09c, one commit each, review, push | green CI |
+| 8 | editing child | T10, review, push | green CI |
+| 9 | editing child | T23a, review, push; the GPL reading of T23 is confirmed first | green CI |
+| 10 | GPU executor | a runtime session of its own: T23b | the hand-over file and the cell log |
+| 11 | editing child | T23c, review, push | green CI |
+| 12 | editing child | T24, review, push | green CI |
+| 13 | Reviewer | T25 | the sweep report |
+| 14 | editing child | T26 | the final check |
 
-Orders 5 and 6 may swap, and so may 9 and 10. A failure in a run becomes an `F-xx` task (principle 7) before the next run.
+Orders 2 and 3 may swap, whichever input is ready first. Order 5 takes the next free editing slot as soon as the owner answers, so it may come before order 3 or 4. T16b left the M2 session on 2026-11-28 so that M3 does not wait for T27; this costs one more install, about 6 min (A2). A failure in a run becomes an `F-xx` task (principle 7) before the next run.
 
 ## Colab runtime estimate
 
@@ -267,9 +265,9 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
 |---|---|---|---|
 | T08b | install 6 min (A2) + downloads (621 + 1,532 MB) ÷ 50 MB/s ≈ 1 min + writing the sample ≈ 1 min + smoke, 3 ids × 5 rows ≈ 2.5 min + full, 2,510.4 s × (0.5 + 0.25 + 1.0) = 4,393 s ≈ 73 min | ≈ 84 min ≈ 1.4 h | ≈ 159 min ≈ 2.7 h |
 | T09b | same session, no install; downloads (480 + 3,087 MB) ÷ 50 MB/s ≈ 1.2 min + smoke ≈ 3 min + synthesis 1,273.1 s × (0.5 + 0.5 + 0.1 + 0.1) = 1,528 s ≈ 25.5 min + scoring 800 clips (4 voices × (100 synth + 100 floor), since `score` transcribes the floor audio on every call) × 2 s ≈ 26.7 min + 4 ASR loads ≈ 4 min | ≈ 60 min ≈ 1.0 h | ≈ 120 min ≈ 2.0 h |
-| T16b | same session; download 988 MB ≈ 0.3 min + smoke (1 min load + 150 texts × 0.1 s) ≈ 1.3 min + full (1 min + 516 × 0.1 s) ≈ 1.9 min | ≈ 4 min ≈ 0.07 h (≈ 0.17 h in a session of its own) | ≈ 7 min |
+| T16b | a session of its own: install 6 min (A2) + download 988 MB ≈ 0.3 min + smoke (1 min load + 150 texts × 0.1 s) ≈ 1.3 min + full (1 min + 516 × 0.1 s) ≈ 1.9 min | ≈ 10 min ≈ 0.17 h | ≈ 13 min ≈ 0.22 h |
 | T23b | new session: install 6 min + downloads ≤ (671 + 354 + 988 MB) ÷ 50 MB/s ≈ 0.7 min + the input turns ≈ 1 min + smoke, 1 process ≈ 0.5 min + full, 3 turns × 5 repetitions × 30 s = 7.5 min | ≈ 16 min ≈ 0.26 h | ≈ 25 min ≈ 0.4 h |
-| **Total** | session 1 (T08b + T09b + T16b) ≈ 148 min; session 2 (T23b) ≈ 16 min | **≈ 164 min ≈ 2.7 h** | **≈ 311 min ≈ 5.2 h** |
+| **Total** | the T16b session ≈ 10 min; the M2 session (T08b + T09b) ≈ 144 min; the T23b session ≈ 16 min | **≈ 170 min ≈ 2.8 h** | **≈ 317 min ≈ 5.3 h** |
 
 ---
 
@@ -525,6 +523,7 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
     - the last sentence of the `whisper-small-ct2` row ("A sherpa-onnx ONNX export ... would need its own row") points to the new row;
     - the Kokoro and Piper rows stay `not run` (D3-B);
     - the 29.5 s cut, next to the phone material.
+  - `colab/m2_bench.sh`, only if T08a is already in `main`: the download of the three files above at the full revision into `models/stt/whisper-small-int8/`, as T08a does for the other ids. Until it is there, `tests/test_colab_scripts.py` fails, because it checks that the script names every id of `BACKENDS`.
   - `docs/PLAN.md`: only the T27 Status line and the boxes below.
 - **Not in scope:** downloading or running the model. T27 has no Colab run; the first real numbers of `whisper-small-int8` come from T08b, which runs every id of `BACKENDS`. Also out: the phone build, and any change to `whisper-small-ct2`.
 - **Acceptance:**
@@ -533,6 +532,7 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
   - [ ] An unknown id lists all three valid ids, in `bench.stt` and in the pipeline CLI (`--stt`); the exact registry set test names all three.
   - [ ] Importing `bench.stt` and `pipeline.real` still loads no heavy library.
   - [ ] `THIRD_PARTY.md`, `docs/BENCHMARKS.md` and `docs/PHONE_PROTOCOL.md` have the rows above, with the full revision and the byte size, and no number other than sizes, versions and the 29.5 s limit.
+  - [ ] If `colab/m2_bench.sh` exists, it downloads the three files at the pinned revision, and `tests/test_colab_scripts.py` is green.
   - [ ] `.venv/bin/python -m pytest -q` is green and `.venv/bin/ruff check .` is clean.
 - **Test command:** `.venv/bin/python -m pytest -q tests/test_bench_stt.py tests/test_pipeline_real.py`
 - **Gate:** none
@@ -749,7 +749,7 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
 - **Files:**
   - `colab/m2_bench.sh` (new). Run from the root of a clone at the SHA under test. It never clones, commits, pushes or reads a token.
     - `bash colab/m2_bench.sh setup`:
-      1. runs `pip install -e '.[bench,train]'`; `train` is there so that T16b shares the session;
+      1. runs `pip install -e '.[bench]'`, which already holds `torch` and `transformers` (T16b has a session of its own);
       2. downloads each model file at the full revision of `THIRD_PARTY.md`, to where the loaders of `bench.stt` and `bench.tts` look by default: `models/stt/<id>/`, `models/tts/` and `models/asr/whisper-large-v3/`. For the reference ASR, that is only `model.safetensors` and the config and tokenizer files its loader checks, never the whole 24.7 GB repo;
       3. runs `python -m hybrid_voice_kit.bench.fleurs --out data/fleurs_pt_br --n 200 --seed 0`;
       4. prints `nproc`, the CPU model and `nvidia-smi -L`.
@@ -761,23 +761,25 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
       - every path is relative to the repo root, so the `command` that `run_record` stores has no machine path;
       - every output goes under `out/`, `data/` or `models/`, which are ignored, so `git_dirty` stays false;
       - `set -euo pipefail`: a failing backend stops the script and names its id (principle 7).
-  - `tests/test_colab_scripts.py` (new, light, no network):
-    - `bash -n` passes on every `colab/*.sh`;
+    - The STT ids are those of `bench.stt.BACKENDS` when T08a runs. If T27 is not in yet, `whisper-small-int8` is not one of them, and T27 adds its download (T27 Files).
+  - `tests/test_colab_scripts.py` (it exists since T16a: extend it, never overwrite it; light, no network). `bash -n` on every `colab/*.sh` is already there (`test_bash_syntax_passes`, over the glob). Add:
     - `colab/m2_bench.sh` names every id of `bench.stt.BACKENDS` and every voice of `bench.tts.VOICES`;
     - every 40-character hex revision in a `colab/*.sh` is also in `THIRD_PARTY.md`.
+  - `.github/workflows/tests.yml`, in a `ci:` commit of its own: `actions/checkout@v4` becomes `@v7`, and `actions/setup-python@v5` becomes `@v7`. The CI run `46143810741` of `3beea88` warns that both target Node.js 20, which GitHub deprecated. They already run forced on Node.js 24 and pass, so nothing breaks today. On 2026-11-28, on the local machine, `gh api repos/<action>/releases/latest -q .tag_name` gave `v7.0.1` for `actions/checkout` and `v7.1.0` for `actions/setup-python`, and the `action.yml` of each at that tag declares `node24`.
   - `docs/PLAN.md`: only the T08a Status line and boxes.
 - **Acceptance:**
-  - [ ] `bash -n colab/m2_bench.sh` passes, and `tests/test_colab_scripts.py` is green.
+  - [ ] `bash -n colab/m2_bench.sh` passes, and `tests/test_colab_scripts.py` is green, with its T16a tests unchanged.
   - [ ] The script pins every download to a full revision, and downloads no file that its loaders do not check.
   - [ ] `.venv/bin/python -m pytest -q` is green and `.venv/bin/ruff check .` is clean.
+  - [ ] The CI run of the pushed tip is `success` for `tests (3.11)` and `tests (3.13)`, and `gh run view <run id>` lists no `Node.js 20 is deprecated` annotation.
 - **Test command:** `.venv/bin/python -m pytest -q tests/test_colab_scripts.py`
 - **Gate:** none
-- **Depends on:** T05, T06, T07, T27
+- **Depends on:** T05, T06, T07
 
 ### T08b. STT run on Colab
 
 - **Who:** a GPU executor. It edits nothing in the repo.
-- **Before the session, locally:** `gh run list --workflow tests.yml --commit <SHA> --json conclusion -q '.[0].conclusion'` prints `success`, where `<SHA>` is the tip of order 6 of "Execution order" and is on `origin/main`.
+- **Before the session, locally:** `gh run list --workflow tests.yml --commit <SHA> --json conclusion -q '.[0].conclusion'` prints `success`, where `<SHA>` is on `origin/main` and holds T08a and T27, or T08a and the owner's no to T27 (order 6 of "Execution order").
 - **Colab, GPU runtime.** Clone the private repo with the token from Colab Secrets. The token is never printed, and never written inside the clone (not in `.git/config`). Then, from the clone root:
 
   ```bash
@@ -794,7 +796,7 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
   - [ ] Each id of `BACKENDS` has a smoke JSON with `n` 5, and then a full JSON.
   - [ ] The runtime session stays open for T09b.
 - **Gate:** GPU
-- **Depends on:** T02, T08a, T28
+- **Depends on:** T02, T08a, T27 (or the owner's no to it, order 5 of "Execution order"), T28
 
 ### T08c. STT results into the repo
 
@@ -1150,20 +1152,28 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
 
 ### T16b. Train and score on Colab
 
-- **Who:** the GPU executor of T08b, in the same runtime session, after T09b. It edits nothing in the repo.
-- **Colab, from the clone root** (the clone is at the same `<SHA>` as T08b, which holds T16a):
+- **Who:** a GPU executor, in a runtime session of its own (it left the M2 session on 2026-11-28, so that M3 does not wait for T27). It edits nothing in the repo.
+- **Before the session, locally:** `gh run list --workflow tests.yml --commit <SHA> --json conclusion -q '.[0].conclusion'` prints `success`, where `<SHA>` is on `origin/main` and holds T16a: `3beea88eecf7d7ec1da998a47737c2e34e1e28e6` (CI run `46143810741`, `success`, checked on the local machine on 2026-11-28).
+- **Colab, GPU runtime.** Clone the private repo as in T08b. Then, from the clone root:
 
   ```bash
+  git checkout --detach <SHA> && git rev-parse HEAD       # <SHA>
+  git status --porcelain                                  # nothing
+  nvidia-smi -L                                           # one GPU line
   bash colab/m3_train.sh setup
   bash colab/m3_train.sh smoke
   bash colab/m3_train.sh full
+  python3 -c 'import json, sys; [print(p, json.load(open(p))["warnings"]) for p in sys.argv[1:]]' out/smoke/decision_v0.json out/results/decision_v0.json
+  git status --porcelain                                  # nothing
+  sha256sum out/results/decision_v0.json out/decision_v0/head.npz out/decision_v0/config.json
   ```
 
-- **Hand-over:** `out/results/decision_v0.json`, `out/decision_v0/head.npz`, `out/decision_v0/config.json`, and the cell log, which includes any temperature-bound warning of `train.py`.
+- **Warnings.** `train.py` does not print its warnings: it writes the temperature-bound and no-threshold warnings only into the `warnings` list of the result JSON, which is always there (empty when there is none). The `python3 -c` line prints that list into the cell log, and T16c reads the warnings from the committed JSON, never from the log (principle 3).
+- **Hand-over:** `out/results/decision_v0.json`, `out/decision_v0/head.npz`, `out/decision_v0/config.json`, and the cell log.
 - **Acceptance:**
   - [ ] The smoke run wrote `out/smoke/decision_v0.json`, and the full run wrote `out/results/decision_v0.json`, both valid JSON with the run record.
   - [ ] `out/decision_v0/head.npz` and `out/decision_v0/config.json` exist, and the hand-over has the three result files plus the log.
-  - [ ] The cell log holds the lines of the three commands and any temperature-bound warning.
+  - [ ] The cell log holds the lines of every command above: the `warnings` list of both JSON files, the empty `git status` after the run, and the `sha256sum` of the three files.
 - **Gate:** GPU
 - **Depends on:** T02, T16a, T28
 
@@ -1172,12 +1182,13 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
 - **Files:** `benchmarks/results/decision_v0.json`, `artifacts/decision_v0/head.npz`, `artifacts/decision_v0/config.json` (new, copied unchanged), `docs/PLAN.md` (the T16 Status).
 - **Reading the result** (notes from earlier children, given on 2026-11-28):
   - `tau == NO_THRESHOLD` (2.0 in `decision.metrics`) means no τ on validation met the precision target. It is read as "100% of the turns go to the server", not as a number to tune;
-  - when the fitted temperature T sits at a bound of the search (0.05 or 20), `train.py` warns. The warning is written in the Status as it is, and the test set is not scored again with another range (principle 6);
+  - when the fitted temperature T sits at a bound of the search (0.05 or 20), `train.py` adds a warning to the `warnings` list of the JSON (it prints none). The warning is copied into the Status as it is, from the committed JSON, and the test set is not scored again with another range (principle 6);
   - `reliability_bins`, `reliability_bins_before` and `worst_errors` are in the JSON for T17;
   - the `head` object of the JSON keeps the paths the run wrote it with: `colab/m3_train.sh full` passes `--out-dir out/decision_v0`, so `head.path` is `out/decision_v0/head.npz` and `head.config` is `out/decision_v0/config.json`, while the files are copied into `artifacts/decision_v0/`. Copy the JSON unchanged and do not rewrite those two strings (T17 reads the artifacts from `artifacts/decision_v0/`).
 - **Acceptance:**
   - [ ] The JSON has, on the test set: accuracy, macro-F1, ECE before and after temperature scaling, T, τ, share sent to the server, precision of the turns kept on the phone, the confusion matrix and the reliability bins.
-  - [ ] The run record has `git_sha` equal to the T08b `<SHA>`, whose CI is green, `git_dirty` false, the GPU model and the date.
+  - [ ] The run record has `git_sha` equal to the T16b `<SHA>`, whose CI is green, `git_dirty` false, the GPU model and the date.
+  - [ ] The `sha256sum` of each committed file equals the one in the T16b cell log.
   - [ ] `artifacts/decision_v0/` is under 100 KB.
   - [ ] The Status reads τ and T by the rules above.
   - [ ] `.venv/bin/python -m pytest -q` is green.
@@ -1202,7 +1213,7 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
   - `tests/test_decision_report.py` (new).
 - **Reading rules** (notes from earlier children, given on 2026-11-28):
   - `tau == NO_THRESHOLD` is rendered as "100% to the server", with the reason that no τ met the target on validation;
-  - a temperature at a bound of the search (0.05 or 20) is stated next to T, with the warning of the run.
+  - a temperature at a bound of the search (0.05 or 20) is stated next to T, with the warning from the `warnings` list of the JSON.
 - **Acceptance:**
   - [ ] A test checks that the tables in the doc equal the output of `report.py` on the committed JSON.
   - [ ] The doc has accuracy, ECE and the share sent to the server at the chosen τ.
