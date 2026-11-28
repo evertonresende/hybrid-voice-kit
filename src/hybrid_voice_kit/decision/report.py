@@ -220,7 +220,7 @@ def worst_errors_table(document):
     ]
     for row in document["test"]["worst_errors"]:
         lines.append(
-            f"| {row['text']} "
+            f"| {_cell(row['text'])} "
             f"| `{row['intent']}` "
             f"| `{row['predicted']}` "
             f"| {_num(row['confidence'])} "
@@ -281,6 +281,11 @@ def _mean_confidence(rows):
 
 def _num(value):
     return f"{value:.4f}"
+
+
+def _cell(text):
+    """Return ``text`` as one markdown table cell: one line, with its pipes escaped."""
+    return " ".join(str(text).splitlines()).replace("|", "\\|")
 
 
 def _pct(value):

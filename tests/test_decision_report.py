@@ -32,6 +32,11 @@ def _blocks(document):
     return text
 
 
+def _cells(line):
+    """Return the number of cells of one markdown row, escaped pipes included."""
+    return len(line.strip().strip("|").replace("\\|", "").split("|"))
+
+
 def test_the_committed_result_is_the_one_the_run_wrote(document):
     assert document["model"] == "decision_v0"
     assert document["run"]["git_sha"] == "e26c06fc992bf88e4fb1660bb67a57eb72cae9b5"
@@ -265,6 +270,21 @@ def test_a_reliability_bin_below_one_keeps_the_open_interval(document):
 
     assert upper < 1.0
     assert f"| [{lower:.4f}, {upper:.4f}) " in table
+
+
+def test_a_text_with_a_pipe_and_a_newline_does_not_break_the_table(fixture_document):
+    rows = fixture_document["test"]["worst_errors"]
+    rows[0]["text"] = "qual | a minha\nencomenda"
+    rows[1]["text"] = "linha\r\nseguinte | com pipe"
+
+    table = report.worst_errors_table(fixture_document)
+    lines = table.splitlines()
+
+    assert len(lines) == len(rows) + 2
+    assert "| qual \\| a minha encomenda |" in lines[2]
+    assert "| linha seguinte \\| com pipe |" in lines[3]
+    for line in lines[2:]:
+        assert _cells(line) == 5
 
 
 def test_the_report_needs_no_result_beyond_the_json(tmp_path):
