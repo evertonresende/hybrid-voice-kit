@@ -647,17 +647,18 @@ Effort is implementation time. For GPU tasks it is the runner's work; the wall-c
 
 ## T15. Decision model training code
 
-- **Status:** done, in commit `98788e5`, with the `reliability_bins` helper of `2d6a9d0`. Re-checked on 2026-11-28 on the local machine (Linux x86_64, 8 CPUs):
-  - `.venv/bin/python -m pytest -q`: 228 passed; `.venv/bin/ruff check .`: clean; `.venv/bin/python -m pytest -q tests/test_train.py`: 26 passed; `.venv/bin/python -m pytest -q tests/test_decision_metrics.py`: 30 passed.
-  - `train_head` on synthetic separable features reaches accuracy 1.0; save then load gives a maximum probability difference of 0.0.
-  - The stub `run` over 60 train / 30 valid / 30 test rows wrote `artifacts/decision_v0/head.npz` (748 bytes) and `config.json`, with T and tau fixed on validation only.
-  - The real backbone was not loaded and no model was downloaded: `embed` and `load_backbone` run only through stubs, so the real embedding path is `not run` (T16, Colab). The `train` extra was not installed or resolved.
+- **Status:** done, in commit `98788e5`, with the `reliability_bins` helper of `2d6a9d0`, and the review fixes of `85289a5` (dtype and device of the backbone), `18ece42` (the two temperature bound warnings), `7a51acf` (`worst_errors` in the result JSON) and `ee3ef7f` (the head paths of the result). Re-checked on 2026-11-28 on the local machine (Linux x86_64, 8 CPUs):
+  - `.venv/bin/python -m pytest -q`: 242 passed; `.venv/bin/ruff check .`: clean; `.venv/bin/python -m pytest -q tests/test_train.py`: 40 passed; `.venv/bin/python -m pytest -q tests/test_decision_metrics.py`: 30 passed.
+  - `.venv/bin/python -c 'import sys; sys.path.insert(0,"tests"); import numpy as np, test_train as t; from hybrid_voice_kit.decision.train import train_head, predict_proba, save_head, load_head; import tempfile, pathlib; f,l=t._separable_toy(); h=train_head(f,l); p=pathlib.Path(tempfile.mkdtemp())/"head.npz"; save_head(p,h); print("max_prob_diff", max(abs(predict_proba(f,load_head(p)).ravel()-predict_proba(f,h).ravel())))'` printed `max_prob_diff 0.0`.
+  - `.venv/bin/python -c 'import sys, tempfile; sys.path.insert(0,"tests"); from pathlib import Path; import test_train as t; from hybrid_voice_kit.decision import train; d=Path(tempfile.mkdtemp()); tr,va,te=t._dataset(); doc=train.run(tr,va,te,backbone_id="qwen2.5-0.5b-instruct",embedder=t._stub_embedder,out_dir=d/"artifacts",result_path=d/"results/decision_v0.json"); print("splits", doc["splits"], "head_bytes", (d/"artifacts"/"head.npz").stat().st_size, "test_keys", sorted(doc["test"]), "head_path", doc["head"]["path"], "worst", len(doc["test"]["worst_errors"]))'` printed `splits {'train': 60, 'valid': 30, 'test': 30} head_bytes 748 test_keys ['accuracy', 'confusion', 'ece_after', 'ece_before', 'macro_f1', 'n', 'reliability_bins', 'reliability_bins_before', 'worst_errors'] head_path head.npz worst 0`. That stub `run` wrote into a temporary directory of the command, not into `artifacts/decision_v0/`, and its perfect test set leaves `worst_errors` empty.
+  - The real backbone was not loaded and no model was downloaded: `embed` and `load_backbone` run only through stubs of `torch` and `transformers` in `tests/test_train.py`, so the real embedding path is `not run` (T16, Colab). The `train` extra was not installed or resolved.
 - **Goal:** a Jev-style decision model: a frozen backbone, a pooled hidden state, a linear decision head with calibrated probabilities over the closed list (B3).
 - **Files:**
   - `src/hybrid_voice_kit/decision/train.py` (new):
     - `embed(texts, backbone)`: mean-pooled last hidden state with the attention mask, a fixed prompt format, and torch and transformers imported inside the function;
+    - `load_backbone(model_id, revision, *, local_files_only, device)`: weights pinned to the revision, in `float32`, on CUDA when it is up;
     - `train_head(X, y)`: multinomial logistic regression in numpy (L2), with no new dependency;
-    - `run(...)`: train the head, fit the temperature and pick τ on validation, score the test set once, save `artifacts/decision_v0/head.npz` and `config.json` (backbone id and revision, pooling, label order, T, τ, feature size), and write `benchmarks/results/decision_v0.json` with every metric of T14 and the run record;
+    - `run(...)`: train the head, fit the temperature and pick τ on validation, score the test set once, save `artifacts/decision_v0/head.npz` and `config.json` (backbone id and revision, pooling, label order, T, τ, feature size), and write `benchmarks/results/decision_v0.json` with every metric of T14, the 10 worst test errors and the run record;
     - `python -m hybrid_voice_kit.decision.train --backbone <id> [--limit N]`;
   - `src/hybrid_voice_kit/decision/metrics.py`: add `reliability_bins`, the per-bin table `ece` reads, without changing the `ece` signature;
   - `pyproject.toml`: extra `train`;
