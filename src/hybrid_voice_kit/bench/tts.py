@@ -22,9 +22,12 @@ render as ``not measured``.
 
 The voice ids are the ones confirmed in ``THIRD_PARTY.md``. Each loader imports
 its heavy library inside the function, so importing this module for the tests
-loads neither kokoro-onnx nor Piper. The score phase needs ``transformers`` and
-``torch``; they are not in the ``bench`` extra (T15 adds the ``train`` extra), so
-the Colab script installs them.
+loads neither kokoro-onnx nor Piper. Both loaders build the ONNX Runtime session
+themselves, pinned to ``CPUExecutionProvider`` with ``--threads`` intra-op
+threads, because a phone has no GPU like the Colab runtime (plan principle 4).
+
+The score phase needs ``transformers`` and ``torch``, which the ``bench`` extra
+pins, so ``pip install -e '.[bench]'`` runs both phases.
 
 Measurements:
 
@@ -33,6 +36,9 @@ Measurements:
 - a text that raises, or a voice that returns no audio, is written with its
   error and counted in ``failures``; the run goes on, and the summary uses only
   the synthesized rows;
+- the synthesized audio is written at the voice's own rate (24 kHz for Kokoro,
+  22.05 kHz for Piper) and resampled to 16 kHz with numpy before the reference
+  ASR sees it, which ``transformers`` would otherwise need ``torchaudio`` for;
 - the first score record whose transcription fails is counted in ``failures``
   too, and the round-trip and floor WER use the same rows, so the two numbers
   stay comparable.
@@ -65,7 +71,14 @@ PIPER_VOICES = {
     "piper-pt-faber": "pt_BR-faber-medium",
     "piper-pt-cadu": "pt_BR-cadu-medium",
 }
-ASR_FILES = ("config.json", "model.safetensors", "preprocessor_config.json", "tokenizer.json")
+ASR_FILES = (
+    "config.json",
+    "generation_config.json",
+    "model.safetensors",
+    "preprocessor_config.json",
+    "tokenizer.json",
+)
+ASR_SAMPLE_RATE = 16_000
 
 
 def _piper_files(model_name):
@@ -86,6 +99,15 @@ BACKEND_PACKAGES = {
 }
 
 ASR_PACKAGES = ("transformers", "torch")
+
+# Written by ``score``, so a re-run must drop them before writing its own: an
+# old ``hypothesis`` next to a new ``score_error`` would count the row as scored.
+_SCORE_FIELDS_FROM_A_PREVIOUS_RUN = (
+    "hypothesis",
+    "floor_hypothesis",
+    "asr_s",
+    "score_error",
+)
 
 
 @dataclass(frozen=True)
@@ -113,16 +135,39 @@ def _check_model_files(model_dir, names):
         )
 
 
-def _load_kokoro(voice_id, model_dir):
+def _session_options(threads):
+    """Return ONNX Runtime session options pinned to the CPU and to ``threads``.
+
+    Plan principle 4: the on-device candidates run forced on the CPU with a
+    fixed thread count, because a phone has no GPU like a Colab runtime. A bare
+    ``SessionOptions()`` lets ONNX Runtime take every core, and a kokoro-onnx
+    ``Kokoro(...)`` also picks up every accelerated provider it finds installed,
+    so both loaders build the session themselves.
+    """
+    if threads < 1:
+        raise ValueError("threads must be one or more")
+
+    import onnxruntime
+
+    options = onnxruntime.SessionOptions()
+    options.intra_op_num_threads = threads
+    options.inter_op_num_threads = 1
+    return options
+
+
+def _load_kokoro(voice_id, model_dir, threads):
     _check_model_files(model_dir, BACKEND_FILES[voice_id])
 
     import numpy
+    import onnxruntime
     from kokoro_onnx import Kokoro
 
-    engine = Kokoro(
+    session = onnxruntime.InferenceSession(
         str(model_dir / KOKORO_FILES[0]),
-        str(model_dir / KOKORO_FILES[1]),
+        sess_options=_session_options(threads),
+        providers=["CPUExecutionProvider"],
     )
+    engine = Kokoro.from_session(session, str(model_dir / KOKORO_FILES[1]))
     voice_name = KOKORO_VOICES[voice_id]
 
     def synthesize(text):
@@ -134,16 +179,23 @@ def _load_kokoro(voice_id, model_dir):
     return Voice(synthesize=synthesize)
 
 
-def _load_piper(voice_id, model_dir):
+def _load_piper(voice_id, model_dir, threads):
     model_file, config_file = BACKEND_FILES[voice_id]
     _check_model_files(model_dir, BACKEND_FILES[voice_id])
 
     import numpy
-    from piper import PiperVoice
+    import onnxruntime
+    from piper import PiperConfig, PiperVoice
 
-    engine = PiperVoice.load(
-        str(model_dir / model_file), config_path=str(model_dir / config_file)
+    session = onnxruntime.InferenceSession(
+        str(model_dir / model_file),
+        sess_options=_session_options(threads),
+        providers=["CPUExecutionProvider"],
     )
+    config = PiperConfig.from_dict(
+        json.loads((model_dir / config_file).read_text(encoding="utf-8"))
+    )
+    engine = PiperVoice(config=config, session=session)
 
     def synthesize(text):
         chunks = list(engine.synthesize(text))
@@ -169,15 +221,15 @@ VOICES = {
 }
 
 
-def load_voice(voice_id, model_dir=None):
-    """Return the :class:`Voice` of one backend id."""
+def load_voice(voice_id, threads=1, model_dir=None):
+    """Return the :class:`Voice` of one backend id, forced on the CPU."""
     try:
         loader = VOICES[voice_id]
     except KeyError:
         valid = ", ".join(sorted(VOICES))
         raise ValueError(f"unknown voice {voice_id!r}; valid ids: {valid}") from None
     model_dir = Path(model_dir) if model_dir is not None else DEFAULT_MODEL_ROOT
-    return loader(voice_id, model_dir)
+    return loader(voice_id, model_dir, threads)
 
 
 def load_asr(model_dir=None, *, device=-1):
@@ -185,6 +237,10 @@ def load_asr(model_dir=None, *, device=-1):
 
     ``device`` is the torch device index: ``-1`` is the CPU and ``0`` the first
     GPU. Only the score phase uses the GPU (plan principle 4).
+
+    ``local_files_only`` goes through ``model_kwargs`` so it reaches the model
+    and the processor loaders without becoming a ``generate`` kwarg, which is
+    where a top-level copy of it would end up.
     """
     model_dir = Path(model_dir) if model_dir is not None else DEFAULT_ASR_MODEL_ROOT
     _check_model_files(model_dir, ASR_FILES)
@@ -195,12 +251,16 @@ def load_asr(model_dir=None, *, device=-1):
         "automatic-speech-recognition",
         model=str(model_dir),
         device=device,
+        model_kwargs={"local_files_only": True},
     )
 
     def transcribe(path):
         samples, sample_rate = _read_wav(path)
         result = recognizer(
-            {"array": samples, "sampling_rate": sample_rate},
+            {
+                "array": _resample_to_16k(samples, sample_rate),
+                "sampling_rate": ASR_SAMPLE_RATE,
+            },
             generate_kwargs={"language": "portuguese", "task": "transcribe"},
         )
         return result["text"].strip()
@@ -214,6 +274,7 @@ def synth(
     out_dir,
     *,
     limit=DEFAULT_TEXTS,
+    threads=1,
     model_dir=None,
     load=None,
     clock=time.perf_counter,
@@ -224,6 +285,8 @@ def synth(
     with a fake clock. ``clock`` is a monotonic seconds callable.
     """
     rows = list(rows)
+    if threads < 1:
+        raise ValueError("threads must be one or more")
     if limit is not None:
         if limit < 0:
             raise ValueError("limit must be zero or positive")
@@ -232,7 +295,7 @@ def synth(
     out_dir.mkdir(parents=True, exist_ok=True)
 
     loader = load if load is not None else partial(
-        load_voice, voice_id, model_dir=model_dir
+        load_voice, voice_id, threads=threads, model_dir=model_dir
     )
 
     started = clock()
@@ -273,7 +336,7 @@ def synth(
     return {
         "voice": voice_id,
         "synth": _summarize_synth(
-            records, load_s=load_s, peak_rss_mb=_peak_rss_mb()
+            records, load_s=load_s, threads=threads, peak_rss_mb=_peak_rss_mb()
         ),
         "score": None,
         "utterances": records,
@@ -299,12 +362,25 @@ def score(
     successful ``synth`` record, and the original FLEURS audio comes from the
     manifest ``audio`` field, so the result JSON holds no machine path. ``load``
     replaces the reference ASR loader, so the tests can score with a stub.
+
+    Every record is copied with the score fields of an earlier run dropped, so
+    a row that failed this time carries ``score_error`` and nothing that could
+    still count it as scored. ``limit`` bounds only the rows attempted and
+    summarized in this run: the remaining ``synth`` rows stay in the document,
+    and ``score["n"]`` counts the rows this run attempted.
     """
-    utterances = [dict(record) for record in document["utterances"]]
-    if limit is not None:
-        if limit < 0:
-            raise ValueError("limit must be zero or positive")
-        utterances = utterances[:limit]
+    if limit is not None and limit < 0:
+        raise ValueError("limit must be zero or positive")
+
+    utterances = [
+        {
+            key: value
+            for key, value in record.items()
+            if key not in _SCORE_FIELDS_FROM_A_PREVIOUS_RUN
+        }
+        for record in document["utterances"]
+    ]
+    attempted = utterances if limit is None else utterances[:limit]
     by_id = {row["id"]: row for row in rows}
 
     loader = load if load is not None else partial(
@@ -315,7 +391,7 @@ def score(
     transcribe = loader()
     load_s = clock() - started
 
-    for record in utterances:
+    for record in attempted:
         if "audio_s" not in record:
             continue
         started = clock()
@@ -333,7 +409,7 @@ def score(
     return {
         **document,
         "score": _summarize_score(
-            utterances, load_s=load_s, peak_rss_mb=_peak_rss_mb()
+            attempted, load_s=load_s, peak_rss_mb=_peak_rss_mb()
         ),
         "utterances": utterances,
         "score_run": run_record(ASR_PACKAGES),
@@ -367,6 +443,7 @@ def main(argv=None):
         "--limit", type=int, default=DEFAULT_TEXTS, help="first N texts"
     )
     synth_parser.add_argument("--model-dir", default=None, help="directory of the voice files")
+    synth_parser.add_argument("--threads", type=int, default=1, help="CPU threads for the voice")
 
     score_parser = phases.add_parser(
         "score", help="transcribe the synthesized audio with the reference ASR"
@@ -396,6 +473,7 @@ def main(argv=None):
             read_manifest(args.manifest),
             args.out,
             limit=args.limit,
+            threads=args.threads,
             model_dir=args.model_dir,
         )
         write_result(args.result, result)
@@ -487,7 +565,41 @@ def _read_wav(path):
     return samples, sample_rate
 
 
-def _summarize_synth(records, *, load_s, peak_rss_mb):
+def _resample_to_16k(samples, sample_rate):
+    """Resample ``samples`` to :data:`ASR_SAMPLE_RATE` with numpy alone.
+
+    Kokoro writes 24 kHz and the pinned Piper voices write 22.05 kHz, while the
+    reference ASR expects 16 kHz. ``transformers`` would resample for us, but
+    only when ``torchaudio`` is importable, so a resample that runs here keeps
+    the score phase working from the pinned dependencies alone.
+
+    This is linear interpolation: the benchmark scores intelligibility, where a
+    half-band low-pass before the decimation would not change the ranking of
+    the voices, and it avoids a dependency whose ABI breaks when a pinned
+    ``torch`` replaces the one of a Colab runtime.
+    """
+    import numpy
+
+    samples = numpy.asarray(samples, dtype="float32")
+    if sample_rate == ASR_SAMPLE_RATE:
+        return samples
+    if sample_rate <= 0:
+        raise ValueError(f"sample_rate must be positive, got {sample_rate}")
+    if samples.size == 0:
+        return samples
+
+    target = round(samples.size * ASR_SAMPLE_RATE / sample_rate)
+    if target <= 0:
+        raise ValueError("the audio is too short to resample")
+    positions = numpy.arange(target, dtype="float64") * (
+        sample_rate / ASR_SAMPLE_RATE
+    )
+    return numpy.interp(
+        positions, numpy.arange(samples.size, dtype="float64"), samples
+    ).astype("float32")
+
+
+def _summarize_synth(records, *, load_s, threads, peak_rss_mb):
     done = [record for record in records if "audio_s" in record]
     if done:
         rtf_values = [record["rtf"] for record in done]
@@ -518,6 +630,7 @@ def _summarize_synth(records, *, load_s, peak_rss_mb):
         "time_to_first_audio_s": time_to_first_audio,
         "load_s": _round(load_s),
         "peak_rss_mb": peak_rss_mb,
+        "threads": threads,
     }
 
 

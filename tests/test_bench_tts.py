@@ -2,6 +2,7 @@ import itertools
 import json
 import subprocess
 import sys
+import types
 from pathlib import Path
 
 import pytest
@@ -37,6 +38,7 @@ SYNTH_FIELDS = {
     "time_to_first_audio_s",
     "load_s",
     "peak_rss_mb",
+    "threads",
 }
 
 SCORE_FIELDS = {
@@ -373,9 +375,10 @@ def test_the_reference_asr_rejects_a_missing_model_dir(tmp_path):
 
 
 def test_main_synth_writes_the_result_through_the_cli(monkeypatch, tmp_path, capsys):
-    def loader(voice_id, model_dir):
+    def loader(voice_id, model_dir, threads):
         assert voice_id == "stub-voice"
         assert isinstance(model_dir, Path)
+        assert threads == 3
         return tts.Voice(synthesize=_tone)
 
     monkeypatch.setitem(tts.VOICES, "stub-voice", loader)
@@ -396,12 +399,15 @@ def test_main_synth_writes_the_result_through_the_cli(monkeypatch, tmp_path, cap
             str(result_path),
             "--model-dir",
             str(tmp_path),
+            "--threads",
+            "3",
         ]
     )
 
     written = json.loads(result_path.read_text(encoding="utf-8"))
     assert written["voice"] == "stub-voice"
     assert written["synth"]["synthesized"] == 1
+    assert written["synth"]["threads"] == 3
     assert written["score"] is None
     assert "wrote" in capsys.readouterr().out
 
@@ -457,3 +463,232 @@ def test_importing_bench_tts_loads_no_heavy_library():
     )
 
     assert result.stdout.strip() == ""
+
+
+def test_the_synth_summary_records_the_thread_count(tmp_path):
+    document = tts.synth(
+        "stub",
+        [_row("1", "bom dia")],
+        tmp_path / "audio",
+        threads=2,
+        load=_stub_loader,
+        clock=FakeClock(),
+    )
+
+    assert document["synth"]["threads"] == 2
+
+
+def test_bad_threads_is_rejected(tmp_path):
+    with pytest.raises(ValueError, match="threads"):
+        tts.synth("stub", [], tmp_path, threads=0, load=_stub_loader, clock=FakeClock())
+
+
+@pytest.mark.parametrize("sample_rate", [24_000, 22_050])
+def test_a_synthesized_wav_outside_16_khz_reaches_the_asr_at_16_khz(
+    tmp_path, sample_rate
+):
+    """Kokoro writes 24 kHz and the Piper voices 22.05 kHz, the ASR wants 16 kHz."""
+    seen = []
+    samples = [0.0, 0.5, -0.5, 0.25] * (sample_rate // 4)
+
+    def transcribe(path):
+        read, rate = tts._read_wav(path)
+        assert rate == sample_rate
+        seen.append((len(read), rate))
+        resampled = tts._resample_to_16k(read, rate)
+        assert len(resampled) == pytest.approx(
+            len(read) * tts.ASR_SAMPLE_RATE / sample_rate, rel=1e-3
+        )
+        return "bom dia"
+
+    path = tmp_path / f"a-{sample_rate}.wav"
+    tts._write_wav(path, samples, sample_rate)
+
+    assert tts.ASR_SAMPLE_RATE == 16_000
+    assert transcribe(path) == "bom dia"
+    assert seen == [(len(samples), sample_rate)]
+
+
+def test_resample_to_16k_keeps_the_duration_and_the_signal_shape():
+    import numpy
+
+    sample_rate = 24_000
+    tone = numpy.sin(2 * numpy.pi * 440 * numpy.arange(sample_rate) / sample_rate)
+
+    resampled = tts._resample_to_16k(tone.astype("float32"), sample_rate)
+
+    assert resampled.dtype.name == "float32"
+    assert resampled.size == tts.ASR_SAMPLE_RATE
+    assert numpy.max(numpy.abs(resampled)) == pytest.approx(1.0, rel=1e-3)
+
+
+def test_resample_to_16k_returns_the_samples_unchanged_at_16_khz():
+    samples = [0.0, 0.5, -1.0]
+
+    resampled = tts._resample_to_16k(samples, 16_000)
+
+    assert resampled.tolist() == samples
+
+
+def test_resample_to_16k_rejects_a_non_positive_rate():
+    with pytest.raises(ValueError, match="sample_rate"):
+        tts._resample_to_16k([0.0, 0.5], 0)
+
+
+def test_the_asr_files_include_the_generation_config():
+    """Whisper keeps the language and task maps in generation_config.json."""
+    assert "generation_config.json" in tts.ASR_FILES
+
+
+def test_a_re_run_drops_the_score_fields_of_the_earlier_run(tmp_path):
+    rows = [_row("1", "bom dia")]
+    document = _synth_document(tmp_path, rows)
+    audio_dir = tmp_path / "audio"
+    first = tts.score(
+        document,
+        rows,
+        audio_dir,
+        load=lambda: (lambda path: "bom dia"),
+        clock=FakeClock(),
+    )
+    assert "hypothesis" in first["utterances"][0]
+
+    def failing_transcribe(path):
+        raise RuntimeError("boom")
+
+    second = tts.score(
+        first,
+        rows,
+        audio_dir,
+        load=lambda: failing_transcribe,
+        clock=FakeClock(),
+    )
+
+    record = second["utterances"][0]
+    assert record["score_error"] == "RuntimeError: boom"
+    assert "hypothesis" not in record
+    assert "floor_hypothesis" not in record
+    assert "asr_s" not in record
+    assert second["score"]["scored"] == 0
+    assert second["score"]["failures"] == 1
+    assert second["score"]["wer"] is None
+
+
+def test_limit_bounds_the_scored_rows_without_dropping_the_synth_rows(tmp_path):
+    rows = [_row("1", "bom dia"), _row("2", "tudo bem"), _row("3", "até logo")]
+    document = _synth_document(tmp_path, rows)
+    audio_dir = tmp_path / "audio"
+
+    result = tts.score(
+        document,
+        rows,
+        audio_dir,
+        limit=2,
+        load=lambda: (lambda path: "bom dia"),
+        clock=FakeClock(),
+    )
+
+    assert [record["id"] for record in result["utterances"]] == ["1", "2", "3"]
+    assert result["synth"]["n"] == 3
+    assert result["score"]["n"] == 2
+    assert result["score"]["scored"] == 2
+    assert "hypothesis" not in result["utterances"][2]
+
+
+def test_a_negative_score_limit_is_rejected(tmp_path):
+    document = _synth_document(tmp_path)
+
+    with pytest.raises(ValueError, match="limit"):
+        tts.score(document, [], tmp_path, limit=-1, load=lambda: (lambda path: ""))
+
+
+class _FakeOptions:
+    """Records what the loaders pin on an ONNX Runtime session."""
+
+    def __init__(self):
+        self.intra_op_num_threads = 0
+        self.inter_op_num_threads = 0
+
+
+class _FakeSession:
+    def __init__(self, path, *, sess_options, providers):
+        self.path = path
+        self.sess_options = sess_options
+        self.providers = providers
+        self._model_path = path
+
+
+def _install_fake_onnxruntime(monkeypatch):
+    module = types.ModuleType("onnxruntime")
+    module.SessionOptions = _FakeOptions
+    module.InferenceSession = _FakeSession
+    monkeypatch.setitem(sys.modules, "onnxruntime", module)
+    return module
+
+
+def test_both_voices_load_on_the_cpu_with_the_fixed_thread_count(tmp_path, monkeypatch):
+    sessions = []
+    loaded = {}
+
+    def make_session(path, *, sess_options, providers):
+        session = _FakeSession(path, sess_options=sess_options, providers=providers)
+        sessions.append(session)
+        return session
+
+    onnxruntime = _install_fake_onnxruntime(monkeypatch)
+    onnxruntime.InferenceSession = make_session
+
+    kokoro = types.ModuleType("kokoro_onnx")
+    kokoro.Kokoro = types.SimpleNamespace(
+        from_session=lambda session, voices: loaded.setdefault(
+            "kokoro", (session, voices)
+        )
+    )
+    monkeypatch.setitem(sys.modules, "kokoro_onnx", kokoro)
+
+    piper = types.ModuleType("piper")
+    piper.PiperVoice = lambda config, session: loaded.setdefault(
+        "piper", (config, session)
+    )
+    piper.PiperConfig = types.SimpleNamespace(
+        from_dict=lambda config: loaded.setdefault("config", config)
+    )
+    monkeypatch.setitem(sys.modules, "piper", piper)
+
+    for voice_id in ("kokoro-pt-pf_dora", "piper-pt-faber"):
+        for name in tts.BACKEND_FILES[voice_id]:
+            (tmp_path / name).write_text('{"audio": {"sample_rate": 22050}}')
+        tts.load_voice(voice_id, threads=4, model_dir=tmp_path)
+
+    assert len(sessions) == 2
+    for session in sessions:
+        assert session.providers == ["CPUExecutionProvider"]
+        assert session.sess_options.intra_op_num_threads == 4
+        assert session.sess_options.inter_op_num_threads == 1
+    assert loaded["kokoro"][1] == str(tmp_path / "voices-v1.0.bin")
+    assert loaded["piper"][1] is sessions[1]
+    assert loaded["config"] == {"audio": {"sample_rate": 22050}}
+
+
+def test_the_reference_asr_pins_the_model_to_the_local_files(tmp_path, monkeypatch):
+    captured = {}
+
+    def fake_pipeline(task, *, model, device, model_kwargs):
+        captured.update(
+            task=task, model=model, device=device, model_kwargs=model_kwargs
+        )
+        return lambda audio, generate_kwargs: {"text": " bom dia "}
+
+    transformers = types.ModuleType("transformers")
+    transformers.pipeline = fake_pipeline
+    monkeypatch.setitem(sys.modules, "transformers", transformers)
+
+    for name in tts.ASR_FILES:
+        (tmp_path / name).write_text("")
+    tts._write_wav(tmp_path / "a.wav", [0.0, 0.5, -0.5], 24_000)
+
+    transcribe = tts.load_asr(tmp_path)
+
+    assert captured["task"] == "automatic-speech-recognition"
+    assert captured["model_kwargs"] == {"local_files_only": True}
+    assert transcribe(tmp_path / "a.wav") == "bom dia"
