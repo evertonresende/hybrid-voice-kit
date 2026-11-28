@@ -176,6 +176,17 @@ def test_a_threshold_above_one_sends_every_turn_to_the_server():
     assert _names(calls).count("server") == 1
 
 
+def test_stt_gets_the_speech_slice_and_not_the_whole_audio():
+    speech = [0.2, 0.2, 0.2]
+    stages, calls = _stages(speech=speech)
+    audio = [0.1] * 16
+
+    core.run_turn(audio, stages, 0.5, clock=FakeClock())
+
+    assert ("vad", audio) in calls
+    assert ("stt", speech) in calls
+
+
 @pytest.mark.parametrize("probability", [float("nan"), float("inf"), -0.1, 1.1])
 def test_a_probability_outside_the_unit_interval_is_rejected(probability):
     stages, calls = _stages(decision=("set_timer", probability))
@@ -225,7 +236,7 @@ def test_a_turn_without_the_wake_word_stops_before_stt_and_speaks_nothing():
     assert _names(calls) == ["wake"]
 
 
-@pytest.mark.parametrize("speech", [None, []])
+@pytest.mark.parametrize("speech", [None, [], np.array([], dtype="float32")])
 def test_no_speech_after_the_wake_word_stops_before_stt_and_speaks_nothing(speech):
     stages, calls = _stages(speech=speech)
 
