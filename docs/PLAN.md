@@ -258,7 +258,7 @@ Effort is implementation time. For GPU tasks it is the runner's work; the wall-c
 
 ## T03. Licence check and `THIRD_PARTY.md`
 
-- **Status:** done, in commit `647452c`. Re-checked on 2026-11-28: `.venv/bin/python -m pytest -q` (2 passed), `.venv/bin/ruff check .` (clean), and every row of `THIRD_PARTY.md` carries all its columns.
+- **Status:** done, in commits `647452c` and `6c9e803`. Re-checked on 2026-11-28: `.venv/bin/python -m pytest -q` (2 passed), `.venv/bin/ruff check .` (clean), every row of `THIRD_PARTY.md` carries all its columns, and the GPL `phonemizer`/`espeakng-loader` stack pulled by `kokoro-onnx` has its own ⚠️ rows.
 - **Goal:** every model, voice, dataset and runtime of round 1 is confirmed for commercial use before anything is downloaded (B2, B3, B5).
 - **Candidates to confirm** (none of them is a fact yet):
   - STT, at least 2: multilingual Whisper (tiny, base or small; MIT) through faster-whisper or sherpa-onnx; Parakeet TDT 0.6B v3 (CC BY 4.0) through its sherpa-onnx int8 export; another sherpa-onnx pt model if one of them fails.
