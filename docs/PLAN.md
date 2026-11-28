@@ -225,6 +225,7 @@ Effort is implementation time. For GPU tasks it is the runner's work; the wall-c
 
 ## T01. Python project skeleton
 
+- **Status:** done, in commit `f03c2ed`. Re-checked on 2026-11-28: `.venv/bin/python -m pytest -q` (2 passed), `.venv/bin/ruff check .` (clean), `git check-ignore -q` matches `data/`, `models/`, `out/` and `.venv/`, and no heavy library is in the default or `dev` dependencies.
 - **Goal:** an installable package that the tests and CI can import (B1).
 - **Files:**
   - `pyproject.toml` (new): name `hybrid-voice-kit`, `requires-python = ">=3.11"`, licence Apache-2.0, `src` layout, dependency `numpy` only, extra `dev = [pytest, ruff]`;
@@ -232,11 +233,11 @@ Effort is implementation time. For GPU tasks it is the runner's work; the wall-c
   - `tests/test_import.py` (new);
   - `.gitignore` (new): `.venv/`, `__pycache__/`, `*.egg-info/`, `.pytest_cache/`, `.ruff_cache/`, `data/`, `models/`, `out/`.
 - **Acceptance:**
-  - [ ] `python3 -m venv .venv && .venv/bin/pip install -e '.[dev]'` works on the local machine (no AVX), and `import numpy` works there.
-  - [ ] `.venv/bin/python -m pytest -q` is green.
-  - [ ] `.venv/bin/ruff check .` is clean.
-  - [ ] `git check-ignore -q` matches `data/x`, `models/x`, `out/x` and `.venv/`.
-  - [ ] No torch, onnxruntime, tensorflow or transformers in the default or `dev` dependencies.
+  - [x] `python3 -m venv .venv && .venv/bin/pip install -e '.[dev]'` works on the local machine (no AVX), and `import numpy` works there.
+  - [x] `.venv/bin/python -m pytest -q` is green.
+  - [x] `.venv/bin/ruff check .` is clean.
+  - [x] `git check-ignore -q` matches `data/x`, `models/x`, `out/x` and `.venv/`.
+  - [x] No torch, onnxruntime, tensorflow or transformers in the default or `dev` dependencies.
 - **Test command:** `.venv/bin/python -m pytest -q && .venv/bin/ruff check .`
 - **Gate:** none
 - **Depends on:** —
