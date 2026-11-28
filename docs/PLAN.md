@@ -175,6 +175,7 @@ flowchart TD
   F01 --> F02
   T07 --> F03
   F02 --> F03
+  F02 --> T08b
   F03 --> T08b
 ```
 
@@ -288,7 +289,7 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
 | T23b | new session: install 6 min + downloads ≤ (671 + 354 + 988 MB) ÷ 50 MB/s ≈ 0.7 min + the input turns ≈ 1 min + smoke, 1 process ≈ 0.5 min + full, 3 turns × 5 repetitions × 30 s = 7.5 min | ≈ 16 min ≈ 0.26 h | ≈ 25 min ≈ 0.4 h |
 | **Total** | the T16b session ≈ 10 min; the M2 session (T08b + T09b) ≈ 144 min; the T23b session ≈ 16 min | **≈ 170 min ≈ 2.8 h** | **≈ 317 min ≈ 5.3 h** |
 
-**Spent.** The first T16b attempt (2026-11-28, `3beea88`, Colab T4) used about 4.5 min ≈ 0.075 h by the executor's count. Its log's own timestamps give 204 s from the clone to the failure, `setup` included. The totals above leave it out. The rows also leave out the uninstall and the import and CUDA check that F-01 adds to each `setup`, whose time is not measured. F-02 moves the T09b smoke (≈ 3 min) into the T08b block, so the rows of T08b and T09b shift by that much, and the M2 session total does not change. F-03 adds no step to the session. A clip over 30 s decodes in two 30 s windows instead of one. How many clips pass 30 s, and how long they take, is `not run`.
+**Spent.** The first T16b attempt (2026-11-28, `3beea88`, Colab T4) used about 4.5 min ≈ 0.075 h by the executor's count. Its log's own timestamps give 204 s from the clone to the failure, `setup` included. The totals above leave it out. The rows also leave out the uninstall and the import and CUDA check that F-01 adds to each `setup`, whose time is not measured. F-02 moves the T09b smoke (≈ 3 min) into the T08b block, so the rows of T08b and T09b shift by that much, and the M2 session total does not change. F-03 adds no step to the session. A clip over 30.01 s is decoded in sequential 30 s windows, so it costs at least two, and how many it costs depends on its length. Which clips pass 30 s at all, how long they take, and how many windows each decodes are `not run` until T09b.
 
 ---
 
@@ -1698,7 +1699,7 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
     - A voice passes 30 s on the longest text when it speaks slower than 347 ÷ 30 ≈ 11.6 characters per second; on the second, slower than ≈ 10.8.
     - The FLEURS readers of those 100 clips read at a median of 11.5 characters per second, silences included (p5 7.5, p95 13.4).
     - The speed of the four voices is `not run`. So a clip over 30 s is possible, not shown.
-    - The 5 smoke texts have at most 151 characters, so the smoke does not reach this case.
+    - The 5 smoke texts have at most 151 characters, but the 151-character limit of the first text does not fix how long the voice takes to say it: the duration of a synthesized smoke clip is `not run` until the T09b smoke writes its `audio_s`, and no character count stands in for it.
   - **The boundary.** For 16, 22.05 and 24 kHz, `audio_s > 30` in the synth record holds exactly when the 16 kHz array of `resample_to_16k` has more than 480,000 samples. This was checked on every sample count from 29.99 s to 30.01 s at each rate (run on the local machine on 2026-11-28): the first flagged counts are 480,001, 661,501 and 720,001. So a reader finds the flagged rows from `audio_s` alone. The rows decoded in long form start at 480,160 samples (30.01 s), so from `audio_s` alone a reader cannot tell 480,001–480,159 apart from a decode in long form; the band is 0.0099 s wide, and a synthesized clip that lands in it is reported as such by T09c and T10, not guessed from `audio_s`.
 - **Decision:** pass `return_timestamps=True` to the pipeline call only when the 16 kHz array has more than `ASR_SHORT_FORM_SAMPLES = 30 * ASR_SAMPLE_RATE` (480,000) samples.
   - This is what the error message asks for: past the cut, `generate` either gets the flag or raises.
