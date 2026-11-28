@@ -30,11 +30,14 @@ Out of round 1: the mobile app, M5 (the Realtime-style event API), and running t
 
 ## Principles
 
-1. **Split every heavy piece in three.** Light code tested locally with stubs (gate none) → Colab run, first a smoke run with `--limit`, then the full run (GPU) → write-up of the numbers (none).
+1. **Split every heavy piece in three.** Light code tested locally with stubs (gate none) → Colab run, first a smoke run with `--limit`, then the full run (GPU) → write-up of the numbers (none). Each GPU task has three parts:
+   - **a**, the script: an editing child; it is pushed, and its CI is green, before the run;
+   - **b**, the run: a GPU executor. It runs only code that is already on GitHub, at a SHA whose CI is green. It edits nothing in the repo, and it hands the result files and the cell log over in a directory outside the repo that the orchestrator names;
+   - **c**, the results: an editing child copies those files into the repo, unchanged, and writes the Status.
 2. **Light imports.** The default and `dev` dependencies are `numpy`, `pytest` and `ruff` only. Heavy libraries (torch, onnxruntime, transformers, the speech runtimes) live in the extras `bench`, `train` and `pipeline`. Those extras are never installed locally or in CI. Heavy imports happen only inside the functions that load a real model. Each module that has such a function has a test that checks that importing it loads none of them.
 3. **Every number has its run.** Each result JSON carries a run record: UTC date, command line, git SHA, Python, platform, CPU model, cores, RAM, GPU or none, and the versions of the packages used. Docs copy numbers only from committed JSON. Anything not executed is written as `not run`.
 4. **One Colab machine for M2.** One GPU runtime. The on-device candidates are forced to the CPU with a fixed thread count, because a phone has no GPU like that. Only the reference ASR of the TTS check uses the GPU. The CPU model is recorded.
-5. **Green CI first.** A Colab run uses a commit whose CI is already green. Any history rewrite (D1) happens before the first GPU task, because the runs record the SHA.
+5. **Green CI first.** A Colab run uses a commit whose CI is already green. The history rewrite of D1 (T28) happens before the first Colab run, because the runs record the SHA.
 6. **No re-tuning after the test numbers.** Thresholds and temperatures are chosen on validation only. The test set is scored once.
 7. **A failure on Colab becomes a fix task `F-xx`:** a local test that reproduces it (red), the fix (green), then the GPU step runs again.
 8. **Licences come first.** No model, voice or dataset is downloaded before T03 confirms its licence. A licence doubt that changes the result is a BLOQUEIO for the orchestrator.
@@ -55,8 +58,9 @@ Out of round 1: the mobile app, M5 (the Realtime-style event API), and running t
 
 ```mermaid
 flowchart TD
-  D1["D1 Decide on the footer of the first commit<br/>DONO"]
-  D2["D2 Wake word model for the real pipeline run<br/>DONO"]
+  D1["D1 Footer of the first commit<br/>DONO: rewrite"]
+  D2["D2 Wake word model for the real pipeline run<br/>DONO: stub"]
+  D3["D3 Phone coverage of the M2 candidates<br/>DONO: A and B yes"]
   T01["T01 Python project skeleton<br/>none"]
   T02["T02 Light test workflow in CI<br/>none"]
   T03["T03 Licence check and THIRD_PARTY.md<br/>none"]
@@ -64,22 +68,31 @@ flowchart TD
   T05["T05 FLEURS pt_br sample and manifest<br/>none"]
   T06["T06 STT benchmark runner<br/>none"]
   T07["T07 TTS benchmark runner<br/>none"]
-  T08["T08 STT benchmark on Colab<br/>GPU"]
-  T09["T09 TTS benchmark on Colab<br/>GPU"]
+  T27["T27 Whisper small int8 for sherpa-onnx<br/>none"]
+  T28["T28 History rewrite of D1<br/>none, push DONO"]
+  T08a["T08a M2 Colab script<br/>none"]
+  T08b["T08b STT run on Colab<br/>GPU"]
+  T08c["T08c STT results into the repo<br/>none"]
+  T09b["T09b TTS run on Colab<br/>GPU"]
+  T09c["T09c TTS results into the repo<br/>none"]
   T10["T10 docs/BENCHMARKS.md from the results<br/>none"]
   T11["T11 docs/PHONE_PROTOCOL.md<br/>none"]
   T12["T12 Intent list and phrase generator<br/>none"]
   T13["T13 Hand-written test set<br/>none"]
   T14["T14 Calibration and routing metrics<br/>none"]
   T15["T15 Decision model training code<br/>none"]
-  T16["T16 Train and score the decision model on Colab<br/>GPU"]
+  T16a["T16a M3 Colab script<br/>none"]
+  T16b["T16b Train and score on Colab<br/>GPU"]
+  T16c["T16c M3 results into the repo<br/>none"]
   T17["T17 docs/DECISION_MODEL.md from the results<br/>none"]
   T18["T18 Pipeline core with stub stages<br/>none"]
   T19["T19 OpenAI-compatible text client and fake server<br/>none"]
   T20["T20 Pipeline CLI and end-to-end test<br/>none"]
   T21["T21 Real wake word and VAD backends<br/>none"]
   T22["T22 Real STT, decision and TTS backends in the CLI<br/>none"]
-  T23["T23 Real pipeline run on Colab<br/>GPU"]
+  T23a["T23a M4 run code and script<br/>none"]
+  T23b["T23b M4 run on Colab<br/>GPU"]
+  T23c["T23c M4 results into the repo<br/>none"]
   T24["T24 README state and THIRD_PARTY.md audit<br/>none"]
   T25["T25 Leak sweep<br/>none"]
   T26["T26 Final check of B1–B6<br/>none"]
@@ -93,13 +106,22 @@ flowchart TD
   T03 --> T07
   T04 --> T07
   T05 --> T07
-  D1 --> T08
-  T02 --> T08
-  T06 --> T08
-  T07 --> T09
-  T08 --> T09
-  T08 --> T10
-  T09 --> T10
+  D3 --> T27
+  T06 --> T27
+  T11 --> T27
+  D1 --> T28
+  T05 --> T08a
+  T06 --> T08a
+  T07 --> T08a
+  T27 --> T08a
+  T02 --> T08b
+  T08a --> T08b
+  T28 --> T08b
+  T08b --> T08c
+  T08b --> T09b
+  T09b --> T09c
+  T08c --> T10
+  T09c --> T10
   T03 --> T11
   T05 --> T11
   T01 --> T12
@@ -109,11 +131,13 @@ flowchart TD
   T04 --> T15
   T12 --> T15
   T14 --> T15
-  D1 --> T16
-  T02 --> T16
-  T13 --> T16
-  T15 --> T16
-  T16 --> T17
+  T13 --> T16a
+  T15 --> T16a
+  T02 --> T16b
+  T16a --> T16b
+  T28 --> T16b
+  T16b --> T16c
+  T16c --> T17
   T01 --> T18
   T12 --> T18
   T18 --> T19
@@ -125,39 +149,29 @@ flowchart TD
   T07 --> T22
   T15 --> T22
   T21 --> T22
-  D2 --> T23
-  T10 --> T23
-  T16 --> T23
-  T22 --> T23
+  D2 --> T23a
+  T10 --> T23a
+  T16c --> T23a
+  T22 --> T23a
+  T23a --> T23b
+  T23b --> T23c
   T10 --> T24
   T11 --> T24
   T17 --> T24
-  T23 --> T24
-  D1 --> T25
+  T23c --> T24
+  T27 --> T24
   T24 --> T25
+  T28 --> T25
   T25 --> T26
 ```
 
-The "Depends on" column below is the source of truth; the graph is drawn from it.
-
-| Step | Tasks | Can run in parallel |
-|---|---|---|
-| 1 | D1, D2, T01, T03 | yes (different files) |
-| 2 | T02, T04, T05, T12 | yes |
-| 3 | T06, T07, T11, T13, T14, T18 | yes |
-| 4 | T08 (GPU), T15, T19 | yes |
-| 5 | T09 (GPU), then T16 (GPU); T20 beside them | yes, except the two GPU tasks |
-| 6 | T10, T17, T21 | yes |
-| 7 | T22 | no |
-| 8 | T23 (GPU) | no |
-| 9 | T24, then T25, then T26 | no |
-
-GPU tasks run one at a time (one Colab runtime). Tasks in the same step touch different files, except `pyproject.toml`: each task adds only its own extra and rebases before its push.
+The "Depends on" column below is the source of truth; the graph is drawn from it. The order in which the open tasks run is in "Execution order" below the table.
 
 | Id | Title | Block | Gate | Depends on | Effort |
 |---|---|---|---|---|---|
-| D1 | Decide on the footer of the first commit | — | DONO | — | owner decision |
-| D2 | Wake word model for the real pipeline run | B4 | DONO | — | owner decision |
+| D1 | Decide on the footer of the first commit | — | DONO | — | decided 2026-11-28: rewrite (T28) |
+| D2 | Wake word model for the real pipeline run | B4 | DONO | — | decided 2026-11-28: stub |
+| D3 | Phone coverage of the M2 candidates | B2 | DONO | — | decided 2026-11-28: A and B yes (T27) |
 | T01 | Python project skeleton | B1 | none | — | 1 h |
 | T02 | Light test workflow in CI | B1 | none | T01 | 1 h |
 | T03 | Licence check and `THIRD_PARTY.md` | B2, B3, B5 | none | — | 2–3 h |
@@ -165,44 +179,126 @@ GPU tasks run one at a time (one Colab runtime). Tasks in the same step touch di
 | T05 | FLEURS `pt_br` sample and manifest | B2 | none | T01, T03 | 2 h |
 | T06 | STT benchmark runner | B2 | none | T03, T04, T05 | 3 h |
 | T07 | TTS benchmark runner | B2 | none | T03, T04, T05 | 3 h |
-| T08 | STT benchmark on Colab | B2 | GPU | D1, T02, T06 | 1 h of work; wall-clock not measured |
-| T09 | TTS benchmark on Colab | B2 | GPU | T07, T08 | 1 h of work; wall-clock not measured |
-| T10 | `docs/BENCHMARKS.md` from the results | B2 | none | T08, T09 | 2 h |
+| T27 | Whisper small int8 for sherpa-onnx | B2 | none | D3, T06, T11 | 2 h |
+| T28 | History rewrite of D1 | B6 | none; the force-push is DONO (decided in D1) | D1 | 1 h, plus the review |
+| T08a | M2 Colab script | B2 | none | T05, T06, T07, T27 | 2–3 h |
+| T08b | STT run on Colab | B2 | GPU | T02, T08a, T28 | see the estimate |
+| T08c | STT results into the repo | B2 | none | T08b | 0.5 h |
+| T09b | TTS run on Colab | B2 | GPU | T08b (same runtime session and script) | see the estimate |
+| T09c | TTS results into the repo | B2 | none | T09b | 0.5 h |
+| T10 | `docs/BENCHMARKS.md` from the results | B2 | none | T08c, T09c | 2 h |
 | T11 | `docs/PHONE_PROTOCOL.md` | B2 | none | T03, T05 | 2 h |
 | T12 | Intent list and phrase generator | B3 | none | T01 | 3 h |
 | T13 | Hand-written test set | B3 | none | T12 | 2 h |
 | T14 | Calibration and routing metrics | B3 | none | T12 | 2–3 h |
 | T15 | Decision model training code | B3 | none | T03, T04, T12, T14 | 3 h |
-| T16 | Train and score the decision model on Colab | B3 | GPU | D1, T02, T13, T15 | 1 h of work; wall-clock not measured |
-| T17 | `docs/DECISION_MODEL.md` from the results | B3 | none | T16 | 2 h |
+| T16a | M3 Colab script | B3 | none | T13, T15 | 1 h |
+| T16b | Train and score the decision model on Colab | B3 | GPU | T02, T16a, T28 | see the estimate |
+| T16c | M3 results into the repo | B3 | none | T16b | 0.5 h |
+| T17 | `docs/DECISION_MODEL.md` from the results | B3 | none | T16c | 2 h |
 | T18 | Pipeline core with stub stages | B4 | none | T01, T12 | 3 h |
 | T19 | OpenAI-compatible text client and fake server | B4 | none | T18 | 2 h |
 | T20 | Pipeline CLI and end-to-end test | B4 | none | T18, T19 | 2–3 h |
 | T21 | Real wake word and VAD backends | B4 | none | T03, T20 | 2 h |
 | T22 | Real STT, decision and TTS backends in the CLI | B4 | none | T06, T07, T15, T21 | 2 h |
-| T23 | Real pipeline run on Colab | B4 | GPU | D2, T10, T16, T22 | 1 h of work; wall-clock not measured |
-| T24 | README state and `THIRD_PARTY.md` audit | B5 | none | T10, T11, T17, T23 | 2 h |
-| T25 | Leak sweep | B6 | none | D1, T24 | 1 h |
+| T23a | M4 run code and script | B4 | none | D2, T10, T16c, T22 | 3 h |
+| T23b | M4 run on Colab | B4 | GPU | T23a | see the estimate |
+| T23c | M4 results into the repo | B4 | none | T23b | 1 h |
+| T24 | README state and `THIRD_PARTY.md` audit | B5 | none | T10, T11, T17, T23c, T27 | 2 h |
+| T25 | Leak sweep | B6 | none | T24, T28 | 1 h |
 | T26 | Final check of B1–B6 | all | none | T25 | 1 h |
 
-Effort is implementation time. For GPU tasks it is the runner's work; the wall-clock time on Colab was never measured.
+Effort is implementation time. The GPU parts are in hours of a connected Colab runtime, in the estimate below; none of them has been measured.
+
+## Execution order (from 2026-11-28, after T22)
+
+Done: T01–T07, T11–T15, T18–T22. Rules for the order:
+
+- one editing child at a time, and each edit is reviewed before its push;
+- T28 comes before any Colab run, because the runs record SHAs and T28 changes them all;
+- a GPU executor runs only code that is already on GitHub, at a SHA whose CI is green, and edits nothing (principle 1);
+- a push happens only when the orchestrator orders it.
+
+| Order | Who | What | Ends with |
+|---|---|---|---|
+| 1 | editing child | T28 steps 1–6: the rewrite, the SHA commit and the Status commit, all local | its report: `LEASE`, `REWRITTEN`, the map |
+| 2 | Reviewer | T28 step 7 | APPROVED, or findings that go back to order 1 |
+| 3 | orchestrator, or the T28 child on its order | T28 steps 8–10: force-push with the lease, CI and GitHub checks, the closing Status commit and its normal push | green CI on the new tip |
+| 4 | editing child | T27, review, push | green CI |
+| 5 | editing child | T08a, review, push | green CI |
+| 6 | editing child | T16a, review, push | green CI on a tip that has both scripts |
+| 7 | GPU executor | one runtime session at the tip of order 6: T08b, then T09b, then T16b | the hand-over files and the cell log |
+| 8 | editing child | T08c, T09c and T16c, one commit each, review, push | green CI |
+| 9 | editing child | T10, review, push | green CI |
+| 10 | editing child | T17, review, push | green CI |
+| 11 | editing child | T23a, review, push; the GPL reading of T23 is confirmed first | green CI |
+| 12 | GPU executor | a second runtime session: T23b | the hand-over file and the cell log |
+| 13 | editing child | T23c, review, push | green CI |
+| 14 | editing child | T24, review, push | green CI |
+| 15 | Reviewer | T25 | the sweep report |
+| 16 | editing child | T26 | the final check |
+
+Orders 5 and 6 may swap, and so may 9 and 10. A failure in a run becomes an `F-xx` task (principle 7) before the next run.
+
+## Colab runtime estimate
+
+T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work runs on the CPU of the GPU runtime (principle 4), so the unit is hours of a connected GPU runtime. Only the score phase of T09b and the embedding of T16b use the GPU.
+
+**Measured inputs.** These were read on the local machine on 2026-11-28 at `55f873b`. The sizes come from the Hugging Face tree API (`https://huggingface.co/api/models/<repo>/tree/<revision>`, the same for `datasets/`) at the pinned revisions of `THIRD_PARTY.md`. The durations come from the `num_samples` column of the pinned FLEURS `test.tsv` (563,257 B), parsed with `read_transcripts` and `pick_sample(ids, 200, 0)` of `bench.fleurs`:
+
+- the 200-utterance sample: 2,510.4 s of audio, longest 29.64 s; its first 100 rows (the TTS texts): 1,273.1 s;
+- FLEURS `test.tar.gz`: 621,291,324 B;
+- STT files: 486,212,372 + 670,576,784 + 375,485,327 = 1,532,274,483 B;
+- voices: 353,719,767 (Kokoro, shared by both voices) + 63,228,241 + 63,228,240 = 480,176,248 B;
+- reference ASR `model.safetensors`: 3,087,130,976 B. The whole `openai/whisper-large-v3` repo is 24,701,695,487 B, so T08a downloads only that weight file plus the config and tokenizer files;
+- Qwen2.5-0.5B-Instruct `model.safetensors`: 988,097,824 B.
+
+**Assumptions.** None of these was measured; each run's JSON replaces them with measured numbers.
+
+- A1: downloads run at 50 MB/s.
+- A2: installing the extras takes 6 min per runtime session (torch 2.15.0 and its CUDA wheels replace the preinstalled torch).
+- A3: STT RTF at 2 threads is 0.5 for `whisper-small-ct2`, 0.25 for `parakeet-v3-int8` and 1.0 for `whisper-small-int8`.
+- A4: synthesis RTF at 2 threads is 0.5 for Kokoro and 0.1 for Piper, and each synthesized clip is as long as the FLEURS clip of its text.
+- A5: the reference ASR takes 2 s per clip on the GPU, plus 1 min to load for each of the 4 `score` calls.
+- A6: the decision backbone takes 1 min to load and 0.1 s per text, over 516 texts (271 + 66 + 179).
+- A7: M4 takes 30 s per CLI process, about 20 s of cold model loads plus one turn.
+
+| Task | Arithmetic | Estimate | If A3–A7 double |
+|---|---|---|---|
+| T08b | install 6 min (A2) + downloads (621 + 1,532 MB) ÷ 50 MB/s ≈ 1 min + writing the sample ≈ 1 min + smoke, 3 ids × 5 rows ≈ 2.5 min + full, 2,510.4 s × (0.5 + 0.25 + 1.0) = 4,393 s ≈ 73 min | ≈ 84 min ≈ 1.4 h | ≈ 159 min ≈ 2.7 h |
+| T09b | same session, no install; downloads (480 + 3,087 MB) ÷ 50 MB/s ≈ 1.2 min + smoke ≈ 3 min + synthesis 1,273.1 s × (0.5 + 0.5 + 0.1 + 0.1) = 1,528 s ≈ 25.5 min + scoring 500 clips (4 voices × 100 + 100 floor clips) × 2 s ≈ 16.7 min + 4 ASR loads ≈ 4 min | ≈ 50 min ≈ 0.85 h | ≈ 96 min ≈ 1.6 h |
+| T16b | same session; download 988 MB ≈ 0.3 min + smoke (1 min load + 150 texts × 0.1 s) ≈ 1.3 min + full (1 min + 516 × 0.1 s) ≈ 1.9 min | ≈ 4 min ≈ 0.07 h (≈ 0.17 h in a session of its own) | ≈ 7 min |
+| T23b | new session: install 6 min + downloads ≤ (671 + 354 + 988 MB) ÷ 50 MB/s ≈ 0.7 min + the input turns ≈ 1 min + smoke, 1 process ≈ 0.5 min + full, 3 turns × 5 repetitions × 30 s = 7.5 min | ≈ 16 min ≈ 0.26 h | ≈ 25 min ≈ 0.4 h |
+| **Total** | session 1 (T08b + T09b + T16b) ≈ 138 min; session 2 (T23b) ≈ 16 min | **≈ 154 min ≈ 2.6 h** | **≈ 287 min ≈ 4.8 h** |
 
 ---
+
+## Owner decisions of 2026-11-28
+
+| Item | Decision | Where it lands |
+|---|---|---|
+| D1 | rewrite the history, and force-push `main` after the Reviewer's APPROVED | D1, T28 |
+| D2 | stub: no openWakeWord pre-trained weight is accepted (CC BY-NC-SA 4.0) | D2, T23 |
+| D3-A | yes: T27, the Whisper small int8 export for sherpa-onnx, before T08 | D3, T27 |
+| D3-B | yes: text to speech on the phone stays `not run` in round 1 | D3, T27 |
+| Defaults | accepted, including the licence of the base model Qwen2.5-0.5B-Instruct (Apache-2.0, row in `THIRD_PARTY.md`) | T16, T17, T24 |
+| GPL | accepted only in the benchmark, for `piper-tts`, `espeak-ng`, `phonemizer` and `espeakng-loader` | T09, T23, T24 |
 
 ## D1. Decide on the footer of the first commit
 
 - **Goal:** the owner decides if the history must change before any run records a SHA.
-- **Facts:** the message of the first commit (`3846b42`) ends with a footer of the kind AGENTS.md now forbids. Agents must not touch `git config` or rewrite history.
+- **Facts:** the message of the first commit (`3846b42`) ends with a footer of the kind AGENTS.md now forbids. Agents never touch `git config`. They rewrite history only on this decision.
 - **Options:**
   1. Keep the history as it is.
   2. Reword that message and force-push `main`. Every SHA after it changes.
-- **Why now:** a rewrite after T08 would break the SHA stored in the result JSON files.
-- **Files:** none, or the history if option 2 is chosen.
+- **Decision (owner, 2026-11-28):** option 2. The same rewrite also takes out of the whole history the old example that `6716c19` replaced in `tests/test_llm.py`, and that T20 replaced in the T20 text of this plan. T28 is the task. Its force-push waits for the Reviewer's APPROVED. The SHAs in this section are the pre-rewrite ones, on purpose, and T28 does not map them.
+- **Why now:** a rewrite after T08b would break the SHA stored in the result JSON files.
+- **Files:** the history (T28).
 - **Acceptance:**
-  - [ ] The owner chose option 1 or 2, and the choice is written in the task report.
-  - [ ] If option 2: the Reviewer confirms the footer is gone from `git log origin/main --format=%B`, and every agent re-synced before pushing again.
-- **Test command:** `git log origin/main --format=%B`
-- **Gate:** DONO. A force-push is the owner's call, never an agent's.
+  - [x] The owner chose option 1 or 2, and the choice is written in the task report: option 2, on 2026-11-28.
+  - [ ] The Reviewer confirms the footer is gone from `git log origin/main --format=%B`, and every agent re-synced before pushing again (T28 acceptance).
+- **Test command:** `git log origin/main --format=%B`, and the checks of T28.
+- **Gate:** DONO. A force-push is the owner's call, never an agent's; the owner made it here, once, for T28.
 - **Depends on:** —
 
 ## D2. Wake word model for the real pipeline run
@@ -215,10 +311,31 @@ Effort is implementation time. For GPU tasks it is the runner's work; the wall-c
 - **Options:**
   1. The owner gives the runner the model files privately (never in git, never in docs) for a measuring-only run, and accepts the unclear status of the feature models for measuring, not for shipping.
   2. No real wake word in round 1. T23 uses the stub wake word, and the README says the real wake word stage is `not run`.
-- **Files:** none. `THIRD_PARTY.md` gets a ⚠️ row in T24 if option 1 is chosen.
+- **Decision (owner, 2026-11-28):** option 2, the stub. No openWakeWord pre-trained weight is accepted, because they are CC BY-NC-SA 4.0. T23 runs the CLI with `--wake stub` (the real Silero VAD stays on), and the README and `docs/BENCHMARKS.md` say the real wake word stage is `not run`.
+- **Files:** none.
 - **Acceptance:**
-  - [ ] The owner chose option 1 or 2, and the choice is written in the task report.
-  - [ ] If option 1: the runner has the files on Colab, and no path or file of them appears in git.
+  - [x] The owner chose option 1 or 2, and the choice is written in the task report: option 2, on 2026-11-28.
+  - [x] If option 1: the runner has the files on Colab, and no path or file of them appears in git. Not applicable: option 2.
+- **Test command:** —
+- **Gate:** DONO
+- **Depends on:** —
+
+## D3. Phone coverage of the M2 candidates
+
+- **Goal:** the owner decides which M2 candidates get a phone path in round 1.
+- **Facts:** the T11 review found that, of the confirmed candidates, only `parakeet-v3-int8` has a phone path (the §3 table of `docs/PHONE_PROTOCOL.md`):
+  - `whisper-small-ct2` is a CTranslate2 build, and CTranslate2 has no Android or iOS runtime package;
+  - the Kokoro build of sherpa-onnx has no pt-BR phonemization;
+  - the Piper voices have the two blockers of §4.
+- **Options:**
+  - A. Add a sherpa-onnx int8 export of Whisper small as a new STT candidate, so a Whisper model has a phone path.
+  - B. Keep text to speech on the phone `not run` in round 1.
+- **Decision (owner, 2026-11-28):** A yes and B yes.
+  - A: T27 adds `whisper-small-int8`: `csukuangfj/sherpa-onnx-whisper-small` at `8f3c18b358db4d1f2fc1eae49d75cd20989e4309`, 375,485,327 B. It runs before T08, so T08b measures three STT backends.
+  - B: the Kokoro and Piper rows of the phone protocol stay `not run`, with their reasons.
+- **Files:** none (T27 writes them).
+- **Acceptance:**
+  - [x] The owner chose for A and for B, and the choice is written in the task report: both yes, on 2026-11-28.
 - **Test command:** —
 - **Gate:** DONO
 - **Depends on:** —
@@ -367,37 +484,368 @@ Effort is implementation time. For GPU tasks it is the runner's work; the wall-c
 - **Gate:** none
 - **Depends on:** T03, T04, T05
 
+## T27. Whisper small int8 for sherpa-onnx
+
+- **Status:** not started.
+- **Goal:** a third STT backend, `whisper-small-int8`, that also has a phone path, so the phone protocol covers a Whisper model and not only Parakeet (B2, D3-A).
+- **Context:**
+  - The T11 review found that only `parakeet-v3-int8` runs on the phone. `whisper-small-ct2` is a CTranslate2 build, and CTranslate2 has no mobile runtime (the §3 table of `docs/PHONE_PROTOCOL.md`). D3-A adds the sherpa-onnx int8 export of Whisper small.
+  - **Pinned files.** `csukuangfj/sherpa-onnx-whisper-small` at `8f3c18b358db4d1f2fc1eae49d75cd20989e4309`:
+    - `small-encoder.int8.onnx`, 112,442,483 B;
+    - `small-decoder.int8.onnx`, 262,226,114 B;
+    - `small-tokens.txt`, 816,730 B;
+    - 375,485,327 B (358.1 MiB) in all, under the 700 MB on-device limit of T03.
+
+    The fp32 files of the same repo are not used. Sizes are from `curl -s https://huggingface.co/api/models/csukuangfj/sherpa-onnx-whisper-small/tree/8f3c18b358db4d1f2fc1eae49d75cd20989e4309`, run on the local machine on 2026-11-28.
+  - **Licence.** The export repo has no model card and no licence file: the API's `cardData` has no `license`, and `README.md` gives HTTP 404 at that revision (same date). The weights are the upstream Whisper small weights, MIT (the row "Whisper upstream code and weights" of `THIRD_PARTY.md`). The owner accepted this exact repo and revision in D3-A.
+  - **Runtime.** sherpa-onnx 2.0.3, already in the `bench` extra. At tag `v2.0.3`, `sherpa-onnx/python/sherpa_onnx/offline_recognizer.py` has `def from_whisper(cls, encoder, decoder, tokens, language="en", task="transcribe", num_threads=1, decoding_method="greedy_search", debug=False, provider="cpu", tail_paddings=-1, ...)`. The default language is English, so the loader must pass `"pt"`.
+  - **The 30 s cut.** At `v2.0.3`, `sherpa-onnx/csrc/offline-recognizer-whisper-impl.h` sets `max_num_frames = 3000`. A wave with `num_frames >= max_num_frames - 50` frames (29.5 s at 10 ms a frame) is cut to its first 2950 frames, and the runtime logs "Only waves less than 30 seconds are supported". Measured from the `num_samples` column of the pinned FLEURS `test.tsv` on 2026-11-28 (see "Colab runtime estimate"):
+    - the 200-utterance sample has 1 utterance at or over 29.5 s, and the longest is 29.64 s;
+    - the first 30 ids, the phone material, have none.
+- **Files:**
+  - `src/hybrid_voice_kit/bench/stt.py`:
+    - add `whisper-small-int8` to `BACKEND_PACKAGES` (`sherpa-onnx`, `onnxruntime`), to `BACKEND_FILES` (the three names above) and to `BACKENDS`;
+    - add the loader `_load_whisper_small_int8(model_dir, threads)` next to `_load_parakeet_v3`. It calls `_check_model_files` first. It then calls `sherpa_onnx.OfflineRecognizer.from_whisper(encoder=..., decoder=..., tokens=..., language="pt", task="transcribe", num_threads=threads, provider="cpu")`, and returns the same `transcribe(path)` as the Parakeet loader, through `_read_wav_float32` (reused, not copied).
+  - `tests/test_bench_stt.py`:
+    - the exact registry set (today `{"parakeet-v3-int8", "whisper-small-ct2"}`) gets the new id;
+    - a fake `sherpa_onnx` module records the `from_whisper` keyword arguments;
+    - a missing file is named in the error;
+    - the import test still finds none of the heavy modules.
+  - `THIRD_PARTY.md`:
+    - a backend id row;
+    - a model row: MIT from the upstream weights, the note that the export repo has no licence file of its own, the full revision, the date checked;
+    - the "Used for" cell of the sherpa-onnx row names both sherpa-onnx ids.
+  - `docs/BENCHMARKS.md`:
+    - a candidates row: the exact files, 375,485,327 B (358.1 MiB), sherpa-onnx 2.0.3, ONNX Runtime 1.32.0;
+    - a Results row of `not run`;
+    - one line under Limits on the 29.5 s cut.
+  - `docs/PHONE_PROTOCOL.md`:
+    - §3 table, a `whisper-small-int8` row. **Android:** the `sherpa-onnx-offline` CLI, one process per wav as in §3.1, with `--whisper-encoder`, `--whisper-decoder`, `--tokens`, `--whisper-language=pt`, `--whisper-task=transcribe` and `--num-threads`. **iOS:** `not run`, for the same reason as `parakeet-v3-int8`. The flag names come from `sherpa-onnx/csrc/offline-whisper-model-config.cc` at `v2.0.3` (`Register("whisper-encoder"`, `Register("whisper-decoder"`, `"whisper-language"`, `Register("whisper-task"`);
+    - §3.1, the package bullet of the new id (the three files);
+    - the last sentence of the `whisper-small-ct2` row ("A sherpa-onnx ONNX export ... would need its own row") points to the new row;
+    - the Kokoro and Piper rows stay `not run` (D3-B);
+    - the 29.5 s cut, next to the phone material.
+  - `docs/PLAN.md`: only the T27 Status line and the boxes below.
+- **Not in scope:** downloading or running the model. T27 has no Colab run; the first real numbers of `whisper-small-int8` come from T08b, which runs every id of `BACKENDS`. Also out: the phone build, and any change to `whisper-small-ct2`.
+- **Acceptance:**
+  - [ ] With the fake module, `load_backend("whisper-small-int8", threads=2, model_dir=<tmp dir with the three files>)` passes `language="pt"`, `task="transcribe"`, `num_threads=2`, `provider="cpu"` and the three paths under that directory. A test asserts it.
+  - [ ] A missing file of the new id raises `FileNotFoundError`, and the error names that file.
+  - [ ] An unknown id lists all three valid ids, in `bench.stt` and in the pipeline CLI (`--stt`); the exact registry set test names all three.
+  - [ ] Importing `bench.stt` and `pipeline.real` still loads no heavy library.
+  - [ ] `THIRD_PARTY.md`, `docs/BENCHMARKS.md` and `docs/PHONE_PROTOCOL.md` have the rows above, with the full revision and the byte size, and no number other than sizes, versions and the 29.5 s limit.
+  - [ ] `.venv/bin/python -m pytest -q` is green and `.venv/bin/ruff check .` is clean.
+- **Test command:** `.venv/bin/python -m pytest -q tests/test_bench_stt.py tests/test_pipeline_real.py`
+- **Gate:** none
+- **Depends on:** D3, T06, T11
+
+## T28. Rewrite the history for D1
+
+- **Status:** not started.
+- **Goal:** the history of `main`, on GitHub too, holds neither the footer of the first commit (D1) nor the old example that `6716c19` replaced in `tests/test_llm.py` and that T20 replaced in the T20 text of this plan (B6). Everything else stays byte for byte: every tree apart from that example, and the author and committer lines (names, e-mails, dates) of every commit.
+- **Why now:** every Colab run records its SHA (principle 3), and every SHA changes here. So T28 runs before T08b, T09b, T16b and T23b. The SHAs of this section are the pre-rewrite ones, on purpose; step 5 does not map them.
+- **Facts.** Checked on the local machine on 2026-11-28, at `55f873b`: 94 commits, linear, no merge, no empty commit.
+  - `3846b42` is the root commit (`docs: describe the hybrid voice kit idea (voice on the phone, brain on the server)`). Its message has 9 lines: line 8 is blank, line 9 is the footer.
+  - **The old example** is a quoted pt-BR question. It is the value of `TRANSCRIPT` in `tests/test_llm.py` at `6716c19^`. The commands below read it from there into `$OLD`, so nobody types it, and nobody prints it. `$NEW` is the value at `6716c19`.
+  - `git log -S"$OLD" main` lists four commits:
+    - `06cc648` and `4ce94d1` add it: this plan's T20 text and the test;
+    - `0566e1f` and `6716c19` remove it.
+  - The old example is in no commit message. In the trees of `main`, it sits in two lines only: the `TRANSCRIPT` line and the T20 acceptance line of this plan.
+  - `6716c19` changes only that one line, so it is empty once the old text is replaced everywhere.
+  - **Remote.** GitHub has only `HEAD` and `refs/heads/main` (`git ls-remote origin`), and no pull request. Branch protection and rulesets cannot be read on this account's plan (`gh api` answers HTTP 403, "Upgrade to GitHub Pro"), so none is set that could block a force-push.
+  - **Local refs.** The local repo also holds refs outside `refs/heads/` that a local tool keeps as checkpoints, and they point at old commits. They are never pushed. T28 neither rewrites nor deletes them.
+  - **Tools.** `git filter-branch` ships with the local git 2.43, and T13 R1 already used it. `git filter-repo` and BFG are not installed, and T28 installs nothing.
+  - **Dry run.** On 2026-11-28 the commands of steps 1–5 ran on a scratch clone of `55f873b` and gave this:
+    - the rewrite took 5 s and left 93 commits, with the new tip tree equal to the old one;
+    - `d1-check.py` passed all 93 pairs, and no blob or message of the new `main` held `$OLD`, the old footer line, or the last word of `$OLD` in any case, with or without its accent (on the old `main`, the same check lists 85 commit-and-file pairs);
+    - the author and committer lines stayed the same, even with `GIT_COMMITTER_NAME` and `GIT_COMMITTER_EMAIL` set to probe values in the environment;
+    - `d1-plan-shas.py` changed only hex tokens;
+    - the rewrite is deterministic: the same input gives the same new SHAs.
+- **What changes in each commit:**
+  - the root commit: its message loses its last two lines, the blank line and the footer; the tree is the same;
+  - each commit whose tree has a file that contains `$OLD`: in that file `$OLD` becomes `$NEW`, and nothing else changes. For this plan, these are `06cc648` up to the parent of `0566e1f`. For the test, they are `4ce94d1` up to the parent of `6716c19`;
+  - `6716c19`: dropped by `--prune-empty`. It is empty after the replacement, and its message would describe a change that the new history never had. The count goes down by one;
+  - every commit gets a new SHA, because its parent changed. Its message (except the root's) and its author and committer lines stay byte for byte: filter-branch copies them from the old commit, whatever the environment says. T28 never runs `git config`, `git rebase` or `git commit --amend` on old commits. So author and committer keep the noreply e-mail they have today;
+  - commit messages that cite a SHA (six of them do) and the older versions of this file keep the SHAs they were written with. Only the current `docs/PLAN.md` is mapped (step 5).
+- **Steps.** Run every command from the repo root, in one shell, as the only editing child; no push before step 8. `<scratch>` is a directory outside the repo: the scripts and logs live there and are never committed. Never print `$OLD`, in a log or a report.
+
+  1. Preconditions and the old values:
+
+     ```bash
+     git status --porcelain --untracked-files=no          # must print nothing
+     git fetch origin && git status -sb | head -1         # main...origin/main; "ahead" is fine, "behind" is not
+     [ -z "$(git for-each-ref refs/original)" ] && echo no-old-backup
+     LEASE=$(git rev-parse origin/main); echo "$LEASE"     # full SHA, for the report and the push
+     ROOT=$(git rev-list --max-parents=0 main)
+     DROP=$(git rev-parse 6716c19)
+     export OLD=$(git show "$DROP^:tests/test_llm.py" | sed -n 's/^TRANSCRIPT = "\(.*\)"$/\1/p')
+     export NEW=$(git show "$DROP:tests/test_llm.py" | sed -n 's/^TRANSCRIPT = "\(.*\)"$/\1/p')
+     [ -n "$OLD" ] && [ -n "$NEW" ] && [ "$OLD" != "$NEW" ] && echo both-set
+     git cat-file commit "$ROOT" | sed '1,/^$/d' | wc -l              # 9
+     git cat-file commit "$ROOT" | sed '1,/^$/d' | sed -n 8p | wc -c  # 1: line 8 is blank
+     ```
+
+  2. Write `<scratch>/d1-scrub.sh`, one line:
+
+     ```sh
+     grep -rlZF -e "$OLD" . | xargs -0 -r perl -pi -e 's/\Q$ENV{OLD}\E/$ENV{NEW}/g'
+     ```
+
+  3. Rewrite `main` only. Never `--all`: that would also rewrite those other local refs.
+
+     ```bash
+     FILTER_BRANCH_SQUELCH_WARNING=1 ROOT="$ROOT" SCRUB=<scratch>/d1-scrub.sh \
+       git filter-branch --prune-empty \
+         --tree-filter 'sh "$SCRUB"' \
+         --msg-filter 'if [ "$GIT_COMMIT" = "$ROOT" ]; then head -n -2; else cat; fi' \
+         -- main > <scratch>/d1-filter.log 2>&1
+     REWRITTEN=$(git rev-parse main); echo "$REWRITTEN"
+     git diff --quiet refs/original/refs/heads/main main && echo same-tip-tree
+     ```
+
+     `refs/original/refs/heads/main` is now the backup of the old `main`. It stays until step 9.
+
+  4. Write `<scratch>/d1-check.py` (below) and run it. It prints the map, one `old new` pair of full SHAs per line, in history order:
+
+     ```bash
+     python3 -I <scratch>/d1-check.py refs/original/refs/heads/main main "$DROP" > <scratch>/d1-map.txt
+     wc -l < <scratch>/d1-map.txt                                      # the old count minus one
+     git rev-list main | xargs git grep -lF -e "$OLD" | wc -l          # 0
+     git log --format=%B main | grep -cF -e "$OLD"                     # 0
+     W=${OLD##* }; WA=$(printf %s "$W" | iconv -f UTF-8 -t ASCII//TRANSLIT)   # its last word, with and without the accent
+     for w in "$W" "$WA"; do
+       git rev-list main | xargs git grep -liF -e "$w" | wc -l         # 0
+       git log --format=%B main | grep -ciF -e "$w"                    # 0
+     done
+     F=$(git cat-file commit "$ROOT" | tail -n 1)
+     git log --format=%B main | grep -cF -- "$F"                       # 0
+     git log --format='%an|%ae|%cn|%ce' refs/original/refs/heads/main | sort -u > <scratch>/ids-old
+     git log --format='%an|%ae|%cn|%ce' main | sort -u | diff <scratch>/ids-old - && echo same-identities
+     ```
+
+     `<scratch>/d1-check.py`:
+
+     ```python
+     import os, subprocess, sys
+     def git(*args):
+         return subprocess.run(["git", *args], check=True, capture_output=True).stdout
+     def split(commit):
+         head, _, msg = git("cat-file", "commit", commit).partition(b"\n\n")
+         ids = [x for x in head.split(b"\n") if x.startswith((b"author ", b"committer "))]
+         return ids, msg
+     old_ref, new_tip, drop = sys.argv[1:4]
+     OLD, NEW = os.environb[b"OLD"], os.environb[b"NEW"]
+     drop = git("rev-parse", drop).decode().strip()
+     olds = git("rev-list", "--reverse", old_ref).decode().split()
+     news = git("rev-list", "--reverse", new_tip).decode().split()
+     assert drop in olds and len(olds) - 1 == len(news), (len(olds), len(news))
+     olds.remove(drop)
+     for o, n in zip(olds, news):
+         (oi, om), (ni, nm) = split(o), split(n)
+         assert oi == ni, f"author or committer differs at {o}"
+         if o == olds[0]:
+             om = b"".join(om.splitlines(keepends=True)[:-2])
+         assert om == nm, f"message differs at {o}"
+         for path in git("diff", "--name-only", "--no-renames", o, n).decode().splitlines():
+             ob, nb = git("show", f"{o}:{path}"), git("show", f"{n}:{path}")
+             assert OLD in ob and ob.replace(OLD, NEW) == nb, f"{path} differs at {o}"
+         print(o, n)
+     ```
+
+  5. Point the SHAs of this plan at the new history. Write `<scratch>/d1-plan-shas.py` (below), then:
+
+     ```bash
+     python3 -I <scratch>/d1-plan-shas.py <scratch>/d1-map.txt docs/PLAN.md > <scratch>/PLAN.md.new
+     cmp <(sed 's/\b[0-9a-f]\{7,40\}\b/H/g' docs/PLAN.md) <(sed 's/\b[0-9a-f]\{7,40\}\b/H/g' <scratch>/PLAN.md.new) && echo only-shas
+     cp <scratch>/PLAN.md.new docs/PLAN.md
+     .venv/bin/python -m pytest -q
+     git add docs/PLAN.md
+     git commit -m 'docs(plan): point the cited SHAs at the rewritten history' -m '<why, in two or three lines>'
+     ```
+
+     The rule: outside the D1 and T28 sections, every token of 7 to 40 lowercase hex characters that is the prefix of exactly one old commit of the map becomes the prefix, of the same length, of that commit's new SHA. The D1 and T28 sections keep the pre-rewrite SHAs, because they are about the old history. `6716c19` has no new commit and appears only in those two sections.
+
+     `<scratch>/d1-plan-shas.py`:
+
+     ```python
+     import re, sys
+     pairs = dict(line.split() for line in open(sys.argv[1]))
+     def swap(match):
+         token = match.group(0)
+         hits = [new for old, new in pairs.items() if old.startswith(token)]
+         return hits[0][: len(token)] if len(hits) == 1 else token
+     skip = False
+     for line in open(sys.argv[2], encoding="utf-8").read().split("\n")[:-1]:
+         if line.startswith("## "):
+             skip = line.startswith(("## D1.", "## T28."))
+         print(line if skip else re.sub(r"\b[0-9a-f]{7,40}\b", swap, line))
+     ```
+
+  6. Write the Status (local commit `docs(plan): record the T28 rewrite before the push`):
+     - the T28 Status: `LEASE`, `REWRITTEN`, the SHA commit, the old and new counts, and the outputs of steps 1–5; push pending;
+     - one sentence at the end of the T02 Status: "Run `46088985356` ran before the D1 rewrite (T28), on the pre-rewrite SHA of that commit; the CI run on the rewritten tip is in the T28 Status."
+
+     Then hand over to the Reviewer: `LEASE`, `REWRITTEN`, the two commit SHAs and `<scratch>/d1-map.txt`.
+  7. **Review.** The Reviewer works on the same machine, before any push, and changes nothing. `git log origin/main..HEAD` no longer works, because every SHA differs, so the Reviewer compares the new `main` with the backup ref:
+     1. Derive the values again from the backup, not from `main`:
+        - `ROOT=$(git rev-list --max-parents=0 refs/original/refs/heads/main)`;
+        - `DROP=$(git log --format=%H -F --grep='test(llm): use a generic question as the sample transcript' refs/original/refs/heads/main)`, exactly one SHA;
+        - `OLD` and `NEW` as in step 1, from `$DROP^` and `$DROP`.
+     2. `git merge-base --is-ancestor "$LEASE" refs/original/refs/heads/main && echo lease-in-backup`.
+     3. Run the Reviewer's own copy of `d1-check.py` (`refs/original/refs/heads/main "$REWRITTEN" "$DROP"`). Every pair passes, and its output equals the child's map (`diff`).
+     4. Run the checks of step 4 against `$REWRITTEN`.
+     5. Check the SHA commit: `git show "$REWRITTEN":docs/PLAN.md` fed to `d1-plan-shas.py` with the map gives, byte for byte, the `docs/PLAN.md` of the SHA commit; and `git diff --stat "$REWRITTEN" <SHA commit>` lists only `docs/PLAN.md`.
+     6. The Status commit changes only the T28 Status and its boxes, and the one T02 sentence.
+     7. `git diff --stat refs/original/refs/heads/main main` lists only `docs/PLAN.md`.
+     8. `.venv/bin/python -m pytest -q` is green and `.venv/bin/ruff check .` is clean on `main`.
+     9. No message or file of the two new commits holds `$OLD`, the old footer line, or `$W` or `$WA` of step 4 in any case.
+
+     The verdict is APPROVED or a list of findings. Findings go back to the child. The fix is a new rewrite from the backup (`git reset --hard refs/original/refs/heads/main`, `git update-ref -d refs/original/refs/heads/main`, then step 3 again); no push happens in between.
+  8. **Push, only after APPROVED and on the orchestrator's order** (the owner decided it in D1, once):
+
+     ```bash
+     git fetch origin
+     [ "$(git rev-parse origin/main)" = "$LEASE" ] && echo remote-unchanged     # else stop: someone pushed
+     git push --force-with-lease=main:"$LEASE" origin main
+     ```
+
+  9. Check GitHub and CI:
+
+     ```bash
+     git ls-remote origin                     # only HEAD and refs/heads/main, both equal to git rev-parse main
+     gh run list --workflow tests.yml --branch main -L 1 --json headSha,status,conclusion
+     #   wait for status completed and conclusion success, with headSha equal to git rev-parse main
+     gh repo view --json visibility -q .visibility                                          # PRIVATE (read only)
+     gh api "repos/{owner}/{repo}/commits/$(git rev-parse refs/original/refs/heads/main)" -q .sha
+     ```
+
+     The last command shows whether GitHub still serves the old tip by its SHA. It usually does for a while after a force-push, as an unreferenced object, until GitHub's own cleanup. Write in the Status exactly what it returned, and do not claim that the old history is gone from GitHub. Purging it is a request to GitHub Support, an owner item outside T28, and T25 notes it. After the CI success: `git update-ref -d refs/original/refs/heads/main`. The other local refs stay as they are.
+  10. Close: a commit `docs(plan): mark T28 as done after the force-push` with the CI run id, its conclusion and `headSha`, the `git ls-remote` line, and what the old-SHA call returned. It goes out with a normal push, on the orchestrator's order.
+- **Re-sync after the push:**
+  - Every later child starts with `git fetch origin && git status -sb` and must see `## main...origin/main`, with nothing ahead or behind.
+  - Any clone made before the push (another machine, another worktree) has diverged:
+    - with no commit of its own, it runs `git fetch origin && git reset --hard origin/main`; on the owner's machines, the owner runs it;
+    - with commits of its own, it moves them with `git rebase --onto origin/main <its old origin/main> <branch>`.
+  - Today `git worktree list` shows only the main checkout.
+- **Acceptance:**
+  - [ ] Steps 1–4 print `both-set`, `9`, `1`, `same-tip-tree`, seven `0` lines and `same-identities`. `d1-check.py` passes every pair, and the map has one line fewer than the old count.
+  - [ ] The SHA commit equals the output of `d1-plan-shas.py`. `git diff --stat refs/original/refs/heads/main main` lists only `docs/PLAN.md`.
+  - [ ] The Reviewer reported APPROVED before the push.
+  - [ ] The push used `--force-with-lease=main:<LEASE>`. Afterwards `git ls-remote origin` shows only `HEAD` and `refs/heads/main`, both at the new tip.
+  - [ ] The CI run on the new tip is `success`, and its `headSha` equals `git rev-parse origin/main`.
+  - [ ] The T28 Status says what `gh api .../commits/<old tip>` returned.
+  - [ ] Before its next push, every child saw `## main...origin/main` in sync.
+- **Test command:** steps 4, 5 and 7 above, then `.venv/bin/python -m pytest -q`.
+- **Gate:** none for the local steps. The force-push is DONO, and the owner decided it in D1.
+- **Depends on:** D1
+
 ## T08. STT benchmark on Colab
 
-- **Goal:** real STT numbers for every confirmed backend (B2).
+- **Goal:** real STT numbers for every confirmed backend: `whisper-small-ct2`, `parakeet-v3-int8` and `whisper-small-int8` (B2).
+- **Parts:** T08a writes the script, T08b runs it, T08c brings the results in (principle 1). `colab/m2_bench.sh` also holds the TTS phase of T09, so T09 has no script part.
+
+### T08a. M2 Colab script
+
 - **Files:**
-  - `colab/m2_bench.sh` (new): clones the repo at a commit with green CI (the token comes from Colab Secrets and is never printed), runs `pip install -e '.[bench]'`, builds the FLEURS sample, runs a smoke pass with `--limit 5` per backend, then the full 200, on the CPU with a fixed thread count;
-  - `benchmarks/results/stt-<id>.json` (new, one per backend);
-  - `benchmarks/results/fleurs_pt_br_ids.txt` (new, sample ids only, no audio, no text).
+  - `colab/m2_bench.sh` (new). Run from the root of a clone at the SHA under test. It never clones, commits, pushes or reads a token.
+    - `bash colab/m2_bench.sh setup`:
+      1. runs `pip install -e '.[bench,train]'`; `train` is there so that T16b shares the session;
+      2. downloads each model file at the full revision of `THIRD_PARTY.md`, to where the loaders of `bench.stt` and `bench.tts` look by default: `models/stt/<id>/`, `models/tts/` and `models/asr/whisper-large-v3/`. For the reference ASR, that is only `model.safetensors` and the config and tokenizer files its loader checks, never the whole 24.7 GB repo;
+      3. runs `python -m hybrid_voice_kit.bench.fleurs --out data/fleurs_pt_br --n 200 --seed 0`;
+      4. prints `nproc`, the CPU model and `nvidia-smi -L`.
+    - `bash colab/m2_bench.sh stt [--limit N]`: for each id of `bench.stt.BACKENDS`, one process of `python -m hybrid_voice_kit.bench.stt --backend <id> --manifest data/fleurs_pt_br/manifest.jsonl --out <dir>/stt-<id>.json --threads "$THREADS" [--limit N]`.
+    - `bash colab/m2_bench.sh tts [--limit N]`: for each voice of `bench.tts.VOICES`, `synth` on the CPU into `out/tts/<id>/`, then `score` on the GPU (`--asr-device 0`).
+    - Rules for every subcommand:
+      - `<dir>` is `out/smoke/` with `--limit` and `out/results/` without it;
+      - `THREADS=2` by default, and the script stops if `nproc` is smaller;
+      - every path is relative to the repo root, so the `command` that `run_record` stores has no machine path;
+      - every output goes under `out/`, `data/` or `models/`, which are ignored, so `git_dirty` stays false;
+      - `set -euo pipefail`: a failing backend stops the script and names its id (principle 7).
+  - `tests/test_colab_scripts.py` (new, light, no network):
+    - `bash -n` passes on every `colab/*.sh`;
+    - `colab/m2_bench.sh` names every id of `bench.stt.BACKENDS` and every voice of `bench.tts.VOICES`;
+    - every 40-character hex revision in a `colab/*.sh` is also in `THIRD_PARTY.md`.
+  - `docs/PLAN.md`: only the T08a Status line and boxes.
 - **Acceptance:**
-  - [ ] `bash -n colab/m2_bench.sh` passes.
-  - [ ] Every confirmed STT backend has a JSON with 200 utterances, or its failures are listed in it.
-  - [ ] Each run record has a SHA whose CI is green, the CPU model, the thread count and the date.
-  - [ ] No audio and no secret is committed.
-- **Test command:** `bash -n colab/m2_bench.sh`, then the script on Colab.
+  - [ ] `bash -n colab/m2_bench.sh` passes, and `tests/test_colab_scripts.py` is green.
+  - [ ] The script pins every download to a full revision, and downloads no file that its loaders do not check.
+  - [ ] `.venv/bin/python -m pytest -q` is green and `.venv/bin/ruff check .` is clean.
+- **Test command:** `.venv/bin/python -m pytest -q tests/test_colab_scripts.py`
+- **Gate:** none
+- **Depends on:** T05, T06, T07, T27
+
+### T08b. STT run on Colab
+
+- **Who:** a GPU executor. It edits nothing in the repo.
+- **Before the session, locally:** `gh run list --workflow tests.yml --commit <SHA> --json conclusion -q '.[0].conclusion'` prints `success`, where `<SHA>` is the tip of order 6 of "Execution order" and is on `origin/main`.
+- **Colab, GPU runtime.** Clone the private repo with the token from Colab Secrets. The token is never printed, and never written inside the clone (not in `.git/config`). Then, from the clone root:
+
+  ```bash
+  git checkout --detach <SHA> && git rev-parse HEAD       # <SHA>
+  git status --porcelain                                  # nothing
+  bash colab/m2_bench.sh setup
+  bash colab/m2_bench.sh stt --limit 5                    # smoke: out/smoke/stt-<id>.json, n = 5 each
+  bash colab/m2_bench.sh stt                              # full: out/results/stt-<id>.json
+  python3 -c 'import json; r=[json.loads(l) for l in open("data/fleurs_pt_br/manifest.jsonl")]; print(len(r), sum(x["duration_s"] >= 29.5 for x in r))'
+  ```
+
+- **Hand-over** (to the directory the orchestrator names, outside the repo): `out/results/stt-*.json`, `data/fleurs_pt_br/ids.txt`, and the log of the cells, which includes the last line above. No audio, no model file, no manifest text and no secret leaves the runtime.
+- **Acceptance:**
+  - [ ] Each id of `BACKENDS` has a smoke JSON with `n` 5, and then a full JSON.
+  - [ ] The runtime session stays open for T09b.
 - **Gate:** GPU
-- **Depends on:** D1, T02, T06
+- **Depends on:** T02, T08a, T28
+
+### T08c. STT results into the repo
+
+- **Files:**
+  - `benchmarks/results/stt-<id>.json` (new, one per backend);
+  - `benchmarks/results/fleurs_pt_br_ids.txt` (new: the sample ids only, no audio, no text);
+  - `docs/PLAN.md` (the T08 Status).
+
+  The files are copied unchanged; `sha256sum` of each committed file equals the hand-over copy.
+- **Acceptance:**
+  - [ ] Every backend of `BACKENDS` has a JSON with 200 utterances, or its failures are listed in it.
+  - [ ] Each run record has `git_sha` equal to the T08b `<SHA>`, `git_dirty` false, the CPU model, the thread count and the date, and CI was green on that SHA.
+  - [ ] The Status gives the date, the SHA, the CPU and GPU models, the threads, the failures, and the count of manifest rows at or over 29.5 s from the hand-over log.
+  - [ ] No audio and no secret is committed.
+  - [ ] `.venv/bin/python -m pytest -q` is green.
+- **Test command:** `.venv/bin/python -m pytest -q`
+- **Gate:** none
+- **Depends on:** T08b
 
 ## T09. TTS benchmark on Colab
 
-- **Goal:** real TTS numbers for every confirmed voice (B2).
-- **Files:**
-  - `colab/m2_bench.sh` (the TTS part: `synth` on the CPU, then `score` on the GPU);
-  - `benchmarks/results/tts-<id>.json` (new, one per voice).
+- **Goal:** real TTS numbers for every confirmed voice (B2). The GPL parts `piper-tts`, `espeak-ng`, `phonemizer` and `espeakng-loader`, which the Piper and Kokoro voices use, are accepted for this benchmark only (owner, 2026-11-28); nothing that ships bundles them.
+- **Parts:** the script is T08a; T09b runs it, T09c brings the results in.
+
+### T09b. TTS run on Colab
+
+- **Who:** the same GPU executor, in the same runtime session, right after T08b; no second install.
+- **Colab, from the clone root:**
+
+  ```bash
+  bash colab/m2_bench.sh tts --limit 5                    # smoke: out/smoke/tts-<id>.json
+  bash colab/m2_bench.sh tts                              # full: out/results/tts-<id>.json
+  ```
+
+- **Hand-over:** `out/results/tts-*.json` and the cell log. The synthesized audio stays on the runtime.
 - **Acceptance:**
-  - [ ] `bash -n colab/m2_bench.sh` passes.
+  - [ ] Each voice of `VOICES` has a smoke JSON and then a full JSON, both with the `score` fields.
+- **Gate:** GPU
+- **Depends on:** T08b (same runtime session and script)
+
+### T09c. TTS results into the repo
+
+- **Files:** `benchmarks/results/tts-<id>.json` (new, one per voice, copied unchanged), `docs/PLAN.md` (the T09 Status).
+- **Acceptance:**
   - [ ] Every confirmed voice has a JSON with 100 texts, or its failures are listed in it.
   - [ ] Each JSON has the reference ASR floor on the original audio.
-  - [ ] Each run record has a SHA whose CI is green, the CPU and GPU models and the date.
-  - [ ] Synthesized audio stays in `out/` and is not committed.
-- **Test command:** `bash -n colab/m2_bench.sh`, then the script on Colab.
-- **Gate:** GPU
-- **Depends on:** T07, T08 (same runtime and script)
+  - [ ] Each run record has `git_sha` equal to the T08b `<SHA>`, `git_dirty` false, the CPU and GPU models and the date.
+  - [ ] No synthesized audio is committed.
+  - [ ] `.venv/bin/python -m pytest -q` is green.
+- **Test command:** `.venv/bin/python -m pytest -q`
+- **Gate:** none
+- **Depends on:** T09b
 
 ## T10. `docs/BENCHMARKS.md` from the results
 
@@ -414,11 +862,12 @@ Effort is implementation time. For GPU tasks it is the runner's work; the wall-c
 - **Acceptance:**
   - [ ] With fixture JSON files, `report.py` gives the expected tables.
   - [ ] A test checks that the tables in `docs/BENCHMARKS.md` equal the output of `report.py` on the committed results.
-  - [ ] Every model and voice from T03 is in the tables, with numbers or with `not run`.
+  - [ ] Every model and voice from T03 and T27 is in the tables, with numbers or with `not run`.
+  - [ ] The limits name the 29.5 s cut of `whisper-small-int8` and the number of sample rows it touched (T08c Status).
   - [ ] `.venv/bin/python -m pytest -q` is green.
 - **Test command:** `.venv/bin/python -m pytest -q tests/test_bench_report.py`
 - **Gate:** none
-- **Depends on:** T08, T09
+- **Depends on:** T08c, T09c
 
 ## T11. `docs/PHONE_PROTOCOL.md`
 
@@ -435,7 +884,7 @@ Effort is implementation time. For GPU tasks it is the runner's work; the wall-c
   - `THIRD_PARTY.md`: only the ONNX Runtime row (R6).
   - `docs/PLAN.md`: only this Status line, set to done with the round-4 commit, and the acceptance boxes below.
 - **Not in scope:**
-  - the phone coverage of `whisper-small-ct2`, Kokoro and Piper: it waits for the owner's decision D3 and the proposed task T27. Their three `not run` rows stay as they are.
+  - the phone coverage of `whisper-small-ct2`, Kokoro and Piper: it waits for the owner's decision D3 and the proposed task T27. Their three `not run` rows stay as they are. (D3 was decided on 2026-11-28: T27 adds the `whisper-small-int8` row, and the TTS rows stay `not run`.)
   - building or running anything on a phone, the iOS runner included: round 1 excludes the mobile app and phone runs.
   - text outside R1–R9. It passed rounds 1–3 and is not reopened.
 - **Round 4 fix list.** Every upstream fact is at tag `v2.0.3` of `k2-fsa/sherpa-onnx`. It is given as a file plus a literal string to search for, not a line number. The `l.` numbers are lines of `docs/PHONE_PROTOCOL.md` at `abd629f`.
@@ -675,19 +1124,56 @@ Effort is implementation time. For GPU tasks it is the runner's work; the wall-c
 
 ## T16. Train and score the decision model on Colab
 
-- **Goal:** the real M3 v0 numbers (B3).
+- **Goal:** the real M3 v0 numbers (B3). The backbone is Qwen2.5-0.5B-Instruct, whose Apache-2.0 licence the owner accepted with the defaults on 2026-11-28.
+- **Parts:** T16a writes the script, T16b runs it, T16c brings the results in (principle 1).
+
+### T16a. M3 Colab script
+
 - **Files:**
-  - `colab/m3_train.sh` (new): clones at a commit with green CI, runs `pip install -e '.[train]'`, generates the dataset with seed 0, runs a smoke pass with `--limit 50`, then the full training;
-  - `benchmarks/results/decision_v0.json` (new);
-  - `artifacts/decision_v0/head.npz`, `artifacts/decision_v0/config.json` (new).
+  - `colab/m3_train.sh` (new), run from the root of a clone at the SHA under test, with the same rules as `colab/m2_bench.sh` (no clone, no commit, no token, relative paths, outputs only under `out/` and `data/`, `set -euo pipefail`):
+    - `bash colab/m3_train.sh setup`: `pip install -e '.[train]'`, then `python -m hybrid_voice_kit.decision.dataset --out data/decision_v0 --seed 0`;
+    - `bash colab/m3_train.sh smoke`: `python -m hybrid_voice_kit.decision.train --backbone qwen2.5-0.5b-instruct --data data/decision_v0 --limit 50 --out-dir out/smoke/decision_v0 --result out/smoke/decision_v0.json`;
+    - `bash colab/m3_train.sh full`: `python -m hybrid_voice_kit.decision.train --backbone qwen2.5-0.5b-instruct --data data/decision_v0 --out-dir out/decision_v0 --result out/results/decision_v0.json`;
+  - `tests/test_colab_scripts.py`: `colab/m3_train.sh` names a backbone id of `decision.train.BACKBONES`;
+  - `docs/PLAN.md`: only the T16a Status line and boxes.
 - **Acceptance:**
-  - [ ] `bash -n colab/m3_train.sh` passes.
-  - [ ] The JSON has, on the test set: accuracy, macro-F1, ECE before and after temperature scaling, T, τ, share sent to the server, precision of the turns kept on the phone, the confusion matrix and the reliability bins.
-  - [ ] The run record has a SHA whose CI is green, the GPU model and the date.
-  - [ ] `artifacts/decision_v0/` is under 100 KB.
-- **Test command:** `bash -n colab/m3_train.sh`, then the script on Colab.
+  - [ ] `bash -n colab/m3_train.sh` passes, and `tests/test_colab_scripts.py` is green.
+  - [ ] `.venv/bin/python -m pytest -q` is green and `.venv/bin/ruff check .` is clean.
+- **Test command:** `.venv/bin/python -m pytest -q tests/test_colab_scripts.py`
+- **Gate:** none
+- **Depends on:** T13, T15
+
+### T16b. Train and score on Colab
+
+- **Who:** the GPU executor of T08b, in the same runtime session, after T09b. It edits nothing in the repo.
+- **Colab, from the clone root** (the clone is at the same `<SHA>` as T08b, which holds T16a):
+
+  ```bash
+  bash colab/m3_train.sh setup
+  bash colab/m3_train.sh smoke
+  bash colab/m3_train.sh full
+  ```
+
+- **Hand-over:** `out/results/decision_v0.json`, `out/decision_v0/head.npz`, `out/decision_v0/config.json`, and the cell log, which includes any temperature-bound warning of `train.py`.
 - **Gate:** GPU
-- **Depends on:** D1, T02, T13, T15
+- **Depends on:** T02, T16a, T28
+
+### T16c. M3 results into the repo
+
+- **Files:** `benchmarks/results/decision_v0.json`, `artifacts/decision_v0/head.npz`, `artifacts/decision_v0/config.json` (new, copied unchanged), `docs/PLAN.md` (the T16 Status).
+- **Reading the result** (notes from earlier children, given on 2026-11-28):
+  - `tau == NO_THRESHOLD` (2.0 in `decision.metrics`) means no τ on validation met the precision target. It is read as "100% of the turns go to the server", not as a number to tune;
+  - when the fitted temperature T sits at a bound of the search (0.05 or 20), `train.py` warns. The warning is written in the Status as it is, and the test set is not scored again with another range (principle 6);
+  - `reliability_bins`, `reliability_bins_before` and `worst_errors` are in the JSON for T17.
+- **Acceptance:**
+  - [ ] The JSON has, on the test set: accuracy, macro-F1, ECE before and after temperature scaling, T, τ, share sent to the server, precision of the turns kept on the phone, the confusion matrix and the reliability bins.
+  - [ ] The run record has `git_sha` equal to the T08b `<SHA>`, whose CI is green, `git_dirty` false, the GPU model and the date.
+  - [ ] `artifacts/decision_v0/` is under 100 KB.
+  - [ ] The Status reads τ and T by the rules above.
+  - [ ] `.venv/bin/python -m pytest -q` is green.
+- **Test command:** `.venv/bin/python -m pytest -q`
+- **Gate:** none
+- **Depends on:** T16b
 
 ## T17. `docs/DECISION_MODEL.md` from the results
 
@@ -700,17 +1186,21 @@ Effort is implementation time. For GPU tasks it is the runner's work; the wall-c
     - the model: backbone, pooling, head;
     - the run: command, date, machine, SHA;
     - results: accuracy, macro-F1, ECE before and after scaling, τ and its rule, share sent to the server, precision of the turns kept on the phone;
-    - the confusion matrix and the reliability table;
-    - the 10 worst test errors;
+    - the confusion matrix and the reliability table, from `reliability_bins` (after scaling) and `reliability_bins_before`;
+    - the 10 worst test errors, from `worst_errors`;
     - limits: synthetic training data, a test set written by an agent, no real STT errors, no phone export yet;
   - `tests/test_decision_report.py` (new).
+- **Reading rules** (notes from earlier children, given on 2026-11-28):
+  - `tau == NO_THRESHOLD` is rendered as "100% to the server", with the reason that no τ met the target on validation;
+  - a temperature at a bound of the search (0.05 or 20) is stated next to T, with the warning of the run.
 - **Acceptance:**
   - [ ] A test checks that the tables in the doc equal the output of `report.py` on the committed JSON.
   - [ ] The doc has accuracy, ECE and the share sent to the server at the chosen τ.
+  - [ ] With a fixture JSON whose τ is `NO_THRESHOLD`, `report.py` renders "100% to the server"; with a fixture whose T is at a bound, it renders the bound note.
   - [ ] `.venv/bin/python -m pytest -q` is green.
 - **Test command:** `.venv/bin/python -m pytest -q tests/test_decision_report.py`
 - **Gate:** none
-- **Depends on:** T16
+- **Depends on:** T16c
 
 ## T18. Pipeline core with stub stages
 
@@ -823,23 +1313,75 @@ Effort is implementation time. For GPU tasks it is the runner's work; the wall-c
 ## T23. Real pipeline run on Colab
 
 - **Goal:** the latency of each real stage of the loop, measured (B4).
+- **D2 = stub.** The wake word is the stub of T20 (`--wake stub`). Under it, `real.wake_stages` returns `stubs.wake_stage()` and keeps the real Silero VAD, which reads from sample zero. The `stage=wake` timing is the stub's, and the JSON and `docs/BENCHMARKS.md` say so; the real wake word stage is `not run`.
+- **GPL reading.** The owner accepted `piper-tts`, `espeak-ng`, `phonemizer` and `espeakng-loader` "only in the benchmark". This plan reads the T23 Colab run as a measurement on the same footing as T09: it may use a Kokoro or a Piper voice, for the input turns and for the TTS stage, and nothing that ships bundles them. Both TTS engines pull GPL parts, so the other reading (M2 only) leaves T23 with no confirmed voice. That reading would also leave no way to make the input turns, since no recording of a person may be used. The orchestrator confirms this reading with the owner before T23a starts.
+- **Parts:** T23a writes the code and the script, T23b runs it, T23c brings the results in (principle 1).
+- **Notes from earlier children, given on 2026-11-28:**
+  - The command paths that `run_record` stores stay relative. So every command runs from the repo root with relative paths, and the stored `command` holds no machine path.
+  - The next notes are not exercised under `--wake stub`. They apply to a later run with a real wake word:
+    - one openWakeWord reset costs about 4 s, inside the `stage=wake` timer. A real run should reset only when the model was fed since the last reset (a dirty flag);
+    - the predictions stay at zero for the first 400 ms after a reset, so a real input turn needs at least that much audio before the wake phrase;
+    - `openwakeword==0.6.0` requires `tflite-runtime`, which has no wheel for cp312 or cp313. A Colab install then needs `--no-deps` plus `scipy`, `scikit-learn`, `tqdm` and `requests`, or direct ONNX sessions;
+    - the CLI keeps the wake word `threshold` at 0.5 and `patience` at 1. Whether a real run needs other values stays an open point.
+
+### T23a. M4 run code and script
+
 - **Files:**
-  - `colab/m4_run.sh` (new):
-    - makes 3 synthetic input turns on Colab with a confirmed voice: wake word, pause, request; one local intent, one open question, one near-miss;
-    - runs the CLI with `--backends real`: the wake word from D2 (or the stub if D2 chose option 2), the STT and the voice with the best results in `BENCHMARKS.md`, the decision head from T16;
-    - CPU with a fixed thread count; the fake server, unless the owner gives an endpoint through Colab Secrets;
-    - 5 repetitions per turn;
-  - `benchmarks/results/m4-run.json` (new): routes, per-stage p50 and p95 in ms, and the run record;
-  - `docs/BENCHMARKS.md`: a "Pipeline (M4)" section rendered by `bench/report.py`.
+  - `pyproject.toml`: `openwakeword==0.6.0` moves out of the `pipeline` extra into a new extra `wake`. Then `pip install -e '.[pipeline]'` no longer pulls `tflite-runtime` on Python 3.13 (T21 Status). Round 1 never installs `wake` (D2).
+  - `src/hybrid_voice_kit/pipeline/measure.py` (new; heavy imports only inside the functions that load a voice):
+    - three fixed, generic pt-BR request texts, each with the route it is expected to take: one known intent (route `local`), one open question (route `server`), and one near-miss in the style of `other_01`–`other_16` of T12 (route `server`);
+    - `make_turns(voice_id, out_dir)`: synthesizes each text with a voice of `bench.tts` (its loader, not a copy) and resamples it to 16 kHz mono 16-bit with the resampler of `bench.tts`. It writes 0.5 s of silence, the speech and 0.5 s of silence as `out_dir/turn-<n>.wav`;
+    - `run(turns, reps, cli_args, result_path)`: runs the CLI with `--backends real --wake stub` as one process per repetition, and parses the `stage=<name> ms=<float>` and `route=<route> total_ms=<float>` lines of its log. It writes `m4-run.json` with, for each turn, the expected and the seen route of each repetition; for each stage that ran, p50 and p95 in ms (`metrics.percentile`); `wake: "stub"`; and the run record;
+    - `python -m hybrid_voice_kit.pipeline.measure turns|run ...`, relative paths only.
+  - `colab/m4_run.sh` (new), with the rules of `colab/m2_bench.sh`:
+    - `setup --stt <id> --tts <id>`: `pip install -e '.[bench,train,pipeline]'`, then downloads, at the revisions of `THIRD_PARTY.md`, that STT, that voice and the backbone;
+    - `smoke --stt <id> --tts <id>`: one repetition per turn, into `out/smoke/`;
+    - `full --stt <id> --tts <id>`: 5 repetitions per turn, into `out/results/m4-run.json`;
+    - the text server is the loopback fake of `tests/fake_llm.py`, started by the script on `127.0.0.1` (T23a adds what it needs to run that fake as a process). The owner may give a real endpoint through Colab Secrets instead.
+  - `src/hybrid_voice_kit/bench/report.py`: the "Pipeline (M4)" section, from `m4-run.json`.
+  - `tests/test_pipeline_measure.py` (new): the parser on a fake log, p50 and p95 on a fixture, expected against seen routes, every field of the JSON and the run record; no model runs (stub voice, stub CLI). `tests/test_colab_scripts.py` covers `colab/m4_run.sh`, and the report test covers the M4 section.
+  - `docs/PLAN.md`: the T23a Status, with the chosen ids.
+- **The choice of `--stt` and `--tts`:** from `docs/BENCHMARKS.md` (T10), the STT id with the lowest WER and the voice with the lowest round-trip WER. They are written in the T23a Status before the push, so the run cannot pick them after the fact.
 - **Acceptance:**
-  - [ ] `bash -n colab/m4_run.sh` passes.
+  - [ ] `bash -n colab/m4_run.sh` passes. The `pipeline` extra no longer lists `openwakeword` and the `wake` extra does; a test reads the extras from `pyproject.toml` with `tomllib`.
+  - [ ] With a stub voice and a recorded fake log, `measure.run` writes the expected p50, p95 and routes, and the JSON says `wake: "stub"`.
+  - [ ] Importing `pipeline.measure` loads no heavy library.
+  - [ ] `.venv/bin/python -m pytest -q` is green and `.venv/bin/ruff check .` is clean.
+- **Test command:** `.venv/bin/python -m pytest -q tests/test_pipeline_measure.py tests/test_colab_scripts.py tests/test_bench_report.py`
+- **Gate:** none
+- **Depends on:** D2, T10, T16c, T22
+
+### T23b. M4 run on Colab
+
+- **Who:** a GPU executor, in a new runtime session. It edits nothing in the repo.
+- **Before, locally:** CI is `success` on `<SHA>`, the pushed tip that holds T23a and `artifacts/decision_v0/` from T16c.
+- **Colab, GPU runtime, from the root of a clone made as in T08b:**
+
+  ```bash
+  git checkout --detach <SHA> && git rev-parse HEAD       # <SHA>
+  git status --porcelain                                  # nothing
+  bash colab/m4_run.sh setup --stt <id> --tts <id>
+  bash colab/m4_run.sh smoke --stt <id> --tts <id>
+  bash colab/m4_run.sh full --stt <id> --tts <id>
+  ```
+
+- **Hand-over:** `out/results/m4-run.json` and the cell log. No audio.
+- **Gate:** GPU
+- **Depends on:** T23a
+
+### T23c. M4 results into the repo
+
+- **Files:** `benchmarks/results/m4-run.json` (new, copied unchanged); `docs/BENCHMARKS.md`, whose "Pipeline (M4)" section is rendered by `bench/report.py`; `docs/PLAN.md` (the T23 Status).
+- **Acceptance:**
   - [ ] The JSON has p50 and p95 for every stage that ran, and the route of each turn.
-  - [ ] A turn that routes in an unexpected way, or a wake word that misses, is reported as it is, not tuned away.
+  - [ ] A turn that routes in an unexpected way is reported as it is, not tuned away.
+  - [ ] The run record has `git_sha` equal to the T23b `<SHA>`, `git_dirty` false, the CPU and GPU models and the date.
+  - [ ] `docs/BENCHMARKS.md` says the wake word stage is the stub and the real one is `not run`.
   - [ ] Output audio is not committed.
   - [ ] `.venv/bin/python -m pytest -q` is green (the report test now covers the M4 section).
-- **Test command:** `bash -n colab/m4_run.sh`, then the script on Colab.
-- **Gate:** GPU
-- **Depends on:** D2, T10, T16, T22
+- **Test command:** `.venv/bin/python -m pytest -q tests/test_bench_report.py`
+- **Gate:** none
+- **Depends on:** T23b
 
 ## T24. README state and `THIRD_PARTY.md` audit
 
@@ -850,16 +1392,20 @@ Effort is implementation time. For GPU tasks it is the runner's work; the wall-c
     - each milestone M0–M5 with its state (done, partial or not started) and a link to its evidence;
     - the Building blocks table with the choices confirmed in T03;
     - a Quick start: venv, tests, the CLI with `--backends stub`;
-  - `THIRD_PARTY.md`;
-  - `tests/test_third_party.py` (new): every dependency in `pyproject.toml` and every backend id in the registries has a row in `THIRD_PARTY.md`.
+  - `THIRD_PARTY.md`:
+    - the openWakeWord and TFLite Runtime rows move to the "Runtimes and phonemizers" section (a note from earlier children, given on 2026-11-28);
+    - the "Used for" cell of the ONNX Runtime row names every user it has by then: sherpa-onnx (`parakeet-v3-int8`, `whisper-small-int8`), kokoro-onnx, Piper, Silero VAD, and the openWakeWord ONNX path of the `wake` extra;
+    - the GPL rows say they serve only the measurement runs (T09, T23), never anything that ships (owner, 2026-11-28);
+  - `tests/test_third_party.py` (new): every dependency in `pyproject.toml` (the `wake` extra too) and every backend id in the registries has a row in `THIRD_PARTY.md`.
 - **Acceptance:**
   - [ ] Every milestone has a state, and every "done" or "partial" links to a doc or a result JSON.
-  - [ ] Every number in the README is also in a committed JSON; everything else that did not run says `not run`.
+  - [ ] Every number in the README is also in a committed JSON; everything else that did not run says `not run`, the real wake word stage and the phone runs included.
   - [ ] Every model, voice, dataset, runtime and library named in the code or in the docs has a row in `THIRD_PARTY.md`.
+  - [ ] The three `THIRD_PARTY.md` changes above are in.
   - [ ] `.venv/bin/python -m pytest -q` is green.
 - **Test command:** `.venv/bin/python -m pytest -q tests/test_third_party.py`
 - **Gate:** none
-- **Depends on:** T10, T11, T17, T23 (or T23's BLOQUEIO, written as `not run`)
+- **Depends on:** T10, T11, T17, T23c (or T23's BLOQUEIO, written as `not run`), T27
 
 ## T25. Leak sweep
 
@@ -868,8 +1414,9 @@ Effort is implementation time. For GPU tasks it is the runner's work; the wall-c
 - **Acceptance:**
   - [ ] The Reviewer reports the sweep clean.
 - **Test command:** run by the Reviewer.
+- **Note:** after T28, GitHub may still serve the old commits by their SHA (T28 step 9). The sweep reports what T28 recorded, and a purge stays an owner item.
 - **Gate:** none
-- **Depends on:** D1, T24
+- **Depends on:** T24, T28
 
 ## T26. Final check of B1–B6
 
