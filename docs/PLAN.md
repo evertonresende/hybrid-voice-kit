@@ -229,7 +229,7 @@ Effort is implementation time. The GPU parts are in hours of a connected Colab r
 
 ## Execution order (from 2026-11-28, after the first T16b attempt)
 
-Done: T01–T07, T11–T15, T18–T22, T28 and T16a. The first T16b attempt (at `3beea88`, 2026-11-28) failed in `smoke`, and F-01 is its fix (principle 7). The owner answered both open questions on 2026-11-28: `whisper ok` for the licence of the T27 export repo, which has no licence file of its own, and `GPL T23 ok` for the GPL reading of T23 (see "Owner decisions of 2026-11-28"). Rules for the order:
+Done: T01–T07, T11–T15, T18–T22, T28 and T16a. The first T16b attempt (at `3beea88`, 2026-11-28) failed in `smoke`, and F-01 is its fix (principle 7). The owner answered both open questions on 2026-11-28: `whisper ok` for the licence of the T27 export repo, which has no licence file of its own, and `GPL T23 ok` for the GPL reading of T23 (see "Owner decisions of 2026-11-28"). The table below is the order as it was planned. Its state on 2026-11-28: orders 1, 2, 3 and 5 are done, order 5 being the second T16b attempt, at `e26c06f`; orders 4, 6, 7 and 8 are committed locally, and their push waits for the approval of "Round 4 of F-03, T16c and T17" and of the T27 review. The queue resumes there: that push and its green CI, then order 9. Rules for the order:
 
 - one editing child at a time, and each edit is reviewed before its push;
 - T28 comes before any Colab run, because the runs record SHAs and T28 changes them all;
@@ -290,7 +290,7 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
 | T23b | new session: install 6 min + downloads ≤ (671 + 354 + 988 MB) ÷ 50 MB/s ≈ 0.7 min + the input turns ≈ 1 min + smoke, 1 process ≈ 0.5 min + full, 3 turns × 5 repetitions × 30 s = 7.5 min | ≈ 16 min ≈ 0.26 h | ≈ 25 min ≈ 0.4 h |
 | **Total** | the T16b session ≈ 10 min; the M2 session (T08b + T09b) ≈ 144 min; the T23b session ≈ 16 min | **≈ 170 min ≈ 2.8 h** | **≈ 317 min ≈ 5.3 h** |
 
-**Spent.** The first T16b attempt (2026-11-28, `3beea88`, Colab T4) used about 4.5 min ≈ 0.075 h by the executor's count. Its log's own timestamps give 204 s from the clone to the failure, `setup` included. The totals above leave it out. The rows also leave out the uninstall and the import and CUDA check that F-01 adds to each `setup`, whose time is not measured. F-02 moves the T09b smoke (≈ 3 min) into the T08b block, so the rows of T08b and T09b shift by that much, and the M2 session total does not change. F-03 adds no step to the session. Long-form clips are decoded in sequential 30 s windows, so how long each one costs depends on its length: which clips pass 30 s at all, how long they take, and how many windows each decodes are `not run` until T09b.
+**Spent.** The first T16b attempt (2026-11-28, `3beea88`, Colab T4) used about 4.5 min ≈ 0.075 h by the executor's count. Its log's own timestamps give 204 s from the clone to the failure, `setup` included. The totals above leave it out. The rows also leave out the uninstall and the import and CUDA check that F-01 adds to each `setup`, whose time is not measured. F-02 moves the T09b smoke (≈ 3 min) into the T08b block, so the rows of T08b and T09b shift by that much, and the M2 session total does not change. F-03 adds no step to the session. Long-form clips are decoded in sequential 30 s windows, so how long each one costs depends on its length. Which rows pass each cut of F-03 comes from the `audio_s` and `sample_rate` of the T09b JSON, and the `asr_s` of a scored row times its two calls together, the synthesized clip and its floor; both are `not run` until T09b. The benchmark records no count of decoding windows, so the number of windows a clip decodes stays `not run` after T09b too.
 
 ---
 
@@ -839,9 +839,9 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
   Silero VAD (`docs/BENCHMARKS.md`). It goes in the cell log, and a value other
   than `1.28.2` is handed over as written instead of being assumed away.
 
-  The T09b smoke runs here, before the full `stt`. So the first real load of the reference ASR, and its first `generate` on the GPU, come about 12 min into the session instead of about 85 min (A1–A3, not measured). If the `asr tokenizer:` line does not print `108 True`, or the smoke fails, the executor stops and hands the log over (principle 7).
+  The T09b smoke runs here, before the full `stt`. So the first real load of the reference ASR, and its first `generate` on the GPU, come about 12 min into the session instead of about 85 min (A1–A3, not measured). If the `asr tokenizer:` line does not print `108 True`, or the smoke fails, the executor stops and hands the log and the smoke JSONs over (principle 7). The smoke fails when one of its two commands exits non-zero, or when one of their `wrote` lines gives a failure count other than 0 (`0 failure(s)`): `bench.stt`, `synth` and `score` count a failed row and still exit 0, so the exit code alone does not show it.
 
-- **Hand-over** (to the directory the orchestrator names, outside the repo): `out/results/stt-*.json`, `data/fleurs_pt_br/ids.txt`, and the log of the cells, which includes the last line above. No audio, no model file, no manifest text and no secret leaves the runtime.
+- **Hand-over** (to the directory the orchestrator names, outside the repo): `out/results/stt-*.json`, `data/fleurs_pt_br/ids.txt`, the smoke JSONs `out/smoke/stt-*.json` and `out/smoke/tts-*.json`, and the log of the cells, which includes the last line above. The smoke boxes of T08b and T09b are checked against those smoke JSONs; they stay in the hand-over directory and are not committed. No audio, no model file, no manifest text and no secret leaves the runtime.
 - **Acceptance:**
   - [ ] Each id of `BACKENDS` has a smoke JSON with `n` 5, and then a full JSON.
   - [ ] `setup` prints its `import check:` and `cuda check:` lines (F-01) before the first download.
@@ -883,7 +883,7 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
   bash colab/m2_bench.sh tts                              # full: out/results/tts-<id>.json
   ```
 
-- **Hand-over:** `out/results/tts-*.json` and the cell log. The synthesized audio stays on the runtime.
+- **Hand-over:** `out/results/tts-*.json` and the cell log; the TTS smoke JSONs go with the T08b hand-over. The synthesized audio stays on the runtime.
 - **Acceptance:**
   - [ ] Each voice of `VOICES` has a smoke JSON and then a full JSON, both with the `score` fields.
 - **Gate:** GPU
@@ -894,7 +894,7 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
 - **Files:** `benchmarks/results/tts-<id>.json` (new, one per voice, copied unchanged), `docs/PLAN.md` (the T09 Status).
 - **Acceptance:**
   - [ ] Every confirmed voice has a JSON with 100 texts, or its failures are listed in it.
-  - [ ] The Status gives, per voice, the rows whose call carried `return_timestamps=True` (F-03), and for each one whether it has a `hypothesis` and whether it has a `score_error`, the two named apart. The row is classified from the JSON, not from a decimal cut: the 16 kHz count is `round(round(audio_s * sample_rate) * 16000 / sample_rate)`, the same round of the same resample, and the row is flagged when that count is `> 480_000` and decoded in long form when it is `>= 480_160` (Facts). A row of 30.009977… s at 22.05 kHz is 661,720 samples, becomes 480,160 after the resample, and so is both flagged and decoded in long form, while a row of exactly 30.01 s at 24 kHz is 720,240 samples and also 480,160. With no flagged row, the Status says the flagged path of F-03 is `not run`; with no row at `>= 480_160`, that the long-form decoding is `not run`.
+  - [ ] The Status gives, per voice, the rows with `audio_s`, the ones `score` tries to transcribe, in three modes, by the 16 kHz count `c = round(round(audio_s * sample_rate) * 16000 / sample_rate)` of F-03 Facts (the boundary), never by a decimal cut on `audio_s`: the plain call (`c <= 480_000`), the flagged short form (`480_000 < c < 480_160`) and the long form (`c >= 480_160`). A mode is the call and the decoding that the count predicts, not a decoding that finished. For each mode the Status gives the rows with a `hypothesis` and the rows with a `score_error`, as two numbers. `score` transcribes the synthesized clip and then the floor clip in one `try`, so a `score_error` does not say which of the two calls raised, and its row has neither `hypothesis` nor `floor_hypothesis`: the Status copies the message as the JSON has it and does not put it on the flag or on the long form. A mode with no row is written as `not run`.
   - [ ] Each JSON has the reference ASR floor on the original audio.
   - [ ] Each run record has `git_sha` equal to the T08b `<SHA>`, `git_dirty` false, the CPU and GPU models and the date.
   - [ ] No synthesized audio is committed.
@@ -920,7 +920,7 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
   - [ ] A test checks that the tables in `docs/BENCHMARKS.md` equal the output of `report.py` on the committed results.
   - [ ] Every model and voice from T03 and T27 is in the tables, with numbers or with `not run`.
   - [ ] The limits name the 29.5 s cut of `whisper-small-int8` and the number of sample rows it touched (T08c Status).
-  - [ ] The TTS limits give, per voice, the count of the rows whose call carried `return_timestamps=True` and the count decoded in long form; the rows in between are flagged and stayed short-form. The floor clip of every flagged row was decoded without the flag (F-03). `report.py` counts both from the JSON with the same reconstruction as T09c: the 16 kHz count is `round(round(audio_s * sample_rate) * 16000 / sample_rate)`, flagged when `> 480_000` and long-form when `>= 480_160`. A decimal cut on `audio_s` is wrong: 30.009977… s at 22.05 kHz resamples to 480,160 samples and is decoded in long form, and 30.01 s at 24 kHz is 720,240 raw samples that also resample to 480,160, so both pass a `> 30.01` test that would drop them. With no flagged row, the limits say the flagged path is `not run`; with no row at `>= 480_160`, that the long-form decoding is `not run`.
+  - [ ] The TTS limits give, per voice, the three modes of T09c, each with its row count, its rows with a `hypothesis` and its rows with a `score_error`. `report.py` counts them from the JSON with the count of F-03 Facts (the boundary). A decimal cut on `audio_s` is wrong: 30.009977… s at 22.05 kHz and exactly 30.01 s at 24 kHz both resample to 480,160 samples, so both are long form, and both fail a `> 30.01` test. A floor call carries no flag when it runs, because every FLEURS clip of the sample is at most 29.64 s ("Measured inputs"); for a row with a `score_error`, the JSON does not say whether its floor call ran. A mode with no row is written as `not run`.
   - [ ] `.venv/bin/python -m pytest -q` is green.
 - **Test command:** `.venv/bin/python -m pytest -q tests/test_bench_report.py`
 - **Gate:** none
@@ -1264,7 +1264,7 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
   - `tau == NO_THRESHOLD` (2.0 in `decision.metrics`) means no τ on validation met the precision target. It is read as "100% of the turns go to the server", not as a number to tune. `routing_rule` then renders the fallback alone and never says that a threshold met the target;
   - when the fitted temperature T sits at a bound of the search (0.05 or 20), `train.py` adds a warning to the `warnings` list of the JSON (it prints none). The warning is copied into the Status as it is, from the committed JSON, and the test set is not scored again with another range (principle 6);
   - `reliability_bins`, `reliability_bins_before` and `worst_errors` are in the JSON for T17;
-  - the `head` object of the JSON keeps the paths the run wrote it with: `colab/m3_train.sh full` passes `--out-dir out/decision_v0`, so `head.path` is `out/decision_v0/head.npz` and `head.config` is `out/decision_v0/config.json`, while the files are copied into `artifacts/decision_v0/`. Copy the JSON unchanged and do not rewrite those two strings (T17 reads the artifacts from `artifacts/decision_v0/`);
+  - the `head` object of the JSON keeps the paths the run wrote it with: `colab/m3_train.sh full` passes `--out-dir out/decision_v0`, so `head.path` is `out/decision_v0/head.npz` and `head.config` is `out/decision_v0/config.json`, while the files are copied into `artifacts/decision_v0/`. Copy the JSON unchanged and do not rewrite those two strings: `report.py` of T17 reads only this JSON, and `docs/DECISION_MODEL.md` links to the copies in `artifacts/decision_v0/`;
   - ECE can rise after temperature scaling. T and τ come from validation (principle 6), and the test set is not scored again with another T or τ. When `ece_after > ece_before`, the Status says so, with both values and T as the JSON has them;
   - the precision of the turns kept on the phone is a test number. When `pick_threshold` finds a τ, the 0.95 target is met on validation by construction, never promised on test. When it returns `NO_THRESHOLD`, no candidate threshold reached the target, and the sentinel value `NO_THRESHOLD` (2.0) sits above every probability, so it routes every turn to the server; there is no validation precision to carry to test. Candidates can keep turns and still miss the target, so the fallback is "no candidate met the target", not "no turn was kept". When `routing.precision < routing.target_precision`, the Status gives `kept`, the count of right turns (`kept` × `precision`, a whole number) and the target, and says "below the target on test", nothing more;
   - the smoke JSON is not a result. `--limit 50` takes the first 50 rows of each split; the first 50 train rows of `generate(0)` are all `set_timer` (the command of the T17 reading rules, run on the local machine on 2026-11-28 at `e26c06f`), so the smoke head is fitted on one intent for train, while its validation and test slices keep several. The Status cites none of its numbers and does not extend the one-intent claim past the train split.
@@ -1301,13 +1301,13 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
     - results: accuracy, macro-F1, ECE before and after scaling, τ and its rule, share sent to the server, precision of the turns kept on the phone;
     - the confusion matrix and the reliability table, from `reliability_bins` (after scaling) and `reliability_bins_before`;
     - the 10 worst test errors, from `worst_errors`;
-    - limits: synthetic training data, a test set written by an agent, no real STT errors, no phone export yet. Validation is held-out templates of the same generator as train, while the test set is hand-written (T13). On this test, the T and τ fitted on validation do not hold: ECE rose, and the phone precision is below the target. The run records no validation metric;
+    - limits: synthetic training data, a test set written by an agent, no real STT errors, no phone export yet. Validation is held-out templates of the same generator as train, while the test set is hand-written (T13). On this test, the ECE rose after temperature scaling, and the precision of the kept turns is below the target. The run records no validation metric;
   - `tests/test_decision_report.py` (new).
 - **Reading rules** (notes from earlier children, given on 2026-11-28):
   - `tau == NO_THRESHOLD` is rendered as "100% to the server", with the reason that no τ met the target on validation. In that branch `report.py` returns the fallback text alone, so the page never also says that a threshold met the target;
   - a temperature at a bound of the search (0.05 or 20) is stated next to T, with the warning from the `warnings` list of the JSON;
   - when `ece_after > ece_before`, `report.py` renders a note next to the ECE: "ECE rose after temperature scaling. T = <T> was fitted on validation; T < 1 sharpens the probabilities (T > 1 softens them). On test, the mean top probability went from <a> to <b>, against an accuracy of <acc>." `<a>` and `<b>` are the count-weighted means of `mean_confidence` over `reliability_bins_before` and `reliability_bins`;
-  - when `routing.precision < routing.target_precision`, `report.py` renders: "<k> of <n> kept turns were right (<p>). The target <t> is met on validation, where τ was chosen; on test it is not." `<k>` is `round(kept × precision)`;
+  - when τ is not `NO_THRESHOLD` and `routing.precision` is below `routing.target_precision`, `report.py` renders: "<k> of <n> kept turns were right (<p>). The target <t> is met on validation, where τ was chosen; on test it is not." `<k>` is `round(kept × precision)`;
   - the `order_status` rows predicted as `other` (the confusion matrix of the committed JSON) go to the server, so they cost accuracy and coverage, not phone precision. The phone precision comes from the wrong predictions that are not `other` and that pass τ;
   - the doc may give facts about the data that a command shows, with the command, the date and the machine. On the local machine on 2026-11-28 at `e26c06f`, this command printed `17 17 53 53 15 31 ['set_timer']`: all 17 `order_status` templates and all 53 `order_status` train rows contain the word `pedido`, against 15 of the 31 `order_status` test rows, and the first 50 train rows are all `set_timer`. T17 runs it again and copies its own output:
 
@@ -1706,12 +1706,12 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
 - **Goal:** a synthesized clip that reaches more than 3,000 mel frames gets a transcription from the reference ASR instead of a `score_error`, so every voice is scored on all its synthesized texts, the longest ones included (B2). Every clip of 30 s or less keeps the exact call of today, and so does every clip whose 16 kHz array is at most `ASR_SHORT_FORM_SAMPLES` samples.
 - **Facts.**
   - **Read on the local machine on 2026-11-28 (Linux x86_64).** Source: the `transformers 5.24.1` wheel, sha256 `505b39d3e45a3715f3acb81b858eb245ce1a462373b7f99e26f0dcd41ed4cd0f` (the wheel of the F-01 static evidence), unzipped and read, never installed or imported.
-    - `pipelines/automatic_speech_recognition.py`, `preprocess`: when the input has more samples than `feature_extractor.n_samples`, the features are built with `truncation=False, padding="longest"` (lines 499–507), so a clip over 30 s gives its real number of mel frames instead of being truncated to 3000. The extractor drops the last frame and keeps `samples // hop_length` of them (the numpy path at line 129, `log_spec = log_spec[:, :-1]`, and the same note at lines 336–339), with `hop_length` 160 (the default, line 73), so 480,000 samples give 3,000 frames and 480,160 samples give 3,001.
+    - `pipelines/automatic_speech_recognition.py`, `preprocess`: when the input has more samples than `feature_extractor.n_samples`, the features are built with `truncation=False, padding="longest"` (lines 499–507), so a clip over 30 s gives its real number of mel frames instead of being truncated to 3000. The extractor drops the last frame and keeps `samples // hop_length` of them (the numpy path at line 128, `log_spec = log_spec[:, :-1]`, and the same note at lines 336–339), with `hop_length` 160 (the default, line 73), so 480,000 samples give 3,000 frames and 480,160 samples give 3,001.
     - The same file, `_sanitize_parameters`: the `generate_kwargs={...}` dict of `transcribe` is unpacked into the forward parameters (lines 333–334), so `language` and `task` reach `generate`. A call-time `return_timestamps` goes to both `_forward` and `postprocess` (lines 375–376).
     - The same file, `_forward`: `return_timestamps = return_timestamps or getattr(self.model.generation_config, "return_timestamps", False)` (line 555). It reaches `generate` only when it is true (lines 556–557).
     - `models/whisper/generation_whisper.py`, `is_shortform` (line 661): the input is short-form when its total mel frames are at most `input_stride * max_source_positions`, which is 3,000. `_retrieve_total_input_frames` (lines 1339–1341) returns the feature width as the frame count. With the pinned extractor that puts the boundary between short and long form at 3,001 frames, so at 480,160 samples.
     - The same file, `_set_return_timestamps` (lines 1400–1413): with no call-time value it reads the generation config. When the input is not short-form and the value is `False`, it raises `ValueError: You have passed more than 3000 mel input features (> 30 seconds) ...`. With `True`, it runs the long-form decoding, in sequential 30 s windows with timestamp tokens. That decoding needs `no_timestamps_token_id` (line 1415).
-    - The same file, `_retrieve_init_tokens` (1607–1618): with `return_timestamps` true the `<|notimestamps|>` prompt token is removed; with it false the token is appended. And `_retrieve_logit_processors` (1790–1795): with `return_timestamps is True` it prepends `WhisperTimeStampLogitsProcessor`. Both read the flag itself, not the input length, so the flag changes the generation of a short-form clip too; the short-form band of 480,001 to 480,159 samples is exactly that case.
+    - The same file, `_retrieve_init_tokens` (1607–1619): with `return_timestamps` false the `<|notimestamps|>` prompt token is appended unless it is already the last init token (1607–1612); with it true the token is not appended, and it is removed when it is already the last one (1613–1619, the removal at 1619). And `_retrieve_logit_processors` (1790–1795): with `return_timestamps is True` it prepends `WhisperTimeStampLogitsProcessor`. Both read the flag itself, not the input length, so the flag changes the generation of a short-form clip too; the short-form band of 480,001 to 480,159 samples is exactly that case.
     - `models/whisper/tokenization_whisper.py`, `_decode_asr` (line 911), which `postprocess` calls: an id in `all_special_ids` is never text (line 1003), and an id at or above `<|notimestamps|>` + 1 is a timestamp (line 1029), never text. The returned text is the join of the chunk texts (line 1141), and each chunk text decodes only the regular tokens.
     - The pinned files of `openai/whisper-large-v3` at `06f233fe06e710322aca913c1bc4249a0d71fce1`, read from the copies of the F-02 local run: `preprocessor_config.json` has `n_samples` 480000 (`chunk_length` 30, `sampling_rate` 16000); `generation_config.json` has `return_timestamps: false` and `no_timestamps_token_id` 50364.
   - **So, today:** `load_asr.transcribe` never passes `return_timestamps`. A clip over 480,159 samples (30.0099 s) is decoded in long form, and with no flag that branch raises that `ValueError`. A clip from 480,001 to 480,159 samples is still short-form, so it decodes without the flag and does not raise. `score` catches the error, and the row gets a `score_error` and leaves both the round trip and the floor. It is counted in `failures`, so it is not silent. But the rows it drops are the longest texts, and each voice drops its own rows, so the voices are no longer scored on the same texts.
@@ -1721,14 +1721,19 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
     - The FLEURS readers of those 100 clips read at a median of 11.5 characters per second, silences included (p5 7.5, p95 13.4).
     - The speed of the four voices is `not run`. So a clip over 30 s is possible, not shown.
     - The 5 smoke texts have at most 151 characters, but the 151-character limit of the first text does not fix how long the voice takes to say it: the duration of a synthesized smoke clip is `not run` until the T09b smoke writes its `audio_s`, and no character count stands in for it.
-  - **The boundary.** The synth record keeps `audio_s` as a float and `sample_rate` as an int, so the 16 kHz count is `round(round(audio_s * sample_rate) * 16000 / sample_rate)`: the same round of the same resample, since `resample_to_16k` targets `round(size * 16000 / sample_rate)`. Checked on the local machine on 2026-11-28 over every sample count from 29.99 s to 30.02 s at 16, 22.05 and 24 kHz. Three cuts follow, and none is a decimal cut on `audio_s`:
+  - **The boundary.** The synth record keeps `audio_s` as a float and `sample_rate` as an int, so the 16 kHz count is `round(round(audio_s * sample_rate) * 16000 / sample_rate)`: the same round of the same resample, since `resample_to_16k` targets `round(size * 16000 / sample_rate)`. Checked on the local machine on 2026-11-28 (Linux x86_64, 8 CPUs) with the command at the end of this item, over every integer sample count from `ceil(29.99 × rate)` to `floor(30.02 × rate)`: 479,840–480,320 at 16 kHz, 661,280–661,941 at 22.05 kHz and 719,760–720,480 at 24 kHz, so 481 + 662 + 721 = 1,864 counts. It printed `1864 0`: the formula gives the size of `resample_to_16k` on every count. The message of commit `92f23bb` gives 28,572 counts for this check; this interval does not give that number, and this line replaces it. Three cuts follow, and none is a decimal cut on `audio_s`:
     - the call carries `return_timestamps=True` when the count is `> 480_000`; the first flagged counts are 480,001, 661,501 and 720,001 raw samples;
     - the input decodes in long form, in sequential 30 s windows, when the count is `>= 480_160`;
     - a decimal cut of `> 30.01` on `audio_s` misses real long-form rows: 661,720 samples at 22.05 kHz are `audio_s` 30.009977324263037 and resample to 480,160, and 720,240 samples at 24 kHz are exactly `audio_s` 30.01 and resample to 480,160. Both are decoded in long form and both fail `audio_s > 30.01`.
-    So a reader gets the flag and the decode from `audio_s` and `sample_rate` together, never from `audio_s` alone.
+    So a reader gets the flag and the decode from `audio_s` and `sample_rate` together, never from `audio_s` alone. The check:
+
+    ```bash
+    .venv/bin/python -c 'import math, numpy; from hybrid_voice_kit.bench.tts import resample_to_16k; c = [(r, n) for r in (16000, 22050, 24000) for n in range(math.ceil(29.99 * r), math.floor(30.02 * r) + 1)]; print(len(c), sum(round(round(n / r * r) * 16000 / r) != resample_to_16k(numpy.zeros(n, dtype="float32"), r).size for r, n in c))'
+    ```
+
 - **Decision:** pass `return_timestamps=True` to the pipeline call only when the 16 kHz array has more than `ASR_SHORT_FORM_SAMPLES = 30 * ASR_SAMPLE_RATE` (480,000) samples.
-  - The error message fixes the upper boundary, not this one: past 480,159 samples the input is not short-form and `generate` raises without the flag. From 480,001 to 480,159 samples it is still short-form, so `generate` would accept it without the flag too. The cut stays at 480,000 because that is where the pipeline stops truncating (`n_samples`), and sending the flag a little early costs no row a raised error.
-  - The cut of the call is not the cut of the decoding: the extractor's frame count is `samples // 160`, so 480,001 to 480,159 samples give 3,000 frames and `is_shortform` stays true; only from 480,160 samples does the input reach 3,001 frames and decode in sequential 30 s windows. The band is flagged and still decodes as short-form, but the flag is not neutral there: `_retrieve_init_tokens` removes the `<|notimestamps|>` prompt token when the flag is set (`generation_whisper.py` 1607–1618) and `_retrieve_logit_processors` adds `WhisperTimeStampLogitsProcessor` (same file, 1790–1795). So the flag changes the generation of that band, and its transcript is `not run`, not assumed equal to the plain call.
+  - The error fixes the upper boundary, not this one. `_set_return_timestamps` raises in two places: at lines 1404–1410 when the input is not short-form and the flag is false, which with the pinned `return_timestamps: false` is every call without the flag from 480,160 samples on; and at lines 1415–1421 when the flag is set and the generation config has no `no_timestamps_token_id`, which the pinned one has (50364). From 480,001 to 480,159 samples the input is still short-form, so the first raise does not apply with or without the flag, and the second does not apply to the pinned config. The cut stays at 480,000 because that is where the pipeline stops truncating (`n_samples`). The reading shows what the early flag changes in that band (the next bullet) and no more: whether that call returns a transcript is `not run`.
+  - The cut of the call is not the cut of the decoding: the extractor's frame count is `samples // 160`, so 480,001 to 480,159 samples give 3,000 frames and `is_shortform` stays true; only from 480,160 samples does the input reach 3,001 frames and decode in sequential 30 s windows. The band is flagged and still decodes as short-form, but the flag is not neutral there: with the flag, `_retrieve_init_tokens` does not append the `<|notimestamps|>` prompt token and removes it when it is already the last one (`generation_whisper.py` 1607–1619), and `_retrieve_logit_processors` adds `WhisperTimeStampLogitsProcessor` (same file, 1790–1795). So the flag changes the generation of that band, and its transcript is `not run`, not assumed equal to the plain call.
   - A clip of 30 s or less gets the same call as today, so the floor (every FLEURS clip is at most 29.64 s) and every short clip do not change.
   - Known limit: a long-form row decodes its round trip with timestamps and its floor without. T09c and T10 name the count of the flagged rows and the count of the rows at `>= 480_160` samples, which is smaller by the flagged short-form band.
   - Rejected:
@@ -1739,7 +1744,7 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
     - **a per-row `long_form` field:** `audio_s` and `sample_rate` already give the mode by the same resample (Facts, the boundary), and the field would be redundant next to them.
 - **Files:**
   - `src/hybrid_voice_kit/bench/tts.py`:
-    - after `ASR_SAMPLE_RATE`, add `ASR_SHORT_FORM_SAMPLES = 30 * ASR_SAMPLE_RATE`, with a one-line comment: the pinned `preprocessor_config.json` has `n_samples` 480000, and the pipeline sends a longer input untruncated, which Whisper decodes only with `return_timestamps=True`;
+    - after `ASR_SAMPLE_RATE`, add `ASR_SHORT_FORM_SAMPLES = 30 * ASR_SAMPLE_RATE`, with a comment: the pinned `preprocessor_config.json` has `n_samples` 480000, past which the pipeline does not truncate and the call adds `return_timestamps=True`, while `generate` needs the flag only from 3,001 mel frames, 480,160 samples at the pinned `hop_length` of 160;
     - in `load_asr`, `transcribe` resamples first. If the array has more than `ASR_SHORT_FORM_SAMPLES` samples, it adds `return_timestamps=True` to the `recognizer(...)` call; otherwise the call stays exactly as it is;
     - one bullet in the "Measurements" list of the module docstring, and one sentence in the `load_asr` docstring, on the rule and on the gap between the cut of the call and the cut of the decoding;
     - nothing else changes: not `score`, not `_summarize_score`, not the result JSON.
@@ -1748,14 +1753,14 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
     - The fake recognizer is `def recognizer(audio, **kwargs)`. It records the array size and the kwargs.
     - The test writes a wav of zeros with `tts._write_wav` at the rate, then calls `transcribe`.
     - It asserts the kwargs: `{"generate_kwargs": {"language": "portuguese", "task": "transcribe"}}` when `return_timestamps` is false, and the same plus `"return_timestamps": True` when it is true.
-    - The 24 kHz cases pin that the rule reads the 16 kHz array, not the raw one. The one-line docstring gives the reason: without the flag, Whisper raises on more than 3000 mel frames.
+    - The 24 kHz cases pin that the rule reads the 16 kHz array, not the raw one. Its docstring gives the cut of the call (480,000 samples) and says that `generate` needs the flag only past 3,000 mel frames (480,160 samples).
   - `docs/PLAN.md`: the F-03 Status and boxes.
   - No change to `colab/m2_bench.sh`, `pyproject.toml`, `THIRD_PARTY.md` or `tests/test_colab_scripts.py`.
 - **Proof before the GPU:**
   - **The test** proves which calls get `return_timestamps=True`, and where the 30 s line sits after the resample. It proves nothing about `transformers`.
   - **The source reading** (Facts) shows that `transformers 5.24.1` takes such a call into long-form decoding instead of raising, that `_decode_asr` keeps timestamp tokens and special ids out of the text, and that the flag also changes the prompt tokens and the logits processors of a short-form call. This was read, not run. The implementer reads those lines again in its own copy of the wheel (`pip download transformers==5.24.1 --no-deps`, the same sha256, unzipped, never installed) and writes the line numbers into the Status.
   - **The transcript of the flagged short-form band is `not run`.** The reading proves the flag reaches the generation of that band; it does not prove what comes out, because no run transcribed a clip of 480,001 to 480,159 samples with and without the flag. T09c and T10 report such a row as flagged and short-form, never as equal to the plain call.
-  - **On Colab**, whether a smoke clip passes 30 s is `not run`: the 151-character limit of the smoke texts says nothing about how long the voice takes to say them (Facts). The proof is the full T09b run: every row whose synth `audio_s` and `sample_rate` give a 16 kHz count over 480,000 must have a `hypothesis` and no `score_error`, whether its decode was long form or the flagged short-form band. If no row passes the cut, the flagged path stays `not run`, and T09c and T10 say so.
+  - **On Colab**, whether a smoke clip passes 30 s is `not run`: the 151-character limit of the smoke texts says nothing about how long the voice takes to say them (Facts). The evidence is the full T09b JSON, read by T09c: per voice and per mode, the rows with a `hypothesis` and the rows with a `score_error`, apart. A flagged row with a `hypothesis` shows that its flagged call returned a transcript. A flagged row with a `score_error` shows that one of its two calls raised, and the JSON does not say which, so it is not read as a failure of the flag. If no row passes the cut, the flagged path stays `not run`, and T09c and T10 say so.
   - **No extra probe in the T08b block.** A long-form call that raises shows in the T09b JSON as a `score_error`, which is today's state for those rows. A long-form transcript that is wrong without raising would not show there. A probe on joined FLEURS clips could catch that, but it would cost a second load of the reference ASR in the session, and it would measure FLEURS audio, not the voices. T09c and T10 name the long-form rows of each voice, so a reader can weigh them.
 - **Not in scope:** a probe or a new step in `colab/m2_bench.sh`; any change to `score`, the floor or the JSON fields; a Colab run.
 - **Acceptance:**
@@ -1769,3 +1774,184 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
 - **Test command:** `.venv/bin/python -m pytest -q tests/test_bench_tts.py`
 - **Gate:** none
 - **Depends on:** T07, F-02 (pushed; both edit `bench/tts.py` and `tests/test_bench_tts.py`)
+
+## Round 4 of F-03, T16c and T17
+
+- **Why.** The round-3 review (2026-11-28, on `0e9e170`) returned CHANGES with 7 findings: six on text and one on `decision/report.py`. The review found the measured code right in all three rounds: at `0e9e170`, 586 passed, `benchmarks/results/decision_v0.json` and `artifacts/decision_v0/` were unchanged, and the block of `docs/DECISION_MODEL.md` equalled the output of `report.py`. This round is the replan: one closed list, then a final review by the rule below.
+- **Base:** `98815ea`. The plan commit of this round already fixed in place the plan text that is not a Status: the execution order, the "Spent" paragraph of the estimate, the T08b and T09b hand-over, the T09c and T10 boxes, the T16c and T17 reading rules, the T17 limits, and the F-03 Facts, Decision, Files and proof. What is left is R1–R9, for the implementer.
+
+| Finding of round 3 | Decision | Where |
+|---|---|---|
+| 1, a predicted mode read as a finished decoding | in | fixed in place: T09c and T10 boxes, F-03 proof; the T10 example now says both values fail `> 30.01` |
+| 2, the cell escape inside backticks | in, a code bug | R5 (code and test), R9 (T17 Status) |
+| 3, the flag called required past 480,000 | in | fixed in place: F-03 Facts, Decision and Files; R1–R4 (comments and a test docstring), R8 (F-03 Status) |
+| 4, the smoke evidence of the hand-over | in, before M2 | fixed in place: the T08b and T09b hand-over, the smoke stop rule of T08b, the "Spent" paragraph |
+| 5, the 28,572 of `92f23bb` | in, as a plan record | fixed in place: F-03 Facts, the boundary. The commit message stays as it is |
+| 6, T16c and T17 against the report | in | fixed in place: T16c and T17; R6 (report docstring), R7 (`docs/DECISION_MODEL.md`) |
+| 7, orders 5–7 shown as pending | in | fixed in place: execution order |
+
+No finding becomes a new task, and none stays out.
+
+- **Facts of round 4.** Run by the planner on 2026-11-28 on the local machine (Linux x86_64, 8 CPUs):
+  - the boundary command of F-03 Facts printed `1864 0`;
+  - the `transformers 5.24.1` wheel, sha256 `505b39d3e45a3715f3acb81b858eb245ce1a462373b7f99e26f0dcd41ed4cd0f`, downloaded with `pip download --no-deps` outside the repo, unzipped and read, never installed or imported. `models/whisper/feature_extraction_whisper.py` line 128 is `log_spec = log_spec[:, :-1]`. In `models/whisper/generation_whisper.py`: 1607–1612 append `<|notimestamps|>` when the flag is false and it is not already the last init token; 1613–1619 remove it when the flag is true and it is the last one; 1790–1795 add `WhisperTimeStampLogitsProcessor` when the flag is true; 1404–1410 and 1415–1421 are the two raises of `_set_return_timestamps`; 1423 stores the flag in the generation config;
+  - the worst-errors cell, rendered with the `cmarkgfm` 2025.10.22 package in a venv outside the repo. It is not a dependency of this repo, and no test uses it. Each text went into one row under the five-column header, through `github_flavored_markdown_to_html`, and its first `<td>` was read back with the tags stripped and `html.unescape`:
+    - the `_cell` of round 1, pipes escaped alone: `antes \| depois` shows as `antes | depois`, in five cells. The backslash is lost, and the row does not split;
+    - the `_cell` of `98815ea`, backslashes doubled and then pipes escaped: one and two backslashes before a pipe show as written, but ``codigo `a\b` aqui`` shows two backslashes in its code span, and `a *b* _c_ ~d~ [e](f) <g> &amp; h|i ! # :smile: www.x.com` loses its emphasis, link and tag characters;
+    - the `_cell` of R5: those eight texts (the two above, one and two backslashes before a pipe, a lone backslash, two backslashes and a pipe, and the two newline texts of the round-2 test) show as written, each in five cells;
+  - the ten `worst_errors` texts of the committed JSON hold no ASCII punctuation: a `python3 -c` over `benchmarks/results/decision_v0.json` with `string.punctuation` printed `[]`. So R5 does not change the rendered block.
+
+### The corrections, R1–R9
+
+- **R1.** `src/hybrid_voice_kit/bench/tts.py`, module docstring, the last bullet of `Measurements:` (from `- a clip whose 16 kHz array` to the end of that bullet). Replace the whole bullet with:
+
+    ```text
+    - a clip whose 16 kHz array is longer than ``ASR_SHORT_FORM_SAMPLES`` (30 s,
+      480,000 samples) is sent with ``return_timestamps=True``. The cut sits where
+      the pipeline stops truncating: past it the input reaches ``generate``
+      untruncated. A shorter clip, the floor included, keeps the plain call. That
+      is the boundary of the call, not of the decoding: ``generate`` needs the
+      flag only from 3,001 mel frames, which the pinned extractor reaches at
+      480,160 samples, and raises without it there. A clip of 480,001 to 480,159
+      samples still decodes in short form and carries the flag anyway. The flag
+      is not neutral there: ``generate`` then leaves ``<|notimestamps|>`` out of
+      the prompt and adds a timestamp logits processor, so whether that band
+      transcribes as it would without the flag is `not run`.
+    ```
+
+- **R2.** The same file, the three comment lines right above `ASR_SHORT_FORM_SAMPLES = 30 * ASR_SAMPLE_RATE`. Replace them with:
+
+    ```text
+    # The pinned preprocessor_config.json has n_samples 480000: past it the pipeline
+    # does not truncate, and the call adds return_timestamps=True. generate needs the
+    # flag only from 3001 mel frames, which is 480160 samples at hop_length 160.
+    ```
+
+- **R3.** The same file, the docstring of `load_asr`, its last paragraph (from `A clip whose 16 kHz array is longer than 30 s` to the end of the docstring). Replace it with:
+
+    ```text
+        A clip whose 16 kHz array is longer than 30 s (480,000 samples) is sent
+        with ``return_timestamps=True``; a shorter one keeps the plain call. That is
+        the boundary of the call, not of the decoding: ``generate`` needs the flag
+        only from 3,001 mel frames, which the pinned extractor reaches at 480,160
+        samples, so a clip of 480,001 to 480,159 samples carries the flag without
+        needing it. There the flag still changes the generation: ``<|notimestamps|>``
+        is left out of the prompt and ``WhisperTimeStampLogitsProcessor`` is added,
+        so the transcript of that band is `not run`, not assumed equal to the plain
+        call.
+    ```
+
+- **R4.** `tests/test_bench_tts.py`, the whole docstring of `test_a_clip_over_30_s_reaches_the_asr_with_the_timestamps_flag`. Replace it with:
+
+    ```text
+        """The cut of the call is 480,000 samples: past it, the call carries the flag.
+
+        ``generate`` needs the flag only past 3,000 mel frames, which the pinned
+        extractor reaches at 480,160 samples, so a clip of 480,001 to 480,159
+        samples carries the flag without needing it, and the flag still changes the
+        generation there. The test proves which calls carry the flag, and nothing
+        about the decoding mode or the transcript of that band, which is `not run`.
+        """
+    ```
+
+- **R5.** The worst-errors cell, in one `fix(decision)` commit, red before and green after:
+  - `src/hybrid_voice_kit/decision/report.py`: add `import string` after `import json`, and replace the whole `_cell` function with:
+
+    ```python
+    def _cell(text):
+        """Return ``text`` as one markdown table cell that shows the text as it is.
+
+        The lines are joined with a space, and every ASCII punctuation character is
+        written as a numeric character reference (``|`` as ``&#124;``), so no pipe
+        splits the row and no punctuation character is read as markup.
+        """
+        line = " ".join(str(text).splitlines())
+        return "".join(f"&#{ord(char)};" if char in string.punctuation else char for char in line)
+    ```
+
+  - `tests/test_decision_report.py`: add `import html`, `import re` and `import string` to the imports, in sorted order. Delete the helper `_cells` and the two tests `test_a_text_with_a_pipe_and_a_newline_does_not_break_the_table` and `test_a_literal_backslash_before_a_pipe_survives_the_cell`, and put this test where they were:
+
+    ```python
+    @pytest.mark.parametrize(
+        "text",
+        [
+            "qual | a minha\nencomenda",
+            "linha\r\nseguinte | com pipe",
+            "antes \\| depois",
+            "duas \\\\| barras",
+            "codigo `a\\b` aqui",
+            "a *b* _c_ ~d~ [e](f) <g> &amp; h",
+        ],
+    )
+    def test_a_worst_error_text_reaches_the_page_as_literal_text(fixture_document, text):
+        """Every ASCII punctuation mark is a character reference: no pipe splits the row."""
+        fixture_document["test"]["worst_errors"][0]["text"] = text
+
+        lines = report.worst_errors_table(fixture_document).splitlines()
+        cells = lines[2].strip().strip("|").split("|")
+
+        assert len(lines) == len(fixture_document["test"]["worst_errors"]) + 2
+        assert len(cells) == 5
+        assert not any(char in string.punctuation for char in re.sub(r"&#\d+;", "", cells[0]))
+        assert html.unescape(cells[0].strip()) == " ".join(text.splitlines())
+    ```
+
+- **R6.** `src/hybrid_voice_kit/decision/report.py`, module docstring, its last sentence (the one after the `python -m hybrid_voice_kit.decision.report` block). Replace it with:
+
+    ```text
+    The routing rule and the confusion note are always rendered, the routing rule
+    as the fallback alone when τ is :data:`~hybrid_voice_kit.decision.metrics.NO_THRESHOLD`.
+    The temperature, ECE and precision notes are each rendered only when their own
+    condition holds, independently of one another, and the precision note also
+    needs a τ other than that sentinel.
+    ```
+
+- **R7.** `docs/DECISION_MODEL.md`, outside the generated block:
+  - section 6, the paragraph `**The ECE rose.**`: its first two lines become
+
+    ```text
+    **The ECE rose.** `ece_after` is above `ece_before`: on this test the
+    temperature fitted on validation raised the ECE. T is below 1, and a T below 1
+    ```
+
+  - section 7, the bullet `**Validation and test come from different writers.**`: its last two lines become
+
+    ```text
+      hand-written. On this test, the ECE rose after temperature scaling, and the
+      phone precision is below the target.
+    ```
+
+- **R8.** `docs/PLAN.md`, the F-03 Status:
+  - in the bullet `**The wheel, read again on 2026-11-28.**`, the `feature_extraction_whisper.py` line: `the last-frame drop at 129` becomes `the last-frame drop at 128`;
+  - a new bullet right before `The CI box below stays open`, with the implementer's own numbers in place of `<n>` and the round-4 plan commit in place of `<plan>`:
+
+    ```text
+      - **Round 4, 2026-11-28, on the local machine (Linux x86_64, 8 CPUs), on top of `<plan>`.** R1–R4 of "Round 4 of F-03, T16c and T17" changed comments and docstrings only; the four cases of `test_a_clip_over_30_s_reaches_the_asr_with_the_timestamps_flag` passed before and after. `.venv/bin/python -m pytest -q` gave <n> passed, and `.venv/bin/ruff check .` was clean. The boundary command of Facts printed `1864 0`. The last-frame drop is line 128 of the wheel, in Facts and in the bullet above.
+    ```
+
+- **R9.** `docs/PLAN.md`, the T17 Status:
+  - in the round-2 paragraph, the sentence that starts with `cmark-gfm reads` becomes: `In cmark-gfm, a text with a literal backslash before a pipe kept its five cells but lost the backslash on the page (Round 4 Facts).`
+  - a new paragraph after the round-2 paragraph, with the implementer's own number in place of `<n>`:
+
+    ```text
+      The round-3 review found that doubling the backslashes put two backslashes in a code span. Round 4 (R5 of "Round 4 of F-03, T16c and T17"), on the local machine on 2026-11-28 (Linux x86_64, 8 CPUs): `_cell` now writes every ASCII punctuation character as a numeric character reference. `test_a_worst_error_text_reaches_the_page_as_literal_text` replaces the two table tests of round 2; it failed on its six cases with the `_cell` of `98815ea` and passed after the change. The ten committed texts hold no ASCII punctuation, so the rendered block of `docs/DECISION_MODEL.md` did not change, and its equality tests stayed green. `.venv/bin/python -m pytest -q tests/test_decision_report.py` gave <n> passed. The cmark-gfm rendering is the one of Round 4 Facts; no test of the repo renders Markdown.
+    ```
+
+### Acceptance of round 4
+
+- [ ] R1–R9 are applied as written, and `git diff --stat 98815ea -- src tests docs/DECISION_MODEL.md` lists only `bench/tts.py`, `decision/report.py`, `test_bench_tts.py`, `test_decision_report.py` and `DECISION_MODEL.md`.
+- [ ] `test_a_worst_error_text_reaches_the_page_as_literal_text` fails on its six cases with the `_cell` of `98815ea` and passes after R5.
+- [ ] These three print nothing: `grep -nF -e 'needs return_timestamps' -e 'raises without the' -e 'removes the' -e 'drops the' -e 'needs the flag.' src/hybrid_voice_kit/bench/tts.py tests/test_bench_tts.py`, `grep -nF 'no note at all' src/hybrid_voice_kit/decision/report.py` and `grep -nF 'not hold' docs/DECISION_MODEL.md`.
+- [ ] `.venv/bin/python -m pytest -q` is green and `.venv/bin/ruff check .` is clean.
+- [ ] `test_the_doc_holds_the_rendered_block_of_the_committed_json` and `test_the_tables_in_the_doc_equal_the_report_output` pass, and `git diff 98815ea -- benchmarks/results/decision_v0.json artifacts/decision_v0/` prints nothing.
+- [ ] The boundary command of F-03 Facts prints `1864 0`.
+- [ ] Four commits, each with a blank line after its title and no `Co-authored-by`: `docs(bench)` for R1–R4, `fix(decision)` for R5, `docs(decision)` for R6 and R7, `docs(plan)` for R8 and R9. No push.
+
+- **Not in scope:** the open CI boxes of F-03 and T27, which close after the push; T27 and its review; any change to `transcribe`, `score`, `colab/m2_bench.sh` or the JSON fields, including a field that names which call raised; a Markdown renderer as a dependency or in a test; a rewrite of any commit, the message of `92f23bb` included; a Colab run.
+- **Test command:** `.venv/bin/python -m pytest -q tests/test_bench_tts.py tests/test_decision_report.py`, then `.venv/bin/python -m pytest -q` and `.venv/bin/ruff check .`
+- **Gate:** none
+- **Review rule of the final round.** The reviewer reads `98815ea..<tip>`. A finding blocks only when it shows one of these: a box of "Acceptance of round 4" that is not met; a bug in code, which is wrong behaviour or a test that does not check what its name says; a false statement in a line that a commit of this round changes. Anything else, such as a true sentence that could be shorter, a line this round did not change, or a new idea, goes in the review report as a note for the orchestrator and does not block. The open CI boxes are outside this rule: they close after the push.
+- **Before the push and M2:**
+  - in place before the M2 session: the T08b and T09b hand-over and the smoke stop rule (finding 4), because the smoke JSONs are gone once the runtime closes. This plan commit puts them in;
+  - what gates the push: the approval of this round and of the T27 review (each edit is reviewed before its push, "Execution order"), then green CI on the pushed tip, which M2 needs (T08b, "Before the session");
+  - what changes nothing that M2 runs: R1–R9. R1–R4 are comments and docstrings, R5–R7 and R9 touch M3 files and their Status, and R8 is a Status. This round lands them before the push so that one push carries them.
