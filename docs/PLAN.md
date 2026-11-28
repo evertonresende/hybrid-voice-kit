@@ -258,6 +258,7 @@ Effort is implementation time. For GPU tasks it is the runner's work; the wall-c
 
 ## T03. Licence check and `THIRD_PARTY.md`
 
+- **Status:** done, in commit `647452c`. Re-checked on 2026-11-28: `.venv/bin/python -m pytest -q` (2 passed), `.venv/bin/ruff check .` (clean), and every row of `THIRD_PARTY.md` carries all its columns.
 - **Goal:** every model, voice, dataset and runtime of round 1 is confirmed for commercial use before anything is downloaded (B2, B3, B5).
 - **Candidates to confirm** (none of them is a fact yet):
   - STT, at least 2: multilingual Whisper (tiny, base or small; MIT) through faster-whisper or sherpa-onnx; Parakeet TDT 0.6B v3 (CC BY 4.0) through its sherpa-onnx int8 export; another sherpa-onnx pt model if one of them fails.
@@ -276,11 +277,11 @@ Effort is implementation time. For GPU tasks it is the runner's work; the wall-c
   - `THIRD_PARTY.md` (new). Columns: what, used for, licence, commercial use (✅ / ⚠️ / ❌), source link, exact version or revision, date checked.
   - `docs/BENCHMARKS.md` (new, skeleton): a table of the confirmed candidates (id, exact file, size on disk, runtime). Every result cell says `not run`.
 - **Acceptance:**
-  - [ ] At least 2 STT models and 2 TTS voices are confirmed, each with a pinned version and a source link.
-  - [ ] Every row of `THIRD_PARTY.md` has all the columns, and none is ❌ unless it is marked "not used".
-  - [ ] Each confirmed STT file is ≤ 700 MB, with its size written.
-  - [ ] Each candidate has a short backend id that T06, T07 and T22 will use.
-  - [ ] `docs/BENCHMARKS.md` has no number other than sizes and versions.
+  - [x] At least 2 STT models and 2 TTS voices are confirmed, each with a pinned version and a source link.
+  - [x] Every row of `THIRD_PARTY.md` has all the columns, and none is ❌ unless it is marked "not used".
+  - [x] Each confirmed STT file is ≤ 700 MB, with its size written.
+  - [x] Each candidate has a short backend id that T06, T07 and T22 will use.
+  - [x] `docs/BENCHMARKS.md` has no number other than sizes and versions.
 - **Test command:** — (docs only). `.venv/bin/python -m pytest -q` stays green if T01 is already in.
 - **Gate:** none
 - **Depends on:** —
