@@ -325,20 +325,27 @@ def test_unknown_backend_lists_every_valid_id():
 
 
 class FakeStream:
-    def __init__(self, text):
+    def __init__(self, text, calls):
         self._text = text
+        self._calls = calls
         self.accepted = None
         self.result = None
 
     def accept_waveform(self, sample_rate, samples):
-        self.accepted = (sample_rate, len(samples))
+        self.accepted = (sample_rate, samples.tolist())
+        self._calls["accept_waveform"] = self.accepted
 
     def decode(self):
+        if self.accepted is None:
+            raise AssertionError("decode_stream was called before accept_waveform")
         self.result = type("Result", (), {"text": self._text})()
 
 
 def _install_fake_sherpa_onnx(monkeypatch, text="bom dia"):
-    """A fake ``sherpa_onnx`` that records ``from_whisper`` and decodes a stub."""
+    """A fake ``sherpa_onnx`` that records ``from_whisper`` and the waveform it gets.
+
+    A stream decodes its stub text only after ``accept_waveform``.
+    """
     calls = {}
     module = types.ModuleType("sherpa_onnx")
 
@@ -347,7 +354,7 @@ def _install_fake_sherpa_onnx(monkeypatch, text="bom dia"):
 
         class Recognizer:
             def create_stream(self):
-                return FakeStream(text)
+                return FakeStream(text, calls)
 
             def decode_stream(self, stream):
                 stream.decode()
@@ -378,6 +385,7 @@ def test_whisper_small_int8_loads_portuguese_on_the_cpu(tmp_path, monkeypatch):
         "provider": "cpu",
     }
     assert transcribe(audio) == "bom dia"
+    assert calls["accept_waveform"] == (16000, [0.0, 0.5, -1.0])
 
 
 def test_whisper_small_int8_names_the_file_that_is_missing(tmp_path):
