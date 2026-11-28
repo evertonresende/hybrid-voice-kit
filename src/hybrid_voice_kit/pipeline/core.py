@@ -12,8 +12,8 @@ The contract, and only it:
   (an empty array counts as no speech) when the person says nothing;
 * ``stt(samples) -> str``: the transcript;
 * ``decide(transcript) -> (intent_id, probability)``: a top intent of the
-  closed list of :mod:`hybrid_voice_kit.decision.intents` and its confidence,
-  the two numbers the decision head of T15 gives;
+  closed list of :mod:`hybrid_voice_kit.decision.intents` and its confidence
+  in ``[0, 1]``, the two numbers the decision head of T15 gives;
 * ``server(transcript) -> str``: the reply text of the text server;
 * ``tts(text) -> samples``: the audio of a reply at 16 kHz.
 
@@ -91,8 +91,13 @@ def run_turn(audio, stages, tau, *, clock=time.perf_counter):
     ``tau`` is the routing threshold of T14: a known intent is kept on the phone
     only when its probability is at least ``tau``. A ``tau`` above 1 (the
     ``NO_THRESHOLD`` of the metrics) sends every turn to the server, so the
-    upper bound is not checked. ``clock`` is a monotonic seconds callable, so the
-    tests can drive the timings.
+    upper bound of ``tau`` is not checked.
+
+    The probability is a plain ``float`` in ``[0, 1]``, converted from whatever
+    the decision stage returns and checked before the routing rule: ``nan`` is
+    false against every ``tau``, so without the check it would keep the turn on
+    the phone even under ``NO_THRESHOLD``. ``clock`` is a monotonic seconds
+    callable, so the tests can drive the timings.
     """
     if not tau >= 0.0:
         raise ValueError(f"tau must be zero or more, got {tau}")
@@ -111,7 +116,11 @@ def run_turn(audio, stages, tau, *, clock=time.perf_counter):
     intent, probability = _measure(
         timings, "decide", clock, lambda: stages.decide(transcript)
     )
-    if not is_known(intent) or float(probability) < tau:
+    known = is_known(intent)
+    probability = float(probability)
+    if not 0.0 <= probability <= 1.0:
+        raise ValueError(f"probability must be in [0, 1], got {probability}")
+    if not known or probability < tau:
         return _to_server(stages, transcript, intent, probability, timings, clock)
 
     reply = LOCAL_REPLIES[intent]

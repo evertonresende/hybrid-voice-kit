@@ -1,6 +1,7 @@
 """Tests of the turn loop, the routing rules and the wav edge of B4."""
 
 import itertools
+import json
 import logging
 import subprocess
 import sys
@@ -10,6 +11,7 @@ import numpy as np
 import pytest
 
 from hybrid_voice_kit.decision.intents import INTENT_IDS, KNOWN_INTENT_IDS, OTHER
+from hybrid_voice_kit.decision.metrics import NO_THRESHOLD
 from hybrid_voice_kit.pipeline import audio_io, core
 
 HEAVY_MODULES = (
@@ -171,6 +173,41 @@ def test_a_threshold_above_one_sends_every_turn_to_the_server():
 
     assert result.route == core.SERVER_ROUTE
     assert _names(calls).count("server") == 1
+
+
+@pytest.mark.parametrize("probability", [float("nan"), float("inf"), -0.1, 1.1])
+def test_a_probability_outside_the_unit_interval_is_rejected(probability):
+    stages, calls = _stages(decision=("set_timer", probability))
+
+    with pytest.raises(ValueError, match="probability"):
+        _run(stages)
+
+    assert "server" not in _names(calls)
+    assert "tts" not in _names(calls)
+
+
+def test_a_nan_probability_is_rejected_even_when_no_turn_is_kept():
+    """``nan < tau`` is false for every ``tau``, so it cannot reach the routing rule."""
+    stages, calls = _stages(decision=("set_timer", float("nan")))
+
+    with pytest.raises(ValueError, match="probability"):
+        core.run_turn([0.1] * 16, stages, NO_THRESHOLD, clock=FakeClock())
+
+    assert _names(calls)[-1] == "decide"
+    assert "server" not in _names(calls)
+
+
+def test_the_probability_in_the_result_is_a_plain_float():
+    """The head of T15 hands back a numpy scalar, which ``json`` cannot write."""
+    stages, _calls = _stages(decision=("set_timer", np.float32(0.95)))
+
+    result = _run(stages)
+
+    assert isinstance(result.probability, float)
+    assert not isinstance(result.probability, np.floating)
+    assert json.loads(json.dumps({"probability": result.probability})) == {
+        "probability": pytest.approx(0.95)
+    }
 
 
 def test_a_turn_without_the_wake_word_stops_before_stt_and_speaks_nothing():
