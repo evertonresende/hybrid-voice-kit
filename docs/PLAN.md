@@ -1288,6 +1288,8 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
   - the page no longer compares the vocabulary of the two writers, which no command measured. It gives the `pedido` counts the command does measure (`17 17 53 53 15 31`) and says only that they are one word's counts on one intent;
   - the sha256 of the JSON is now tied to the T16b hand-over (`sha256sum` of `out/results/decision_v0.json`, line 229 of `t16b.log`) and re-checked on the committed copy, and the run command is written as `python -m ...`, as the script runs it.
   No model was trained or run for this task: the training, the inference and the extras stay `not run` locally.
+
+  The round-2 review fixed `_cell` in `report.py`, on the local machine on 2026-11-28 (Linux x86_64, 8 CPUs). cmark-gfm reads `\|` inside a table row as a literal backslash followed by a cell divider, so a text with a literal backslash before a pipe lost the backslash and split its row. `_cell` now doubles every backslash before escaping the pipes. `test_a_literal_backslash_before_a_pipe_survives_the_cell` was red before the change (`antes \| depois` rendered as two backslashes) and green after it; the plain-pipe, `\n` and `\r\n` cases of `test_a_text_with_a_pipe_and_a_newline_does_not_break_the_table` passed before and after. The committed JSON has no backslash in any worst-error text, so the rendered block of `docs/DECISION_MODEL.md` did not change and its equality test stays green.
 - **Goal:** the M3 v0 numbers in one page, with what they do not prove (B3).
 - **Files:**
   - `src/hybrid_voice_kit/decision/report.py` (new): renders the results tables from `decision_v0.json`;
