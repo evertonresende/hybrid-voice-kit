@@ -731,3 +731,60 @@ def test_the_reference_asr_loads_the_local_files_and_builds_the_pipeline(
     assert "local_files_only" not in kwargs
     assert "model_kwargs" not in kwargs
     assert transcribe(tmp_path / "a.wav") == "bom dia"
+
+
+@pytest.mark.parametrize(
+    ("sample_rate", "n_samples", "long_form"),
+    [
+        (16_000, 480_000, False),
+        (16_000, 480_001, True),
+        (24_000, 720_000, False),
+        (24_000, 720_001, True),
+    ],
+)
+def test_a_clip_over_30_s_reaches_the_asr_in_long_form_mode(
+    tmp_path, monkeypatch, sample_rate, n_samples, long_form
+):
+    """Without the flag Whisper raises on a clip over 30 s, which is over 3000 mel frames."""
+    import numpy
+
+    seen = {}
+
+    def recognizer(audio, **kwargs):
+        seen["size"] = audio["array"].size
+        seen["kwargs"] = kwargs
+        return {"text": " bom dia "}
+
+    def fake_model_loader(path, *, local_files_only):
+        return types.SimpleNamespace(name="model")
+
+    def fake_processor_loader(path, *, local_files_only):
+        return types.SimpleNamespace(
+            tokenizer=types.SimpleNamespace(name="tokenizer"),
+            feature_extractor=types.SimpleNamespace(name="feature_extractor"),
+        )
+
+    transformers = types.ModuleType("transformers")
+    transformers.AutoModelForSpeechSeq2Seq = types.SimpleNamespace(
+        from_pretrained=fake_model_loader
+    )
+    transformers.AutoProcessor = types.SimpleNamespace(
+        from_pretrained=fake_processor_loader
+    )
+    transformers.pipeline = lambda task, **kwargs: recognizer
+    monkeypatch.setitem(sys.modules, "transformers", transformers)
+
+    for name in tts.ASR_FILES:
+        (tmp_path / name).write_text("")
+    tts._write_wav(
+        tmp_path / "a.wav", numpy.zeros(n_samples, dtype="float32"), sample_rate
+    )
+
+    transcribe = tts.load_asr(tmp_path)
+
+    assert transcribe(tmp_path / "a.wav") == "bom dia"
+    expected = {"generate_kwargs": {"language": "portuguese", "task": "transcribe"}}
+    if long_form:
+        expected["return_timestamps"] = True
+    assert seen["kwargs"] == expected
+    assert seen["size"] == (480_001 if long_form else 480_000)

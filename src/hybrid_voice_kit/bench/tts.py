@@ -41,7 +41,11 @@ Measurements:
   ASR sees it, which ``transformers`` would otherwise need ``torchaudio`` for;
 - a score record whose transcription fails is counted in ``failures`` too, and
   the round-trip and floor WER use the same rows, so the two numbers stay
-  comparable.
+  comparable;
+- a clip whose 16 kHz array has more than ``ASR_SHORT_FORM_SAMPLES`` (30 s) is
+  decoded with ``return_timestamps=True``, Whisper's long-form mode, because the
+  pipeline sends a longer input untruncated and ``generate`` raises without it;
+  a shorter clip, the floor included, keeps the plain call.
 """
 
 import argparse
@@ -80,6 +84,8 @@ ASR_FILES = (
     "tokenizer_config.json",
 )
 ASR_SAMPLE_RATE = 16_000
+# n_samples is 480000 in the pinned config; a longer input needs return_timestamps=True.
+ASR_SHORT_FORM_SAMPLES = 30 * ASR_SAMPLE_RATE
 
 
 def _piper_files(model_name):
@@ -245,6 +251,9 @@ def load_asr(model_dir=None, *, device=-1):
     fail: ``transformers`` always forwards its own ``local_files_only`` to
     ``AutoConfig.from_pretrained`` next to ``model_kwargs``, which duplicates
     the argument, and a top-level flag leaks into the ``generate`` kwargs.
+
+    A clip over 30 s goes in with ``return_timestamps=True``, Whisper's
+    long-form mode; a shorter one keeps the plain call.
     """
     model_dir = Path(model_dir) if model_dir is not None else DEFAULT_ASR_MODEL_ROOT
     _check_model_files(model_dir, ASR_FILES)
@@ -265,12 +274,12 @@ def load_asr(model_dir=None, *, device=-1):
 
     def transcribe(path):
         samples, sample_rate = _read_wav(path)
+        audio = resample_to_16k(samples, sample_rate)
+        long_form = audio.size > ASR_SHORT_FORM_SAMPLES
         result = recognizer(
-            {
-                "array": resample_to_16k(samples, sample_rate),
-                "sampling_rate": ASR_SAMPLE_RATE,
-            },
+            {"array": audio, "sampling_rate": ASR_SAMPLE_RATE},
             generate_kwargs={"language": "portuguese", "task": "transcribe"},
+            **({"return_timestamps": True} if long_form else {}),
         )
         return result["text"].strip()
 
