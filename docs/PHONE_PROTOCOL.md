@@ -474,12 +474,17 @@ nor safe on the older phone.
 | Battery level | `battery_start_pct`, `battery_end_pct` | `adb shell dumpsys battery \| grep level`, or the iOS settings screen | `not run` |
 | Surface temperature at start and end | `start_temp_c`, `end_temp_c` | a contact or IR thermometer on the back of the phone, next to the SoC, taken at the same spot both times. `temp_source` says which sensor it was | `not run` if the owner has no thermal probe |
 
-The whole file is used by every column above, for every backend. For
-`whisper-small-int8` the runtime cuts the recognizer's **input** to its first
-2950 frames of 10 ms (§4), while `Elapsed seconds` times the call over the whole
-wav and the wav header gives the whole `audio_s`; so `decode_s` and `rtf` cover
-the whole file even when the model heard only its first 29.5 s. No cell is
-trimmed to the cut.
+The whole file is used by `audio_s`, `decode_s` and `rtf`, for every backend;
+no other column above is derived from the wav. `audio_s` is the sum of the wav
+headers. `decode_s` is the CLI's own `Elapsed seconds`: the timer starts before
+the `ReadWave` of the file and stops when `DecodeStreams` returns, so it spans
+reading the wav and the processing up to the return of the recognition. `rtf`
+is `decode_s` ÷ `audio_s`. For `whisper-small-int8` the runtime cuts the
+recognizer's **input** to its first 2950 frames of 10 ms of features (§4), so
+the encoder receives at most 2950 frames of features, while `Elapsed seconds`
+still spans the whole call and the wav header gives the whole `audio_s`; so
+`decode_s` and `rtf` cover the whole file even when the model heard only its
+first 29.5 s. No cell is trimmed to the cut.
 
 On temperature and the battery sensor:
 
