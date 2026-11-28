@@ -616,7 +616,14 @@ Effort is implementation time. For GPU tasks it is the runner's work; the wall-c
 
 ## T14. Calibration and routing metrics
 
-- **Status:** done, in commit `ce9e800`. Re-checked on 2026-11-28 on the local machine: `.venv/bin/python -m pytest -q tests/test_decision_metrics.py` (26 passed), `.venv/bin/python -m pytest -q` (198 passed), `.venv/bin/ruff check .` (clean). The hand example gives ECE 0.15 at 2 bins, 0.30 at 15 bins, macro-F1 2/3 and accuracy 0.75. The calibrated synthetic fixture (20,000 rows) gives ECE 0.0111 and predicts all five intents. The overconfident fixture gives a fitted T of 3.587 and an ECE that falls from 0.1978 to 0.0217. On the calibrated fixture (5,000 rows) at a 0.95 target, `pick_threshold` returns 0.8768, which keeps 715 turns (14.3% coverage) at a precision of 0.951. No real logits and no model were scored: those numbers belong to the Colab run of T16, so the module's output on real data is `not run`.
+- **Status:** done, in commit `ce9e800`, with the review fix of `_nll` in `309d5aa`. Re-checked on 2026-11-28 on the local machine (Linux x86_64, 8 CPUs):
+  - `.venv/bin/python -m pytest -q`: 200 passed; `.venv/bin/ruff check .`: clean; `.venv/bin/python -m pytest -q tests/test_decision_metrics.py`: 28 passed.
+  - The hand example gives ECE 0.15 at 2 bins, 0.30 at 15 bins, macro-F1 2/3 and accuracy 0.75.
+  - Fixture numbers, from `.venv/bin/python -c 'import sys; sys.path.insert(0,"tests"); import numpy as np, test_decision_metrics as t; from hybrid_voice_kit.decision import metrics as m; p,l=t._calibrated_probs(20_000,seed=7); print("cal", round(m.ece(p,l),4), len(np.unique(p.argmax(1)))); x,y=t._overconfident_logits(5_000,seed=11); T=m.fit_temperature(x,y); print("over", round(T,4), round(m.ece(m.softmax(x),y),4), round(m.ece(m.softmax(x/T),y),4)); p,l=t._calibrated_probs(5_000,seed=5); [print("tau", tg, round(m.pick_threshold(p,l,target_precision=tg),4), m.route_stats(p,l,m.pick_threshold(p,l,target_precision=tg))["kept"], round(100*m.route_stats(p,l,m.pick_threshold(p,l,target_precision=tg))["coverage"],1), round(m.route_stats(p,l,m.pick_threshold(p,l,target_precision=tg))["precision"],3)) for tg in (0.9,0.95)]'`:
+    - calibrated fixture, 20,000 rows, seed 7: ECE 0.0111, all five intents predicted;
+    - overconfident fixture, 5,000 rows, seed 11: fitted T 3.587, ECE falls from 0.1978 to 0.0217;
+    - calibrated fixture, 5,000 rows, seed 5: at a 0.9 target `pick_threshold` returns 0.7840, keeping 1227 turns (24.5% coverage) at a precision of 0.901; at a 0.95 target it returns 0.8768, keeping 715 turns (14.3% coverage) at a precision of 0.951.
+  - No real logits and no model were scored: those numbers belong to the Colab run of T16, so the module's output on real data is `not run`.
 - **Goal:** the numbers B3 asks for, computed by tested code (B3).
 - **Files:**
   - `src/hybrid_voice_kit/decision/metrics.py` (new, numpy):
