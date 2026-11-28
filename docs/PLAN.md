@@ -296,7 +296,7 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
 - **Files:** the history (T28).
 - **Acceptance:**
   - [x] The owner chose option 1 or 2, and the choice is written in the task report: option 2, on 2026-11-28.
-  - [ ] The Reviewer confirms the footer is gone from the rewritten `main` before the push (T28 step 7), and after the push `origin/main` matches that tip (T28 step 9).
+  - [x] The Reviewer confirms the footer is gone from the rewritten `main` before the push (T28 step 7), and after the push `origin/main` matches that tip (T28 step 9).
 - **Test command:** `git log origin/main --format=%B`, and the checks of T28.
 - **Gate:** DONO. A force-push is the owner's call, never an agent's; the owner made it here, once, for T28.
 - **Depends on:** —
@@ -540,7 +540,7 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
 
 ## T28. Rewrite the history for D1
 
-- **Status:** local steps done, push pending. Steps 1–6 ran on 2026-11-28 on the local machine from the local `main` at `6f9d7e2c58a3f864b49f909f68a367dc402a3201` (95 commits), with `origin/main` at `55f873b`: `LEASE` `55f873b308def4f2f124ea1ab65e572752885831` (94 commits, the tip the force-push leases), `REWRITTEN` `73cbdde4a77c9e362e4dcf1ee33147ade3b30482`, and the SHA commit `22079455bc249af013a706318047073ab5b78c39`; 95 commits before the rewrite, 94 after it, 95 at the SHA commit, 96 at the Status commit, and 97 at HEAD with this fix commit. Step 1 gave `no-old-backup`, `both-set`, `9` and `1`; step 3 gave `same-tip-tree`; step 4 gave a 94-line map, seven `0` lines and `same-identities`; step 5 gave `only-shas`, and the SHA commit equals the output of `d1-plan-shas.py` byte for byte, while `git diff --stat refs/original/refs/heads/main main` lists only `docs/PLAN.md`. The Reviewer's APPROVED, the force-push, the CI run and the old-SHA calls are pending.
+- **Status:** done. Steps 1–6 ran on 2026-11-28 on the local machine from the local `main` at `6f9d7e2c58a3f864b49f909f68a367dc402a3201` (95 commits), with `origin/main` at `55f873b`: `LEASE` `55f873b308def4f2f124ea1ab65e572752885831` (94 commits, the tip the force-push leases), `REWRITTEN` `73cbdde4a77c9e362e4dcf1ee33147ade3b30482`, and the SHA commit `22079455bc249af013a706318047073ab5b78c39`; 95 commits before the rewrite, 94 after it, 95 at the SHA commit, 96 at the Status commit, and 97 at HEAD with this fix commit. Step 1 gave `no-old-backup`, `both-set`, `9` and `1`; step 3 gave `same-tip-tree`; step 4 gave a 94-line map, seven `0` lines and `same-identities`; step 5 gave `only-shas`, and the SHA commit equals the output of `d1-plan-shas.py` byte for byte, while `git diff --stat refs/original/refs/heads/main main` lists only `docs/PLAN.md`. The Reviewer reported APPROVED before the push. Step 8 ran on 2026-11-28 from HEAD `ec46901d85d161219366dc11e7daf7b752d4a710` (97 commits), after `git rev-parse origin/main` gave `55f873b` and printed `remote-unchanged`: `git push --force-with-lease=main:"$LEASE" origin main` printed `+ 55f873b...ec46901 main -> main (forced update)`. Step 9 gave `git ls-remote origin` as two lines, `ec46901d85d161219366dc11e7daf7b752d4a710	HEAD` and `ec46901d85d161219366dc11e7daf7b752d4a710	refs/heads/main`, both equal to `git rev-parse main`, and `gh repo view --json visibility` gave `PRIVATE`. The CI run `46141475401` of `tests.yml` finished `success` with `headSha` `ec46901d85d161219366dc11e7daf7b752d4a710`. `gh api "repos/{owner}/{repo}/commits/$LEASE" -q .sha` returned `55f873b308def4f2f124ea1ab65e572752885831` and `gh api "repos/{owner}/{repo}/commits/$ROOT" -q .sha` returned `3846b420b202c257d02a90f6fed6fc61f7124432`: GitHub still serves both old commits by their SHA, so the old history is not gone from GitHub, and purging it stays an owner item for T25. The backup ref `refs/original/refs/heads/main` was deleted after the CI success; `git status --porcelain` printed nothing before step 8 and after step 9.
 - **Goal:** the history of `main`, on GitHub too, holds neither the footer of the first commit (D1) nor the old example that `6716c19` replaced in `tests/test_llm.py` and that T20 replaced in the T20 text of this plan (B6). Everything else stays byte for byte: every tree apart from that example, and the author and committer lines (names, e-mails, dates) of every commit.
 - **Why now:** every Colab run records its SHA (principle 3), and every SHA changes here. So T28 runs before T08b, T09b, T16b and T23b. The SHAs of this section are the pre-rewrite ones, on purpose; step 5 does not map them.
 - **Facts.** Checked on the local machine on 2026-11-28, at `55f873b`: 94 commits, linear, no merge, no empty commit.
@@ -730,11 +730,11 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
 - **Acceptance:**
   - [x] Steps 1–4 print `both-set`, `9`, `1`, `same-tip-tree`, seven `0` lines and `same-identities`. `d1-check.py` passes every pair, and the map has one line fewer than the old count.
   - [x] The SHA commit equals the output of `d1-plan-shas.py`. `git diff --stat refs/original/refs/heads/main main` lists only `docs/PLAN.md`.
-  - [ ] The Reviewer reported APPROVED before the push.
-  - [ ] The push used `--force-with-lease=main:<LEASE>`. Afterwards `git ls-remote origin` shows only `HEAD` and `refs/heads/main`, both at the new tip.
-  - [ ] The CI run on the new tip is `success`, and its `headSha` equals `git rev-parse origin/main`.
-  - [ ] The T28 Status says what each `gh api .../commits/<SHA>` call returned, for `<old tip>` = `$LEASE` and for `$ROOT`.
-  - [ ] After the push, `git fetch origin && git status -sb` shows `## main...origin/main` in sync on this checkout.
+  - [x] The Reviewer reported APPROVED before the push.
+  - [x] The push used `--force-with-lease=main:<LEASE>`. Afterwards `git ls-remote origin` shows only `HEAD` and `refs/heads/main`, both at the new tip.
+  - [x] The CI run on the new tip is `success`, and its `headSha` equals `git rev-parse origin/main`.
+  - [x] The T28 Status says what each `gh api .../commits/<SHA>` call returned, for `<old tip>` = `$LEASE` and for `$ROOT`.
+  - [x] After the push, `git fetch origin && git status -sb` shows `## main...origin/main` in sync on this checkout.
 - **Test command:** steps 4, 5 and 7 above, then `.venv/bin/python -m pytest -q`.
 - **Gate:** none for the local steps. The force-push is DONO, and the owner decided it in D1.
 - **Depends on:** D1
