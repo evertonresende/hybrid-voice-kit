@@ -714,8 +714,8 @@ Effort is implementation time. For GPU tasks it is the runner's work; the wall-c
 
 ## T18. Pipeline core with stub stages
 
-- **Status:** done, in commit `5d38d01`, with the accent fix of `19f86d2` in the fallback reply. Re-checked on 2026-11-28 on the local machine (Linux x86_64, 8 CPUs):
-  - `.venv/bin/python -m pytest -q`: 277 passed; `.venv/bin/ruff check .`: clean; `.venv/bin/python -m pytest -q tests/test_pipeline_core.py`: 35 passed.
+- **Status:** done, in commit `5d38d01`, with the accent fix of `19f86d2` and the review fixes of `5cd3531`, `bf99df1`, `2f01b0e`, `2d2da3c` and `a9b607a`. Re-checked on 2026-11-28 on the local machine (Linux x86_64, 8 CPUs):
+  - `.venv/bin/python -m pytest -q`: 289 passed; `.venv/bin/ruff check .`: clean; `.venv/bin/python -m pytest -q tests/test_pipeline_core.py`: 47 passed.
   - No real backend ran: the stages are the recorders of the tests, so no model was loaded and no wav was recorded. The real backends are `not run` (T21, T22, Colab).
 - **Goal:** the routing logic and the per-stage timing, proven without any model (B4).
 - **Files:**
