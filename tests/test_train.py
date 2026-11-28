@@ -342,7 +342,19 @@ def test_the_warning_names_the_bound_when_the_temperature_clamps(monkeypatch, tm
     document = _run(tmp_path)
 
     assert document["temperature"]["hit"] == "upper"
-    assert any("upper bound" in warning for warning in document["warnings"])
+    warning = next(item for item in document["warnings"] if "upper bound" in item)
+    assert "more confident" in warning
+
+
+def test_the_lower_bound_warning_says_the_logits_are_less_confident(monkeypatch, tmp_path):
+    monkeypatch.setattr(train, "fit_temperature", lambda _logits, _labels: TEMPERATURE_BOUNDS[0])
+
+    document = _run(tmp_path)
+
+    assert document["temperature"]["hit"] == "lower"
+    warning = next(item for item in document["warnings"] if "lower bound" in item)
+    assert "less confident" in warning
+    assert "more confident" not in warning
 
 
 def _noisy_embedder(texts, _backbone=None):

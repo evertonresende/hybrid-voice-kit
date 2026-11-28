@@ -609,12 +609,12 @@ def _warnings(temperature_bound, tau):
     if temperature_bound == "lower":
         warnings.append(
             f"the fitted temperature reached the lower bound {low}: the validation "
-            "logits are far more confident than their accuracy, or their scale is anomalous"
+            "logits are far less confident than their accuracy, or their scale is anomalous"
         )
     elif temperature_bound == "upper":
         warnings.append(
             f"the fitted temperature reached the upper bound {high}: the validation "
-            "logits are far less confident than their accuracy, or their scale is anomalous"
+            "logits are far more confident than their accuracy, or their scale is anomalous"
         )
     if tau == NO_THRESHOLD:
         warnings.append(
