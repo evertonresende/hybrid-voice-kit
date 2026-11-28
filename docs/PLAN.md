@@ -1650,7 +1650,16 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
 
 ## F-03. Reference ASR on clips over 30 s
 
-- **Status:** not started.
+- **Status:** done, in commit `b007d5b`, with the plan pasted in `509280c`. Ran on 2026-11-28 on the local machine (Linux x86_64, 8 CPUs):
+  - `.venv/bin/python -m pytest -q tests/test_bench_tts.py -k test_a_clip_over_30_s_reaches_the_asr_in_long_form_mode`: red before the `tts.py` change, on the two long-form cases only (`AssertionError`: the recorded kwargs had no `return_timestamps`), green after it (4 passed); the two short cases passed before and after.
+  - `.venv/bin/python -m pytest -q`: 553 passed (549 before the four new cases); `.venv/bin/ruff check .`: clean.
+  - **The wheel, read again on 2026-11-28.** `pip download transformers==5.24.1 --no-deps` into a directory outside the repo gave `transformers-5.24.1-py3-none-any.whl`, 13,555,588 B, sha256 `505b39d3e45a3715f3acb81b858eb245ce1a462373b7f99e26f0dcd41ed4cd0f`, the one of Facts. It was unzipped and read, never installed or imported, and the repo venv still has no `transformers`.
+    - `pipelines/automatic_speech_recognition.py`: the untruncated branch is lines 499–507, the `generate_kwargs` unpack 333–334, `return_timestamps` sent to `_forward` and `postprocess` 375–376, the `_forward` assignment 555, and its hand-off to `generate` 556–557.
+    - `models/whisper/generation_whisper.py`: `_set_return_timestamps` 1400–1413, the `ValueError` 1406–1410, `is_shortform` 661, the `no_timestamps_token_id` check 1415.
+    - `models/whisper/tokenization_whisper.py`: `_decode_asr` 911, the `all_special_ids` guard 1003, the timestamp branch 1029, the join 1141.
+    - Every line of Facts holds in this copy except the preprocess block, which is 499–507 and not 498–506: one line off, on the same wheel and the same sha256.
+  - The long-form decoding on the real model, and the count of synthesized clips over 30 s, are `not run` until T09b. If no clip passes 30 s, that path stays `not run`, and T09c and T10 say so.
+  - The CI box below stays open: this tip is not pushed yet.
 - **Goal:** a synthesized clip longer than 30 s gets a transcription from the reference ASR instead of a `score_error`, so every voice is scored on all its synthesized texts, the longest ones included (B2). Every clip of 30 s or less keeps the exact call of today.
 - **Facts.**
   - **Read on the local machine on 2026-11-28 (Linux x86_64).** Source: the `transformers 5.24.1` wheel, sha256 `505b39d3e45a3715f3acb81b858eb245ce1a462373b7f99e26f0dcd41ed4cd0f` (the wheel of the F-01 static evidence), unzipped and read, never installed or imported.
@@ -1699,12 +1708,12 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
   - **No extra probe in the T08b block.** A long-form call that raises shows in the T09b JSON as a `score_error`, which is today's state for those rows. A long-form transcript that is wrong without raising would not show there. A probe on joined FLEURS clips could catch that, but it would cost a second load of the reference ASR in the session, and it would measure FLEURS audio, not the voices. T09c and T10 name the long-form rows of each voice, so a reader can weigh them.
 - **Not in scope:** a probe or a new step in `colab/m2_bench.sh`; any change to `score`, the floor or the JSON fields; a Colab run.
 - **Acceptance:**
-  - [ ] The two long-form cases of the new test fail before the `tts.py` change and pass after it. The two short cases pass before and after.
-  - [ ] `test_the_reference_asr_loads_the_local_files_and_builds_the_pipeline` is unchanged and green.
-  - [ ] `.venv/bin/python -m pytest -q` is green and `.venv/bin/ruff check .` is clean.
-  - [ ] No change to `colab/m2_bench.sh`, `pyproject.toml` or `THIRD_PARTY.md`, and no new dependency.
+  - [x] The two long-form cases of the new test fail before the `tts.py` change and pass after it. The two short cases pass before and after.
+  - [x] `test_the_reference_asr_loads_the_local_files_and_builds_the_pipeline` is unchanged and green.
+  - [x] `.venv/bin/python -m pytest -q` is green and `.venv/bin/ruff check .` is clean.
+  - [x] No change to `colab/m2_bench.sh`, `pyproject.toml` or `THIRD_PARTY.md`, and no new dependency.
   - [ ] The CI run of the pushed tip is `success` for `tests (3.11)` and `tests (3.13)`.
-  - [ ] The F-03 Status says the long-form decoding on the real model is `not run` until T09b, and stays `not run` if no synthesized clip passes 30 s.
+  - [x] The F-03 Status says the long-form decoding on the real model is `not run` until T09b, and stays `not run` if no synthesized clip passes 30 s.
 - **Test command:** `.venv/bin/python -m pytest -q tests/test_bench_tts.py`
 - **Gate:** none
 - **Depends on:** T07, F-02 (pushed; both edit `bench/tts.py` and `tests/test_bench_tts.py`)
