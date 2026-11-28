@@ -169,7 +169,7 @@ def test_a_known_intent_exactly_at_the_threshold_stays_on_the_phone():
 def test_a_threshold_above_one_sends_every_turn_to_the_server():
     stages, calls = _stages(decision=("play_music", 1.0))
 
-    result = core.run_turn([0.1] * 16, stages, 2.0, clock=FakeClock())
+    result = core.run_turn([0.1] * 16, stages, NO_THRESHOLD, clock=FakeClock())
 
     assert result.route == core.SERVER_ROUTE
     assert _names(calls).count("server") == 1
