@@ -35,10 +35,11 @@ the server, so the routing rule in §5 only has to look at the other four.
 set per intent, in `src/hybrid_voice_kit/decision/dataset.py`. A template may
 hold slots (`{duration}`, `{genre}`, `{playlist}`, `{order}`, `{topic}`), and
 the slot values are generic: durations, music genres, four-digit order numbers
-and support topics. Each template expands into up to four STT-style surfaces —
-lowercase, no punctuation, numbers as words or as digits, and optionally the
-accents dropped. The texts are synthetic: no real person, brand or place was
-recorded to build them.
+and support topics. Each template expands into up to `VARIANTS_PER_TEMPLATE`
+surfaces, which the module sets to 4 (printed by the command below): lowercase,
+no punctuation, numbers as words or as digits, and optionally the accents
+dropped. The texts are synthetic: no real person, brand or place was recorded
+to build them.
 
 Reproducibility has three fixed rules: every draw uses a seeded `random.Random`
 built from the seed and the template id; the validation split is by template
@@ -51,7 +52,7 @@ The template and row counts below come from a local command, run on the local
 machine on 2026-11-28 at `178590a` (Linux x86_64, 8 cores):
 
 ```bash
-.venv/bin/python -c 'from collections import Counter; from hybrid_voice_kit.decision.dataset import TEMPLATES, generate; import json; tr, va = generate(0); print(len(TEMPLATES), dict(Counter(t.intent for t in TEMPLATES))); print(len(tr), len(va)); print(dict(Counter(r["intent"] for r in tr)), dict(Counter(r["intent"] for r in va))); print(dict(Counter(x["intent"] for x in map(json.loads, open("eval/decision_v0_test.jsonl")))))'
+.venv/bin/python -c 'from collections import Counter; from hybrid_voice_kit.decision.dataset import TEMPLATES, VARIANTS_PER_TEMPLATE, generate; import json; tr, va = generate(0); print(len(TEMPLATES), dict(Counter(t.intent for t in TEMPLATES))); print(len(tr), len(va)); print(VARIANTS_PER_TEMPLATE); print(dict(Counter(r["intent"] for r in tr)), dict(Counter(r["intent"] for r in va))); print(dict(Counter(x["intent"] for x in map(json.loads, open("eval/decision_v0_test.jsonl")))))'
 ```
 
 Its output:
@@ -59,6 +60,7 @@ Its output:
 ```text
 121 {'set_timer': 19, 'play_music': 18, 'order_status': 17, 'talk_to_support': 25, 'other': 42}
 271 66
+4
 {'set_timer': 60, 'play_music': 51, 'order_status': 53, 'talk_to_support': 37, 'other': 70} {'set_timer': 16, 'play_music': 11, 'order_status': 7, 'talk_to_support': 13, 'other': 19}
 {'set_timer': 31, 'play_music': 31, 'order_status': 31, 'talk_to_support': 31, 'other': 55}
 ```
@@ -78,9 +80,9 @@ machine on 2026-11-28 at `178590a` this command printed `55 27`:
 So the test set and the validation split come from different writers, not just
 different splits.
 
-`order_status` is where the two writers differ most in wording. On the local
-machine on 2026-11-28 at `178590a` (Linux x86_64, 8 cores), this command
-printed `17 17 53 53 15 31 ['set_timer']`:
+`order_status` is one intent where the two writers can be compared on one word.
+On the local machine on 2026-11-28 at `178590a` (Linux x86_64, 8 cores), this
+command printed `17 17 53 53 15 31 ['set_timer']`:
 
 ```bash
 .venv/bin/python -c 'from hybrid_voice_kit.decision.dataset import TEMPLATES, generate; import json; tr, _ = generate(0); t = [x for x in TEMPLATES if x.intent == "order_status"]; r = [x for x in tr if x["intent"] == "order_status"]; e = [json.loads(l) for l in open("eval/decision_v0_test.jsonl")]; e = [x for x in e if x["intent"] == "order_status"]; print(sum("pedido" in x.text for x in t), len(t), sum("pedido" in x["text"] for x in r), len(r), sum("pedido" in x["text"] for x in e), len(e), sorted({x["intent"] for x in tr[:50]}))'
@@ -136,13 +138,19 @@ validation metric, so this page does not state one.
 | Python | 3.13.16 |
 | Packages | numpy 2.4.6, torch 2.15.0, transformers 5.24.1 |
 | Git SHA | `e26c06fc992bf88e4fb1660bb67a57eb72cae9b5`, `git_dirty` false |
-| Command | `-m hybrid_voice_kit.decision.train --backbone qwen2.5-0.5b-instruct --data data/decision_v0 --out-dir out/decision_v0 --result out/results/decision_v0.json` |
+| Command | `python -m hybrid_voice_kit.decision.train --backbone qwen2.5-0.5b-instruct --data data/decision_v0 --out-dir out/decision_v0 --result out/results/decision_v0.json` |
 
-The run is the second T16b attempt (T16c). Its result JSON,
-`benchmarks/results/decision_v0.json`, is committed unchanged: sha256
-`e5839510708d98555d0dde48768f0a4731601977246e0ea951895314bfce8544`. The
-`head.path` and `head.config` strings inside it keep the paths the run wrote,
-while the files themselves are copied under `artifacts/decision_v0/`.
+The run is the second T16b attempt (T16c), the `full` branch of
+`colab/m3_train.sh`, which runs `python -m hybrid_voice_kit.decision.train` with
+the arguments above. Its result JSON,
+`benchmarks/results/decision_v0.json`, is committed unchanged: `sha256sum`
+gives `e5839510708d98555d0dde48768f0a4731601977246e0ea951895314bfce8544`, which
+is the value the same command printed in the T16b hand-over, on
+`out/results/decision_v0.json` (line 229 of the cell log `t16b.log`), and again
+on the committed copy (`sha256sum benchmarks/results/decision_v0.json`, run on
+the local machine on 2026-11-28). The `head.path` and `head.config` strings
+inside it keep the paths the run wrote, while the files themselves are copied
+under `artifacts/decision_v0/`.
 
 ## 5. Results
 

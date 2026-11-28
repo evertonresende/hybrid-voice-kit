@@ -1270,7 +1270,13 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
 
 ## T17. `docs/DECISION_MODEL.md` from the results
 
-- **Status:** done. Wrote `src/hybrid_voice_kit/decision/report.py`, `docs/DECISION_MODEL.md` and `tests/test_decision_report.py`. All numbers come from `benchmarks/results/decision_v0.json` and the commands the page names. Re-checked on 2026-11-28 on the local machine (Linux x86_64, 8 cores): `.venv/bin/python -m pytest -q` gave 577 passed, `.venv/bin/python -m pytest -q tests/test_decision_report.py` gave 24 passed, and `.venv/bin/ruff check .` was clean. The `dataset` command of the reading rules was run locally on 2026-11-28 at `178590a` and printed `17 17 53 53 15 31 ['set_timer']`; the page copies that output. No model was trained or run for this task: the training, the inference and the extras stay `not run` locally.
+- **Status:** done. Wrote `src/hybrid_voice_kit/decision/report.py`, `docs/DECISION_MODEL.md` and `tests/test_decision_report.py`. All numbers come from `benchmarks/results/decision_v0.json` and the commands the page names. Re-checked on 2026-11-28 on the local machine (Linux x86_64, 8 cores): `.venv/bin/python -m pytest -q` gave 577 passed, `.venv/bin/python -m pytest -q tests/test_decision_report.py` gave 24 passed, and `.venv/bin/ruff check .` was clean. The `dataset` command of the reading rules was run locally on 2026-11-28 at `178590a` and printed `17 17 53 53 15 31 ['set_timer']`; the page copies that output.
+
+  The round-1 review fixed three things in the page, all on the local machine on 2026-11-28 (Linux x86_64, 8 CPUs):
+  - the `dataset` command now prints `VARIANTS_PER_TEMPLATE`, so the "up to four surfaces" sentence has a measured number behind it: the re-run printed `121 {'set_timer': 19, 'play_music': 18, 'order_status': 17, 'talk_to_support': 25, 'other': 42}`, then `271 66`, then `4`, then the two intent counts, then the test counts;
+  - the page no longer compares the vocabulary of the two writers, which no command measured. It gives the `pedido` counts the command does measure (`17 17 53 53 15 31`) and says only that they are one word's counts on one intent;
+  - the sha256 of the JSON is now tied to the T16b hand-over (`sha256sum` of `out/results/decision_v0.json`, line 229 of `t16b.log`) and re-checked on the committed copy, and the run command is written as `python -m ...`, as the script runs it.
+  No model was trained or run for this task: the training, the inference and the extras stay `not run` locally.
 - **Goal:** the M3 v0 numbers in one page, with what they do not prove (B3).
 - **Files:**
   - `src/hybrid_voice_kit/decision/report.py` (new): renders the results tables from `decision_v0.json`;
