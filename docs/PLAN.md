@@ -179,7 +179,7 @@ The "Depends on" column below is the source of truth; the graph is drawn from it
 | T05 | FLEURS `pt_br` sample and manifest | B2 | none | T01, T03 | 2 h |
 | T06 | STT benchmark runner | B2 | none | T03, T04, T05 | 3 h |
 | T07 | TTS benchmark runner | B2 | none | T03, T04, T05 | 3 h |
-| T27 | Whisper small int8 for sherpa-onnx | B2 | none | D3, T06, T11 | 2 h |
+| T27 | Whisper small int8 for sherpa-onnx | B2 | none; waits for DONO licence confirmation | D3, T06, T11 | 2 h |
 | T28 | History rewrite of D1 | B6 | none; the force-push is DONO (decided in D1) | D1 | 1 h, plus the review |
 | T08a | M2 Colab script | B2 | none | T05, T06, T07 | 2–3 h |
 | T08b | STT run on Colab | B2 | GPU | T02, T08a, T27, T28 | see the estimate |
@@ -329,7 +329,7 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
   - A. Add a sherpa-onnx int8 export of Whisper small as a new STT candidate, so a Whisper model has a phone path.
   - B. Keep text to speech on the phone `not run` in round 1.
 - **Decision (owner, 2026-11-28):** A yes and B yes.
-  - A: T27 adds `whisper-small-int8`: `csukuangfj/sherpa-onnx-whisper-small` at `8f3c18b358db4d1f2fc1eae49d75cd20989e4309`, 375,485,327 B. It runs before T08, so T08b measures three STT backends.
+  - A: T27 adds `whisper-small-int8`: `csukuangfj/sherpa-onnx-whisper-small` at `8f3c18b358db4d1f2fc1eae49d75cd20989e4309`, 375,485,327 B. It runs before T08, so T08b measures three STT backends. This choice picks the candidate; it does not close its licence. The licence confirmation of that repo and revision is still open with the owner (T27), and on a no the orchestrator drops `whisper-small-int8` from this decision and from T08.
   - B: the Kokoro and Piper rows of the phone protocol stay `not run`, with their reasons.
 - **Files:** none (T27 writes them).
 - **Acceptance:**
@@ -495,7 +495,7 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
     - 375,485,327 B (358.1 MiB) in all, under the 700 MB on-device limit of T03.
 
     The fp32 files of the same repo are not used. Sizes are from `curl -s https://huggingface.co/api/models/csukuangfj/sherpa-onnx-whisper-small/tree/8f3c18b358db4d1f2fc1eae49d75cd20989e4309`, run on the local machine on 2026-11-28.
-  - **Licence.** The export repo has no model card and no licence file: the API's `cardData` has no `license`, and `README.md` gives HTTP 404 at that revision (same date). The weights are the upstream Whisper small weights, MIT (the row "Whisper upstream code and weights" of `THIRD_PARTY.md`). The owner accepted this exact repo and revision in D3-A.
+  - **Licence.** The export repo has no model card and no licence file: the API's `cardData` has no `license`, and `README.md` gives HTTP 404 at that revision (same date). The weights are the upstream Whisper small weights, MIT (the row "Whisper upstream code and weights" of `THIRD_PARTY.md`). The confirmation of the licence of this exact repo and revision is still open with the owner: D3-A chose the candidate, and did not close its licence. T27 waits for that answer, and on a no the orchestrator drops `whisper-small-int8` from D3-A and T08.
   - **Runtime.** sherpa-onnx 2.0.3, already in the `bench` extra. At tag `v2.0.3`, `sherpa-onnx/python/sherpa_onnx/offline_recognizer.py` has `def from_whisper(cls, encoder, decoder, tokens, language="en", task="transcribe", num_threads=1, decoding_method="greedy_search", debug=False, provider="cpu", tail_paddings=-1, ...)`. The default language is English, so the loader must pass `"pt"`.
   - **The 30 s cut.** At `v2.0.3`, `sherpa-onnx/csrc/offline-recognizer-whisper-impl.h` sets `max_num_frames = 3000`. A wave with `num_frames >= max_num_frames - 50` frames (29.5 s at 10 ms a frame) is cut to its first 2950 frames, and the runtime logs "Only waves less than 30 seconds are supported". Measured from the `num_samples` column of the pinned FLEURS `test.tsv` on 2026-11-28 (see "Colab runtime estimate"):
     - the 200-utterance sample has 1 utterance at or over 29.5 s, and the longest is 29.64 s;
@@ -523,7 +523,7 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
     - the last sentence of the `whisper-small-ct2` row ("A sherpa-onnx ONNX export ... would need its own row") points to the new row;
     - the Kokoro and Piper rows stay `not run` (D3-B);
     - the 29.5 s cut, next to the phone material.
-  - `colab/m2_bench.sh`, only if T08a is already in `main`: the download of the three files above at the full revision into `models/stt/whisper-small-int8/`, as T08a does for the other ids. Until it is there, `tests/test_colab_scripts.py` fails, because it checks that the script names every id of `BACKENDS`.
+  - `colab/m2_bench.sh`, only if T08a is already in `main`: add `whisper-small-int8` to `STT_IDS` (otherwise `stt` never runs the new backend), and add the download of the three files above at the full revision into `models/stt/whisper-small-int8/`, as T08a does for the other ids. Until both are there, `tests/test_colab_scripts.py` fails, because it checks that the script names and runs every id of `BACKENDS`.
   - `docs/PLAN.md`: only the T27 Status line and the boxes below.
 - **Not in scope:** downloading or running the model. T27 has no Colab run; the first real numbers of `whisper-small-int8` come from T08b, which runs every id of `BACKENDS`. Also out: the phone build, and any change to `whisper-small-ct2`.
 - **Acceptance:**
@@ -532,10 +532,10 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
   - [ ] An unknown id lists all three valid ids, in `bench.stt` and in the pipeline CLI (`--stt`); the exact registry set test names all three.
   - [ ] Importing `bench.stt` and `pipeline.real` still loads no heavy library.
   - [ ] `THIRD_PARTY.md`, `docs/BENCHMARKS.md` and `docs/PHONE_PROTOCOL.md` have the rows above, with the full revision and the byte size, and no number other than sizes, versions and the 29.5 s limit.
-  - [ ] If `colab/m2_bench.sh` exists, it downloads the three files at the pinned revision, and `tests/test_colab_scripts.py` is green.
+  - [ ] If `colab/m2_bench.sh` exists, `STT_IDS` names the new id, it downloads the three files at the pinned revision, and `tests/test_colab_scripts.py` is green.
   - [ ] `.venv/bin/python -m pytest -q` is green and `.venv/bin/ruff check .` is clean.
-- **Test command:** `.venv/bin/python -m pytest -q tests/test_bench_stt.py tests/test_pipeline_real.py`
-- **Gate:** none
+- **Test command:** `.venv/bin/python -m pytest -q tests/test_bench_stt.py tests/test_pipeline_real.py tests/test_colab_scripts.py`
+- **Gate:** none for the code; the licence call is DONO, and T27 waits for the owner's confirmation of the licence of the export repo and revision.
 - **Depends on:** D3, T06, T11
 
 ## T28. Rewrite the history for D1
@@ -746,8 +746,9 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
 
 ### T08a. M2 Colab script
 
-- **Status:** done, in commits `a3b0695` (the script and its tests) and `f8a7faa` (the action bump). Ran on 2026-11-28 on the local machine (Linux x86_64, 8 CPUs):
-  - `bash -n colab/m2_bench.sh`: passed; `.venv/bin/python -m pytest -q tests/test_colab_scripts.py`: 52 passed, with the T16a tests unchanged (the `bash -n` cases now also cover the new script); `.venv/bin/python -m pytest -q`: 524 passed; `.venv/bin/ruff check .`: clean.
+- **Status:** done, in commits `a3b0695` (the script and its tests) and `f8a7faa` (the action bump), with the review fixes in one commit after them. Ran on 2026-11-28 on the local machine (Linux x86_64, 8 CPUs):
+  - `bash -n colab/m2_bench.sh`: passed; `.venv/bin/python -m pytest -q tests/test_colab_scripts.py`: 73 passed, with the T16a tests unchanged (the `bash -n` cases now also cover the new script); `.venv/bin/python -m pytest -q`: 545 passed; `.venv/bin/ruff check .`: clean.
+  - The review fixes: `run_stt` and both phases of `run_tts` keep the Python exit code (`137` from a kill stays `137`), a `require_manifest` helper stops `stt` and `tts` with exit 2 when the manifest is absent, before any backend runs, and the tests cover a failure in the `score` phase, a bad `THREADS`, and the captured argvs through the real parsers of `bench.fleurs`, `bench.stt` and `bench.tts`.
   - `setup`, `stt` and `tts` ran only with the stub `pip`, `python`, `curl` and `nvidia-smi` of `tests/test_colab_scripts.py`, never with the real ones: on this machine the `bench` extra, the downloads, the FLEURS write and both benchmarks are `not run` (T08b and T09b, Colab). The `bench` extra was not installed or resolved.
   - The CI run of the box below is `not run`: it needs the push, which this session did not do.
 - **Files:**
@@ -1177,7 +1178,7 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
 - **Acceptance:**
   - [ ] The smoke run wrote `out/smoke/decision_v0.json`, and the full run wrote `out/results/decision_v0.json`, both valid JSON with the run record.
   - [ ] `out/decision_v0/head.npz` and `out/decision_v0/config.json` exist, and the hand-over has the three result files plus the log.
-  - [ ] The cell log holds the lines of every command above: the `warnings` list of both JSON files, the empty `git status` after the run, and the `sha256sum` of the three files.
+  - [ ] The cell log holds the lines of every command above: the `warnings` list of both JSON files, the last `git status --porcelain` after the run with no line of output (a clean tree prints nothing), and the `sha256sum` of the three files.
 - **Gate:** GPU
 - **Depends on:** T02, T16a, T28
 
