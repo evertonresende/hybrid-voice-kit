@@ -192,7 +192,7 @@ The "Depends on" column below is the source of truth; the graph is drawn from it
 | T05 | FLEURS `pt_br` sample and manifest | B2 | none | T01, T03 | 2 h |
 | T06 | STT benchmark runner | B2 | none | T03, T04, T05 | 3 h |
 | T07 | TTS benchmark runner | B2 | none | T03, T04, T05 | 3 h |
-| T27 | Whisper small int8 for sherpa-onnx | B2 | none; waits for DONO licence confirmation | D3, T06, T11 | 2 h |
+| T27 | Whisper small int8 for sherpa-onnx | B2 | none; the DONO licence confirmation is in (owner, 2026-11-28) | D3, T06, T11 | 2 h |
 | T28 | History rewrite of D1 | B6 | none; the force-push is DONO (decided in D1) | D1 | 1 h, plus the review |
 | T08a | M2 Colab script | B2 | none | T05, T06, T07 | 2–3 h |
 | T08b | STT run on Colab | B2 | GPU | T02, T08a, T27, T28, F-01, F-02, F-03 | see the estimate |
@@ -228,7 +228,7 @@ Effort is implementation time. The GPU parts are in hours of a connected Colab r
 
 ## Execution order (from 2026-11-28, after the first T16b attempt)
 
-Done: T01–T07, T11–T15, T18–T22, T28 and T16a. The first T16b attempt (at `3beea88`, 2026-11-28) failed in `smoke`, and F-01 is its fix (principle 7). Waiting for the owner: T27 (the licence of the export repo, which has no licence file of its own) and the GPL reading of T23 (before T23a). Rules for the order:
+Done: T01–T07, T11–T15, T18–T22, T28 and T16a. The first T16b attempt (at `3beea88`, 2026-11-28) failed in `smoke`, and F-01 is its fix (principle 7). The owner answered both open questions on 2026-11-28: `whisper ok` for the licence of the T27 export repo, which has no licence file of its own, and `GPL T23 ok` for the GPL reading of T23 (see "Owner decisions of 2026-11-28"). Rules for the order:
 
 - one editing child at a time, and each edit is reviewed before its push;
 - T28 comes before any Colab run, because the runs record SHAs and T28 changes them all;
@@ -244,7 +244,7 @@ Done: T01–T07, T11–T15, T18–T22, T28 and T16a. The first T16b attempt (at 
 | 5 | GPU executor | T16b, second attempt, in a runtime session of its own, at the tip of order 2 (T16b "Before the session") | the hand-over files and the cell log |
 | 6 | editing child | T16c, review, push | green CI |
 | 7 | editing child | T17, review, push | green CI |
-| 8 | editing child | T27 once the owner answers, review, push. On a no, the orchestrator drops `whisper-small-int8` from D3-A and T08 instead, and T08b measures the other two ids | green CI |
+| 8 | editing child | T27 once the owner answers, review, push. On a no, the orchestrator drops `whisper-small-int8` from D3-A and T08 instead, and T08b measures the other two ids. The owner answered `whisper ok` on 2026-11-28, so the id stays | green CI |
 | 9 | GPU executor | one runtime session at a green tip that holds orders 1, 2, 3, 4 and 8: T08b, then T09b | the hand-over files and the cell log |
 | 10 | editing child | T08c and T09c, one commit each, review, push | green CI |
 | 11 | editing child | T10, review, push | green CI |
@@ -302,6 +302,9 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
 | D3-B | yes: text to speech on the phone stays `not run` in round 1 | D3, T27 |
 | Defaults | accepted, including the licence of the base model Qwen2.5-0.5B-Instruct (Apache-2.0, row in `THIRD_PARTY.md`) | T16, T17, T24 |
 | GPL | accepted only in the benchmark, for `piper-tts`, `espeak-ng`, `phonemizer` and `espeakng-loader` | T09, T23, T24 |
+| `whisper ok` (2026-11-28) | the licence of the T27 export repo `csukuangfj/sherpa-onnx-whisper-small` at `8f3c18b358db4d1f2fc1eae49d75cd20989e4309` is accepted: the repo has no licence file of its own, and the weights are the upstream Whisper small weights, MIT | T27, T08, T24 |
+| `GPL T23 ok` (2026-11-28) | the GPL approval of the row above also covers the T23 measurement, not only T09: T23 may use a Kokoro or a Piper voice, and nothing that ships bundles them | T23, T24 |
+| `sem suporte GitHub` (2026-11-28) | no GitHub Support ticket, for now, to purge the old pre-rewrite SHAs that T28 step 9 still serves. The case is recorded in T25 as an owner item | T25 |
 
 ## D1. Decide on the footer of the first commit
 
@@ -350,7 +353,7 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
   - A. Add a sherpa-onnx int8 export of Whisper small as a new STT candidate, so a Whisper model has a phone path.
   - B. Keep text to speech on the phone `not run` in round 1.
 - **Decision (owner, 2026-11-28):** A yes and B yes.
-  - A: T27 adds `whisper-small-int8`: `csukuangfj/sherpa-onnx-whisper-small` at `8f3c18b358db4d1f2fc1eae49d75cd20989e4309`, 375,485,327 B. It runs before T08, so T08b measures three STT backends. This choice picks the candidate; it does not close its licence. The licence confirmation of that repo and revision is still open with the owner (T27), and on a no the orchestrator drops `whisper-small-int8` from this decision and from T08.
+  - A: T27 adds `whisper-small-int8`: `csukuangfj/sherpa-onnx-whisper-small` at `8f3c18b358db4d1f2fc1eae49d75cd20989e4309`, 375,485,327 B. It runs before T08, so T08b measures three STT backends. This choice picks the candidate; it did not close its licence. The owner closed it on 2026-11-28 with `whisper ok` (the export repo has no licence file of its own, and the weights are the MIT upstream Whisper small weights; T27 records it in `THIRD_PARTY.md`).
   - B: the Kokoro and Piper rows of the phone protocol stay `not run`, with their reasons.
 - **Files:** none (T27 writes them).
 - **Acceptance:**
@@ -516,7 +519,7 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
     - 375,485,327 B (358.1 MiB) in all, under the 700 MB on-device limit of T03.
 
     The fp32 files of the same repo are not used. Sizes are from `curl -s https://huggingface.co/api/models/csukuangfj/sherpa-onnx-whisper-small/tree/8f3c18b358db4d1f2fc1eae49d75cd20989e4309`, run on the local machine on 2026-11-28.
-  - **Licence.** The export repo has no model card and no licence file: the API's `cardData` has no `license`, and `README.md` gives HTTP 404 at that revision (same date). The weights are the upstream Whisper small weights, MIT (the row "Whisper upstream code and weights" of `THIRD_PARTY.md`). The confirmation of the licence of this exact repo and revision is still open with the owner: D3-A chose the candidate, and did not close its licence. T27 waits for that answer, and on a no the orchestrator drops `whisper-small-int8` from D3-A and T08.
+  - **Licence.** The export repo has no model card and no licence file: the API's `cardData` has no `license`, and `README.md` gives HTTP 404 at that revision (same date). The weights are the upstream Whisper small weights, MIT (the row "Whisper upstream code and weights" of `THIRD_PARTY.md`). The confirmation of the licence of this exact repo and revision was open with the owner after D3-A chose the candidate. The owner answered `whisper ok` on 2026-11-28, so the licence is closed and `whisper-small-int8` stays in D3-A and T08.
   - **Runtime.** sherpa-onnx 2.0.3, already in the `bench` extra. At tag `v2.0.3`, `sherpa-onnx/python/sherpa_onnx/offline_recognizer.py` has `def from_whisper(cls, encoder, decoder, tokens, language="en", task="transcribe", num_threads=1, decoding_method="greedy_search", debug=False, provider="cpu", tail_paddings=-1, ...)`. The default language is English, so the loader must pass `"pt"`.
   - **The 30 s cut.** At `v2.0.3`, `sherpa-onnx/csrc/offline-recognizer-whisper-impl.h` sets `max_num_frames = 3000`. A wave with `num_frames >= max_num_frames - 50` frames (29.5 s at 10 ms a frame) is cut to its first 2950 frames, and the runtime logs "Only waves less than 30 seconds are supported". Measured from the `num_samples` column of the pinned FLEURS `test.tsv` on 2026-11-28 (see "Colab runtime estimate"):
     - the 200-utterance sample has 1 utterance at or over 29.5 s, and the longest is 29.64 s;
@@ -1412,7 +1415,7 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
 
 - **Goal:** the latency of each real stage of the loop, measured (B4).
 - **D2 = stub.** The wake word is the stub of T20 (`--wake stub`). Under it, `real.wake_stages` returns `stubs.wake_stage()` and keeps the real Silero VAD, which reads from sample zero. The `stage=wake` timing is the stub's, and the JSON and `docs/BENCHMARKS.md` say so; the real wake word stage is `not run`.
-- **GPL reading.** The owner accepted `piper-tts`, `espeak-ng`, `phonemizer` and `espeakng-loader` "only in the benchmark". This plan reads the T23 Colab run as a measurement on the same footing as T09: it may use a Kokoro or a Piper voice, for the input turns and for the TTS stage, and nothing that ships bundles them. Both TTS engines pull GPL parts, so the other reading (M2 only) leaves T23 with no confirmed voice. That reading would also leave no way to make the input turns, since no recording of a person may be used. The orchestrator confirms this reading with the owner before T23a starts.
+- **GPL reading.** The owner accepted `piper-tts`, `espeak-ng`, `phonemizer` and `espeakng-loader` "only in the benchmark". This plan reads the T23 Colab run as a measurement on the same footing as T09: it may use a Kokoro or a Piper voice, for the input turns and for the TTS stage, and nothing that ships bundles them. Both TTS engines pull GPL parts, so the other reading (M2 only) leaves T23 with no confirmed voice. That reading would also leave no way to make the input turns, since no recording of a person may be used. The owner confirmed this reading with `GPL T23 ok` on 2026-11-28, so T23a is clear of the licence question.
 - **Parts:** T23a writes the code and the script, T23b runs it, T23c brings the results in (principle 1).
 - **Notes from earlier children, given on 2026-11-28:**
   - The command paths that `run_record` stores stay relative. So every command runs from the repo root with relative paths, and the stored `command` holds no machine path.
@@ -1517,7 +1520,7 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
 - **Acceptance:**
   - [ ] The Reviewer reports the sweep clean.
 - **Test command:** run by the Reviewer.
-- **Note:** after T28, GitHub may still serve the old commits by their SHA (T28 step 9). The sweep reports what T28 recorded, and a purge stays an owner item.
+- **Note:** after T28, GitHub may still serve the old commits by their SHA (T28 step 9). The sweep reports what T28 recorded, and a purge stays an owner item. The owner decided `sem suporte GitHub` on 2026-11-28: no GitHub Support ticket is opened for now to purge them, so the sweep states the SHAs that still resolve and leaves the purge as an open owner item.
 - **Gate:** none
 - **Depends on:** T24, T28
 
