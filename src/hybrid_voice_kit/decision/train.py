@@ -103,22 +103,41 @@ def build_prompts(texts):
     return [build_prompt(text) for text in texts]
 
 
-def load_backbone(model_id, revision=None, *, local_files_only=False):
+def load_backbone(model_id, revision=None, *, local_files_only=False, device=None):
     """Load a frozen backbone and return the ``(tokenizer, model)`` pair.
 
     ``revision`` pins the weights to the commit recorded in the model config,
     so the head of a run can never be read as the head of another revision.
+
+    The weights are loaded in ``float32``, whatever ``torch_dtype`` the model
+    config declares: transformers 5 defaults to the dtype of the config, the
+    pinned ``Qwen/Qwen2.5-0.5B-Instruct`` asks for ``bfloat16``, and NumPy has
+    no ``bfloat16``, so the pooled feature could never leave the tensor. A 0.5B
+    backbone in ``float32`` is a couple of gigabytes, which fits a GPU of the
+    free tier, and it keeps the accumulations of the head exact.
+
+    ``device`` defaults to CUDA when it is available, else to the CPU; the
+    model is moved there before it is handed back, so a Colab run never scores
+    the hidden states of 0.5B on the CPU by accident.
+
     Torch and transformers are imported here, inside the function.
     """
+    import torch
     import transformers
 
+    if device is None:
+        device = "cuda" if torch.cuda.is_available() else "cpu"
     tokenizer = transformers.AutoTokenizer.from_pretrained(
         model_id, revision=revision, local_files_only=local_files_only
     )
     model = transformers.AutoModel.from_pretrained(
-        model_id, revision=revision, local_files_only=local_files_only
+        model_id,
+        revision=revision,
+        local_files_only=local_files_only,
+        dtype=torch.float32,
     )
     model.eval()
+    model.to(device)
     return tokenizer, model
 
 
@@ -129,7 +148,17 @@ def embed(texts, backbone, *, batch_size=16, max_length=128):
     tokens of the row, so the padding of a batch never reaches the feature
     vector. ``backbone`` is the ``(tokenizer, model)`` pair of
     :func:`load_backbone`, which is also what keeps this function free of any
-    download. Torch is imported here, inside the function.
+    download.
+
+    The encoded batch is moved to the device of the model, because the
+    tokenizer always returns CPU tensors and a CUDA model would refuse them.
+    The hidden states are widened to ``float32`` before the pooling: a backbone
+    that comes back in ``bfloat16`` or ``float16`` would lose precision while
+    summing a batch, and NumPy rejects ``bfloat16`` at ``.numpy()``. The forward
+    pass asks for ``use_cache=False``, since the model config of the pinned
+    backbone enables the key/value cache and nothing here decodes.
+
+    Torch is imported here, inside the function.
     """
     import torch
 
@@ -137,6 +166,13 @@ def embed(texts, backbone, *, batch_size=16, max_length=128):
     if not texts:
         raise ValueError("embed needs at least one text")
     tokenizer, model = backbone
+    parameters = getattr(model, "parameters", None)
+    first = next(parameters(), None) if parameters is not None else None
+    device = getattr(first, "device", None)
+    if device is None:
+        device = getattr(model, "device", None)
+    if device is None:
+        device = "cpu"
     features = []
     for start in range(0, len(texts), batch_size):
         batch = build_prompts(texts[start : start + batch_size])
@@ -147,10 +183,13 @@ def embed(texts, backbone, *, batch_size=16, max_length=128):
             truncation=True,
             max_length=max_length,
         )
+        encoded = {key: value.to(device) for key, value in encoded.items()}
         with torch.no_grad():
-            hidden = model(**encoded).last_hidden_state
-        mask = encoded["attention_mask"].unsqueeze(-1).to(hidden.dtype)
-        pooled = (hidden * mask).sum(dim=1) / mask.sum(dim=1).clamp(min=1)
+            hidden = model(**encoded, use_cache=False).last_hidden_state.float()
+            mask = encoded["attention_mask"].unsqueeze(-1).to(
+                device=hidden.device, dtype=torch.float32
+            )
+            pooled = (hidden * mask).sum(dim=1) / mask.sum(dim=1).clamp(min=1)
         features.append(pooled.cpu().numpy())
     return np.concatenate(features, axis=0)
 

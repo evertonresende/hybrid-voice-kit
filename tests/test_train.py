@@ -14,6 +14,7 @@ from hybrid_voice_kit.decision.train import (
     HEAD_FILE,
     build_prompt,
     build_prompts,
+    load_backbone,
     load_head,
     predict_proba,
     save_head,
@@ -471,3 +472,261 @@ def test_importing_train_loads_no_heavy_library():
     )
 
     assert result.stdout.strip() == ""
+
+
+class _BareTensor:
+    """A numpy array with the handful of torch tensor methods ``embed`` calls.
+
+    The arithmetic keeps the class of the left operand, so a half-precision
+    tensor stays half-precision through the pooling, as it would in torch.
+    """
+
+    def __init__(self, values, device="cpu"):
+        self.values = np.asarray(values, dtype=np.float32)
+        self.device = device
+
+    def _wrap(self, values, device=None):
+        return type(self)(values, device or self.device)
+
+    def to(self, device=None, dtype=None):
+        return self._wrap(self.values, device)
+
+    def float(self):
+        return _BareTensor(self.values, self.device)
+
+    def unsqueeze(self, axis):
+        return self._wrap(np.expand_dims(self.values, axis))
+
+    def __mul__(self, other):
+        return self._wrap(self.values * other.values)
+
+    def sum(self, dim):
+        return self._wrap(self.values.sum(axis=dim))
+
+    def clamp(self, min=0.0):
+        return self._wrap(np.clip(self.values, min, None))
+
+    def __truediv__(self, other):
+        return self._wrap(self.values / other.values)
+
+    def cpu(self):
+        return self._wrap(self.values, "cpu")
+
+    def numpy(self):
+        return self.values
+
+
+class _BfloatTensor(_BareTensor):
+    """A half-precision tensor: ``.float()`` is the only way to widen it.
+
+    ``.numpy()`` raises the very ``TypeError`` of NumPy on a ``bfloat16``
+    array, so the test fails if ``embed`` ever converts without widening.
+    """
+
+    def float(self):
+        return _BareTensor(self.values, self.device)
+
+    def numpy(self):
+        raise TypeError("Got unsupported ScalarType BFloat16")
+
+
+class _StubModule:
+    def __init__(self, name):
+        self.__name__ = name
+
+
+class _NoGrad:
+    def __init__(self, uses):
+        self.uses = uses
+        self.uses.append(self)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_exception):
+        return False
+
+
+def _install_fake_torch(monkeypatch, device="cpu", *, no_grad_uses=None):
+    """Put a ``torch`` module with the few attributes of these paths in ``sys.modules``."""
+    uses = no_grad_uses if no_grad_uses is not None else []
+    fake = _StubModule("torch")
+    fake.float32 = "float32"
+    fake.float16 = "float16"
+    fake.bfloat16 = "bfloat16"
+    fake.cuda = _StubModule("torch.cuda")
+    fake.cuda.is_available = lambda: device == "cuda"
+    fake.no_grad = lambda: _NoGrad(uses)
+    monkeypatch.setitem(sys.modules, "torch", fake)
+    return fake
+
+
+class _StubForwardOutput:
+    def __init__(self, hidden):
+        self.last_hidden_state = hidden
+
+
+def _install_fake_transformers(monkeypatch, *, model=None, tokenizer=None, calls=None):
+    """Put a ``transformers`` module whose two loaders return the given stubs."""
+    fake = _StubModule("transformers")
+    calls = calls if calls is not None else {}
+    fake.AutoTokenizer = _StubModule("transformers.AutoTokenizer")
+    fake.AutoModel = _StubModule("transformers.AutoModel")
+
+    def from_pretrained(*args, **kwargs):
+        calls.setdefault("tokenizer", []).append((args, kwargs))
+        return tokenizer
+
+    def model_from_pretrained(*args, **kwargs):
+        calls.setdefault("model", []).append((args, kwargs))
+        return model
+
+    fake.AutoTokenizer.from_pretrained = from_pretrained
+    fake.AutoModel.from_pretrained = model_from_pretrained
+    monkeypatch.setitem(sys.modules, "transformers", fake)
+    return calls
+
+
+class _StubTokenizer:
+    """Return one row per text, three tokens wide, with the mask of ``mask``."""
+
+    def __init__(self, mask=(1, 1, 1)):
+        self.mask = np.asarray(mask, dtype=np.float32)
+
+    def __call__(self, batch, **_kwargs):
+        return {
+            "input_ids": _BareTensor(np.ones((len(batch), len(self.mask)))),
+            "attention_mask": _BareTensor(np.tile(self.mask, (len(batch), 1))),
+        }
+
+
+class _StubModel:
+    """Return a fixed hidden state and remember how the loader and the forward used it."""
+
+    def __init__(self, hidden, device="cpu", dtype="bfloat16"):
+        self.hidden = np.asarray(hidden, dtype=np.float32)
+        self.device = device
+        self.dtype = dtype
+        self.eval_called = False
+        self.moved_to = None
+        self.seen = []
+
+    def eval(self):
+        self.eval_called = True
+        return self
+
+    def to(self, device):
+        self.moved_to = device
+        self.device = device
+        return self
+
+    def parameters(self):
+        return iter([_BareTensor(np.zeros((1, 1)), self.device)])
+
+    def __call__(self, **encoded):
+        self.seen.append(encoded)
+        values = self.hidden[: len(encoded["input_ids"].values)]
+        tensor = _BfloatTensor if self.dtype == "bfloat16" else _BareTensor
+        return _StubForwardOutput(tensor(values, self.device))
+
+
+def test_load_backbone_pins_the_dtype_and_moves_the_model_to_the_device(monkeypatch):
+    calls = {}
+    model = _StubModel(np.zeros((2, 3, 4)))
+    _install_fake_transformers(monkeypatch, model=model, tokenizer=_StubTokenizer(), calls=calls)
+    _install_fake_torch(monkeypatch, device="cuda")
+
+    tokenizer, loaded = load_backbone(
+        "some/model", "a-revision", local_files_only=True, device="cuda"
+    )
+
+    assert isinstance(tokenizer, _StubTokenizer)
+    assert loaded is model
+    assert model.eval_called is True
+    assert model.moved_to == "cuda"
+    model_args, model_kwargs = calls["model"][0]
+    assert model_args == ("some/model",)
+    assert model_kwargs["revision"] == "a-revision"
+    assert model_kwargs["local_files_only"] is True
+    assert model_kwargs["dtype"] == "float32"
+    tokenizer_args, tokenizer_kwargs = calls["tokenizer"][0]
+    assert tokenizer_args == ("some/model",)
+    assert tokenizer_kwargs["revision"] == "a-revision"
+    assert tokenizer_kwargs["local_files_only"] is True
+
+
+def test_load_backbone_picks_cuda_by_default(monkeypatch):
+    model = _StubModel(np.zeros((2, 3, 4)))
+    _install_fake_transformers(monkeypatch, model=model, tokenizer=_StubTokenizer())
+    _install_fake_torch(monkeypatch, device="cuda")
+
+    _tokenizer, loaded = load_backbone("some/model")
+
+    assert loaded.moved_to == "cuda"
+
+
+def test_load_backbone_falls_back_to_the_cpu_without_cuda(monkeypatch):
+    model = _StubModel(np.zeros((2, 3, 4)))
+    _install_fake_transformers(monkeypatch, model=model, tokenizer=_StubTokenizer())
+    _install_fake_torch(monkeypatch, device="cpu")
+
+    _tokenizer, loaded = load_backbone("some/model")
+
+    assert loaded.moved_to == "cpu"
+
+
+def test_embed_moves_the_batch_to_the_model_device(monkeypatch):
+    _install_fake_torch(monkeypatch, device="cuda")
+    tokenizer = _StubTokenizer()
+    model = _StubModel(np.array([[[1.0, 3.0], [3.0, 5.0], [5.0, 7.0]]] * 2), device="cuda")
+
+    features = train.embed(["a", "b"], (tokenizer, model))
+
+    assert features.shape == (2, 2)
+    for encoded in model.seen:
+        assert encoded["input_ids"].device == "cuda"
+        assert encoded["attention_mask"].device == "cuda"
+
+
+def test_embed_asks_for_no_cache_and_runs_under_no_grad(monkeypatch):
+    no_grad_uses = []
+    _install_fake_torch(monkeypatch, no_grad_uses=no_grad_uses)
+    model = _StubModel(np.ones((1, 3, 2)))
+
+    train.embed(["a"], (_StubTokenizer(), model))
+
+    assert model.seen[0]["use_cache"] is False
+    assert len(no_grad_uses) == 1
+
+
+def test_embed_widens_bfloat16_before_numpy(monkeypatch):
+    _install_fake_torch(monkeypatch, device="cuda")
+    hidden = np.array(
+        [
+            [[1.0, 3.0], [3.0, 5.0], [5.0, 7.0]],
+            [[2.0, 4.0], [4.0, 6.0], [6.0, 8.0]],
+        ],
+        dtype=np.float32,
+    )
+    model = _StubModel(hidden, device="cuda", dtype="bfloat16")
+
+    features = train.embed(["a", "b"], (_StubTokenizer(), model))
+
+    assert features.dtype == np.float32
+    assert np.allclose(features, hidden.mean(axis=1))
+
+
+def test_embed_pools_only_the_tokens_the_mask_keeps(monkeypatch):
+    _install_fake_torch(monkeypatch)
+    hidden = np.array(
+        [
+            [[2.0, 2.0], [4.0, 4.0], [100.0, 100.0]],
+            [[3.0, 3.0], [5.0, 5.0], [100.0, 100.0]],
+        ],
+        dtype=np.float32,
+    )
+    model = _StubModel(hidden, dtype="float32")
+
+    features = train.embed(["a", "b"], (_StubTokenizer(mask=(1, 1, 0)), model))
+
+    assert np.allclose(features, [[3.0, 3.0], [4.0, 4.0]])
