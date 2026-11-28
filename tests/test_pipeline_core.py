@@ -17,11 +17,18 @@ from hybrid_voice_kit.pipeline import audio_io, core
 
 HEAVY_MODULES = (
     "ctranslate2",
+    "datasets",
     "faster_whisper",
     "kokoro_onnx",
+    "librosa",
     "onnxruntime",
+    "openwakeword",
+    "pandas",
     "piper",
+    "pyarrow",
     "sherpa_onnx",
+    "silero_vad",
+    "soundfile",
     "torch",
     "transformers",
 )
