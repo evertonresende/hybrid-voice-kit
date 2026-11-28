@@ -1228,6 +1228,16 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
 
 ### T16c. M3 results into the repo
 
+- **Status:** done. Ran on 2026-11-28 on a Colab Tesla T4 at `e26c06fc992bf88e4fb1660bb67a57eb72cae9b5`, the second T16b attempt: the CI run `46148337037` of `tests.yml` on that SHA is `success`. The executor's cell log `t16b.log` has 233 lines and sha256 `4bce473e88afba0f49db4bf7271c9cfc678ba96ef72821ba988abe53f1900380`, and stays outside the repo. The three hand-over files were copied unchanged, and `sha256sum` of each copied file equals the value in that log:
+  - `benchmarks/results/decision_v0.json`, 9,260 B, `e5839510708d98555d0dde48768f0a4731601977246e0ea951895314bfce8544`;
+  - `artifacts/decision_v0/head.npz`, 36,388 B, `34411f0b408f7a2a777e47c522b01e1cac332721467d8803e5042556434e692a`;
+  - `artifacts/decision_v0/config.json`, 591 B, `9a3f99d8f288ea7e43c82e938617fdf844b61268030ba21f8cd583accdc3f4d4`.
+
+  `artifacts/decision_v0/` is 36,979 B in all, under the 100 KB limit. The run record of the committed JSON has `git_sha` `e26c06fc992bf88e4fb1660bb67a57eb72cae9b5`, `git_dirty` false, `gpu` `Tesla T4`, `utc` `2026-11-28T13:19:31Z`, `cpu` `Intel(R) Xeon(R) CPU @ 2.00GHz` and 2 cores. The JSON keeps the `head` paths the run wrote it with, `out/decision_v0/head.npz` and `out/decision_v0/config.json`, while the files are copied into `artifacts/decision_v0/`.
+
+  On the 179 test rows, from `benchmarks/results/decision_v0.json`: accuracy 0.8100558659217877, macro-F1 0.7872542068443941, `ece_before` 0.1383143853326616 and `ece_after` 0.16414337797416678, so the ECE rose after temperature scaling, at T 0.6872012681908553. T is not at a bound of the search (`temperature.hit` is null), and the `warnings` list of the JSON is empty, as it has it. τ is 0.5505488204401526, not `NO_THRESHOLD`: `server_share` is 0.4301675977653632 and 102 of the 179 turns stay on the phone (`coverage` 0.5698324022346368). The precision of the kept turns is 0.9215686274509803: 94 of the 102 kept turns were right, below the target 0.95 on test.
+
+  The smoke JSON is not a result, because `--limit 50` takes the first 50 rows of each split, which are all `set_timer`, so the smoke head sees one intent; this Status cites none of its numbers. Re-checked on 2026-11-28 on the local machine (Linux x86_64, 8 CPUs) after the copy: `.venv/bin/python -m pytest -q` gave 553 passed and `.venv/bin/ruff check .` was clean. The committed `head.npz` and `config.json` load through `decision.train.load_head` (weights 896×5) and `pipeline.real.read_config` (τ 0.5505488204401526, T 0.6872012681908553, feature size 896).
 - **Files:** `benchmarks/results/decision_v0.json`, `artifacts/decision_v0/head.npz`, `artifacts/decision_v0/config.json` (new, copied unchanged), `docs/PLAN.md` (the T16 Status).
 - **Reading the result** (notes from earlier children, given on 2026-11-28):
   - `tau == NO_THRESHOLD` (2.0 in `decision.metrics`) means no τ on validation met the precision target. It is read as "100% of the turns go to the server", not as a number to tune;
@@ -1238,12 +1248,12 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
   - the precision of the turns kept on the phone is a test number. The 0.95 target is met on validation by construction (`pick_threshold`), never promised on test. When `routing.precision < routing.target_precision`, the Status gives `kept`, the count of right turns (`kept` × `precision`, a whole number) and the target, and says "below the target on test", nothing more;
   - the smoke JSON is not a result. `--limit 50` takes the first 50 rows of each split, and the first 50 train rows of `generate(0)` are all `set_timer` (the command of the T17 reading rules, run on the local machine on 2026-11-28 at `e26c06f`), so the smoke head sees one intent. The Status cites none of its numbers.
 - **Acceptance:**
-  - [ ] The JSON has, on the test set: accuracy, macro-F1, ECE before and after temperature scaling, T, τ, share sent to the server, precision of the turns kept on the phone, the confusion matrix and the reliability bins.
-  - [ ] The run record has `git_sha` equal to the T16b `<SHA>`, whose CI is green, `git_dirty` false, the GPU model and the date.
-  - [ ] The `sha256sum` of each committed file equals the one in the T16b cell log.
-  - [ ] `artifacts/decision_v0/` is under 100 KB.
-  - [ ] The Status reads τ, T, the ECE change, the phone precision and the smoke by the rules above.
-  - [ ] `.venv/bin/python -m pytest -q` is green.
+  - [x] The JSON has, on the test set: accuracy, macro-F1, ECE before and after temperature scaling, T, τ, share sent to the server, precision of the turns kept on the phone, the confusion matrix and the reliability bins.
+  - [x] The run record has `git_sha` equal to the T16b `<SHA>`, whose CI is green, `git_dirty` false, the GPU model and the date.
+  - [x] The `sha256sum` of each committed file equals the one in the T16b cell log.
+  - [x] `artifacts/decision_v0/` is under 100 KB.
+  - [x] The Status reads τ, T, the ECE change, the phone precision and the smoke by the rules above.
+  - [x] `.venv/bin/python -m pytest -q` is green.
 - **Test command:** `.venv/bin/python -m pytest -q`
 - **Gate:** none
 - **Depends on:** T16b
