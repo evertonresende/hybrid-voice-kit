@@ -10,9 +10,9 @@ The confirmed candidates and their licences are in [THIRD_PARTY.md](../THIRD_PAR
 
 | Id | Exact files | Size on disk | Runtime |
 |---|---|---|---|
-| `whisper-small-ct2` | `Systran/faster-whisper-small` at `536b066`: `config.json`, `model.bin`, `tokenizer.json`, `vocabulary.txt` | 486,212,372 B (463.7 MiB) | faster-whisper 1.2.1, CTranslate2 4.9.1 |
-| `parakeet-v3-int8` | `csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8` at `ed5d745`: `encoder.int8.onnx`, `decoder.int8.onnx`, `joiner.int8.onnx`, `tokens.txt` | 670,576,784 B (639.5 MiB) | sherpa-onnx 2.0.3, ONNX Runtime 1.28.2 |
-| `whisper-small-int8` | `csukuangfj/sherpa-onnx-whisper-small` at `8f3c18b`: `small-encoder.int8.onnx`, `small-decoder.int8.onnx`, `small-tokens.txt` | 375,485,327 B (358.1 MiB) | sherpa-onnx 2.0.3, ONNX Runtime 1.28.2 |
+| `whisper-small-ct2` | `Systran/faster-whisper-small` at `536b066` (`536b0662742c02347bc0e980a01041f333bce120`): `config.json`, `model.bin`, `tokenizer.json`, `vocabulary.txt` | 486,212,372 B (463.7 MiB) | faster-whisper 1.2.1, CTranslate2 4.9.1 |
+| `parakeet-v3-int8` | `csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8` at `ed5d745` (`ed5d745623472f97cfc2e6c2916ee248798fc5a8`): `encoder.int8.onnx`, `decoder.int8.onnx`, `joiner.int8.onnx`, `tokens.txt` | 670,576,784 B (639.5 MiB) | sherpa-onnx 2.0.3, ONNX Runtime 1.28.2 |
+| `whisper-small-int8` | `csukuangfj/sherpa-onnx-whisper-small` at `8f3c18b` (`8f3c18b358db4d1f2fc1eae49d75cd20989e4309`): `small-encoder.int8.onnx`, `small-decoder.int8.onnx`, `small-tokens.txt` | 375,485,327 B (358.1 MiB) | sherpa-onnx 2.0.3, ONNX Runtime 1.28.2 |
 
 The ONNX Runtime of the two sherpa-onnx rows is `1.28.2`, not the `1.32.0` of
 the `bench` extra. `1.32.0` is the pin of the `onnxruntime` Python package

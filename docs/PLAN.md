@@ -265,6 +265,7 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
 **Measured inputs.** These were read on the local machine on 2026-11-28 at `fc90d9f`. The sizes come from the Hugging Face tree API (`https://huggingface.co/api/models/<repo>/tree/<revision>`, the same for `datasets/`) at the pinned revisions of `THIRD_PARTY.md`. The durations come from the `num_samples` column of the pinned FLEURS `test.tsv` (563,257 B), parsed with `read_transcripts` and `pick_sample(ids, 200, 0)` of `bench.fleurs`:
 
 - the 200-utterance sample: 2,510.4 s of audio, longest 29.64 s; its first 100 rows (the TTS texts): 1,273.1 s;
+- re-read on 2026-11-28 on the same local machine (Linux x86_64, 8 CPUs) with `curl` of the pinned TSV (563,257 B) and the same `read_transcripts` + `pick_sample(ids, 200, 0)`, which gave `n 200`, `total_s 2510.4`, `longest_s 29.64`, `at_or_over_29.5 1` (the 29.64 s one, id `12126840954183360354`), `first30 max_s 26.4` and `first30 at_or_over_29.5 0`. So the count at or over the 29.5 s cut is 1 of 200, and among the first 30 ids, the phone material, it is 0;
 - FLEURS `test.tar.gz`: 621,291,324 B;
 - STT files: 486,212,372 + 670,576,784 + 375,485,327 = 1,532,274,483 B;
 - voices: 353,719,767 (Kokoro, shared by both voices) + 63,228,241 + 63,228,240 = 480,176,248 B;

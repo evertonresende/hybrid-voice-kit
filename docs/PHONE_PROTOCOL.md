@@ -325,9 +325,12 @@ The 29.5 s cut applies to `whisper-small-int8` and to every wav of this sample
 on it: the sherpa-onnx runtime cuts a wav with `num_frames >= 2950` frames of
 10 ms to its first 2950 frames, and logs "Only waves less than 30 seconds are
 supported" (`max_num_frames` 3000 in `offline-recognizer-whisper-impl.h` at
-`v2.0.3`). The 200-utterance sample has 1 utterance at or over 29.5 s and the
-longest is 29.64 s, while the first 30 ids, the phone material, have none. So
-no phone row of this sample loses audio to the cut. The cut is on the **input of
+`v2.0.3`). How many utterances of the sample reach that threshold, and the
+longest of them, are counted in the "Measured inputs" and T27 of
+[docs/PLAN.md](./PLAN.md), with the run that produced them; this page does not
+restate them. That count covers the 200-utterance sample; among the first 30
+ids, the phone material, none reaches the threshold. So no phone row of this
+sample loses audio to the cut. The cut is on the **input of
 the recognizer**, and it changes no column of this protocol: `audio_s` is the sum
 of the wav headers, `decode_s` is the tool's own timing for the whole file and
 `rtf` is `decode_s` ÷ `audio_s`, so all three use the whole wav even when the
