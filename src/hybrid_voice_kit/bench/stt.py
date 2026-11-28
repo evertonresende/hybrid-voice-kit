@@ -32,7 +32,7 @@ import wave
 from functools import partial
 from pathlib import Path
 
-from hybrid_voice_kit.bench.fleurs import read_manifest
+from hybrid_voice_kit.bench.fleurs import SAMPLE_RATE, read_manifest
 from hybrid_voice_kit.metrics import cer, normalize_ptbr, percentile, wer
 from hybrid_voice_kit.runinfo import run_record
 
@@ -250,6 +250,8 @@ def _read_wav_float32(path):
         if handle.getnchannels() != 1 or handle.getsampwidth() != 2:
             raise ValueError(f"{path}: expected mono 16-bit PCM")
         sample_rate = handle.getframerate()
+        if sample_rate != SAMPLE_RATE:
+            raise ValueError(f"{path}: expected {SAMPLE_RATE} Hz, got {sample_rate} Hz")
         frames = handle.readframes(handle.getnframes())
     samples = numpy.frombuffer(frames, dtype="<i2").astype("float32") / 32768.0
     return samples, sample_rate

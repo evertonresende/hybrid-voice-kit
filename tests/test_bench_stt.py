@@ -339,6 +339,18 @@ def test_read_wav_float32_rejects_audio_outside_the_contract(tmp_path, channels,
         stt._read_wav_float32(path)
 
 
+def test_read_wav_float32_rejects_a_sample_rate_other_than_16_khz(tmp_path):
+    path = tmp_path / "a.wav"
+    with wave.open(str(path), "wb") as handle:
+        handle.setnchannels(1)
+        handle.setsampwidth(2)
+        handle.setframerate(8000)
+        handle.writeframes(b"\x00\x00" * 4)
+
+    with pytest.raises(ValueError, match="16000 Hz, got 8000 Hz"):
+        stt._read_wav_float32(path)
+
+
 @pytest.mark.parametrize("backend_id", sorted(stt.BACKEND_FILES))
 def test_the_loaders_reject_a_missing_model_dir(tmp_path, backend_id):
     with pytest.raises(FileNotFoundError, match="model directory not found"):
