@@ -547,7 +547,7 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
     - a model row: MIT from the upstream weights, the note that the export repo has no licence file of its own, the full revision, the date checked;
     - the "Used for" cell of the sherpa-onnx row names both sherpa-onnx ids.
   - `docs/BENCHMARKS.md`:
-    - a candidates row: the exact files, 375,485,327 B (358.1 MiB), sherpa-onnx 2.0.3, and ONNX Runtime `1.28.2` — the version the sherpa-onnx 2.0.3 wheel carries and requires, read from `readelf -V` on the wheel, not the `1.32.0` the `bench` extra pins for the `onnxruntime` package; the paragraph under the table says which runtime uses which (`docs/BENCHMARKS.md`);
+    - a candidates row: the exact files, 375,485,327 B (358.1 MiB), sherpa-onnx 2.0.3, and ONNX Runtime `1.28.2` — the version the `sherpa-onnx-core` wheel of 2.0.3 embeds in `sherpa_onnx/lib/libonnxruntime.so` (read with `strings`) and that the extension requires as `VERS_1.28.2` (read with `readelf -V`), not the `1.32.0` the `bench` extra pins for the `onnxruntime` package; the paragraph under the table says which runtime uses which (`docs/BENCHMARKS.md`);
     - a Results row of `not run`;
     - one line under Limits on the 29.5 s cut, scoped to the recognizer input, not to the scoring;
   - `docs/PHONE_PROTOCOL.md`:
@@ -564,7 +564,7 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
   - [x] A missing file of the new id raises `FileNotFoundError`, and the error names that file (`test_whisper_small_int8_names_the_file_that_is_missing`).
   - [x] An unknown id lists all three valid ids, in `bench.stt` (`test_unknown_backend_lists_every_valid_id`) and in the pipeline CLI (`test_an_unknown_stt_id_lists_the_valid_ones`, and the `--stt` case of `test_the_cli_exits_two_listing_the_valid_ids`, which checks the three ids on the CLI's `stderr`); the exact registry set test names all three (`test_the_registry_has_the_three_confirmed_stt_ids`). The `--stt` case checks all three rather than one, because a one-id check passed while the direct CLI run printed all three: with only `whisper-small-ct2` asserted, a message that dropped `whisper-small-int8` still went green.
   - [x] Importing `bench.stt` and `pipeline.real` still loads no heavy library (`test_importing_bench_stt_loads_no_heavy_library`, `test_importing_the_module_loads_no_heavy_library`).
-  - [x] `THIRD_PARTY.md`, `docs/BENCHMARKS.md` and `docs/PHONE_PROTOCOL.md` have the rows above, with the full revision and the byte size, and no number other than sizes, versions and the 29.5 s limit.
+  - [x] `THIRD_PARTY.md`, `docs/BENCHMARKS.md` and `docs/PHONE_PROTOCOL.md` have the rows above, with the full revision and the byte size, and no number other than sizes, versions and the 29.5 s limit. The ONNX Runtime provenance names the tool for each fact, as the round-2 record fixed: `readelf -V` for the required `VERS_1.28.2` and `strings` for the `1.28.2` embedded in the `sherpa-onnx-core` library, not `readelf -V` for both.
   - [x] If `colab/m2_bench.sh` exists, `STT_IDS` names the new id, it downloads the three files at the pinned revision, and `tests/test_colab_scripts.py` is green.
   - [x] `.venv/bin/python -m pytest -q` is green (581 passed) and `.venv/bin/ruff check .` is clean.
 - **Test command:** `.venv/bin/python -m pytest -q tests/test_bench_stt.py tests/test_pipeline_real.py tests/test_colab_scripts.py`
