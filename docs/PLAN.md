@@ -1736,7 +1736,7 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
     - **`return_timestamps=True` on every call:** it changes the decoding of every row and of the floor;
     - **`chunk_length_s=30`:** chunked decoding with stride merging changes the path of every row;
     - **setting `generation_config.return_timestamps = None` on the loaded model:** it reaches the same branch through a hidden change, and an explicit call argument is easier to test and to read;
-    - **a per-row `long_form` field:** `audio_s` already tells it exactly (Facts, the boundary).
+    - **a per-row `long_form` field:** `audio_s` and `sample_rate` already give the mode by the same resample (Facts, the boundary), and the field would be redundant next to them.
 - **Files:**
   - `src/hybrid_voice_kit/bench/tts.py`:
     - after `ASR_SAMPLE_RATE`, add `ASR_SHORT_FORM_SAMPLES = 30 * ASR_SAMPLE_RATE`, with a one-line comment: the pinned `preprocessor_config.json` has `n_samples` 480000, and the pipeline sends a longer input untruncated, which Whisper decodes only with `return_timestamps=True`;
