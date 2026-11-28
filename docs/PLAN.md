@@ -511,7 +511,10 @@ Effort is implementation time. For GPU tasks it is the runner's work; the wall-c
 
 ## T13. Hand-written test set
 
-- **Status:** reopened for round 4, the last one. Rounds 1–3 wrote the set in commit `1adbd60` and removed template echoes in the commits after it. The round-3 review approved the four acceptance boxes, the labels of all 179 lines, the absence of real names, the tests and the leak sweep. It sent back one false sentence in the old Status line, which claimed a literal-run sweep over all 121 templates (see "Accepted limits"). R1–R4 close the task.
+- **Status:** done, in commit `1adbd60`, with the review fixes in the commits after it. Re-checked on 2026-11-28 on the local machine:
+  - `.venv/bin/python -m pytest -q`: 172 passed; `.venv/bin/ruff check .`: clean; `.venv/bin/python -m pytest -q tests/test_eval_set.py`: 14 passed.
+  - The count one-liner of R4: 179 lines, 31 for each known intent and 55 `other`, 27 of them near-misses by `is_near_miss`.
+  - `wc -c`: 12514 bytes.
 - **Goal:** a test set that the generator did not make, so the score is not a template echo (B3).
 - **Files:**
   - `eval/decision_v0_test.jsonl`: at least 30 utterances per known intent and at least 50 `other`, of which at least 20 are near-misses. STT style: lowercase, no punctuation. Generic only: no real people, brands or places. Round 4 changes only line 54 (R2);
@@ -527,7 +530,7 @@ Effort is implementation time. For GPU tasks it is the runner's work; the wall-c
 
   Line 54 was a third case and R2 replaces it. The Status line makes no claim about this class.
 - **Round 4 fix list.** Do R1 first, then R2–R4, and nothing else.
-  - [ ] **R1. Correct the message of the fix commit.** The local commit `fix(eval): remove the template echoes the review found in the test set` says "Restoring the six lines shows the strengthened test fails on them" and "thirty-five changed lines". Both are false. Put back into the file, the old text of its 36 changed lines fails the new skeleton test on old lines 46 and 150 only. `git diff --numstat` of the commit gives 36 changed lines in the eval file. The commit is not pushed, so reword it in place, with no new commit and no force-push. R1 changes the SHA of that commit and of every commit above it, so it goes first. `1adbd60` and the commit after it keep their SHAs.
+  - [x] **R1. Correct the message of the fix commit.** The local commit `fix(eval): remove the template echoes the review found in the test set` says "Restoring the six lines shows the strengthened test fails on them" and "thirty-five changed lines". Both are false. Put back into the file, the old text of its 36 changed lines fails the new skeleton test on old lines 46 and 150 only. `git diff --numstat` of the commit gives 36 changed lines in the eval file. The commit is not pushed, so reword it in place, with no new commit and no force-push. R1 changes the SHA of that commit and of every commit above it, so it goes first. `1adbd60` and the commit after it keep their SHAs.
 
     ```bash
     git status --porcelain --untracked-files=no   # must print nothing
@@ -571,15 +574,15 @@ Effort is implementation time. For GPU tasks it is the runner's work; the wall-c
     by the test.
     ```
 
-  - [ ] **R2. Replace line 54 of `eval/decision_v0_test.jsonl`.** It is `abre o player e toca rock`, which ends with `toca rock`, a fill of `play_music_01` (`toca {genre}`, genre `rock`). Replace it with exactly this line, intent unchanged, and change no other line:
+  - [x] **R2. Replace line 54 of `eval/decision_v0_test.jsonl`.** It is `abre o player e toca rock`, which ends with `toca rock`, a fill of `play_music_01` (`toca {genre}`, genre `rock`). Replace it with exactly this line, intent unchanged, and change no other line:
 
     ```json
     {"text": "abre o player e solta um rock", "intent": "play_music"}
     ```
 
     Commit: `fix(eval): replace the test line that ends in a template fill`.
-  - [ ] **R3. Delete `test_no_text_copies_a_template_without_slots`** from `tests/test_eval_set.py`, and change nothing else in the file. It is redundant: for a template with no slot, `template_skeleton` is the escaped `eval_key` of the whole text, so `test_no_text_matches_a_template_skeleton` fails on every line the deleted test would catch. Commit: `test(eval): drop the slotless check the skeleton test covers`.
-  - [ ] **R4. Write the Status line and tick the boxes.** On the final tree, run:
+  - [x] **R3. Delete `test_no_text_copies_a_template_without_slots`** from `tests/test_eval_set.py`, and change nothing else in the file. It is redundant: for a template with no slot, `template_skeleton` is the escaped `eval_key` of the whole text, so `test_no_text_matches_a_template_skeleton` fails on every line the deleted test would catch. Commit: `test(eval): drop the slotless check the skeleton test covers`.
+  - [x] **R4. Write the Status line and tick the boxes.** On the final tree, run:
 
     ```bash
     .venv/bin/python -m pytest -q
@@ -600,12 +603,12 @@ Effort is implementation time. For GPU tasks it is the runner's work; the wall-c
 
     Then tick R1–R4 and the acceptance boxes that the run shows. Commit: `docs(plan): mark T13 as done after round 4`.
 - **Acceptance:**
-  - [ ] Every line has `text` and `intent`, and every intent is in the closed list.
-  - [ ] The counts above hold.
-  - [ ] No duplicates, and no line equals generator output for seeds 0, 1 and 2 after `normalize_ptbr`.
-  - [ ] R1–R4 are applied as written.
-  - [ ] `git diff --stat "$(git log -F --grep='docs(plan): replan T13 as one final round' --format=%H)"..HEAD` lists only the three files above, with the changes their bullets allow.
-  - [ ] `.venv/bin/python -m pytest -q` is green, and `.venv/bin/ruff check .` is clean.
+  - [x] Every line has `text` and `intent`, and every intent is in the closed list.
+  - [x] The counts above hold.
+  - [x] No duplicates, and no line equals generator output for seeds 0, 1 and 2 after `normalize_ptbr`.
+  - [x] R1–R4 are applied as written.
+  - [x] `git diff --stat "$(git log -F --grep='docs(plan): replan T13 as one final round' --format=%H)"..HEAD` lists only the three files above, with the changes their bullets allow.
+  - [x] `.venv/bin/python -m pytest -q` is green, and `.venv/bin/ruff check .` is clean.
 - **Review rule:** round 4 is the last round. A blocking finding must name an unmet box above, or a false statement in what round 4 changed: the reworded commit message, line 54, the test file diff, the new Status line, or the messages of the round-4 commits. Anything else goes to the orchestrator as a note. It can become a new task, and it does not reopen T13.
 - **Test command:** `.venv/bin/python -m pytest -q tests/test_eval_set.py`
 - **Gate:** none
