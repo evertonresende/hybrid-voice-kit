@@ -1260,6 +1260,7 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
 
 ## T17. `docs/DECISION_MODEL.md` from the results
 
+- **Status:** done. Wrote `src/hybrid_voice_kit/decision/report.py`, `docs/DECISION_MODEL.md` and `tests/test_decision_report.py`. All numbers come from `benchmarks/results/decision_v0.json` and the commands the page names. Re-checked on 2026-11-28 on the local machine (Linux x86_64, 8 cores): `.venv/bin/python -m pytest -q` gave 577 passed, `.venv/bin/python -m pytest -q tests/test_decision_report.py` gave 24 passed, and `.venv/bin/ruff check .` was clean. The `dataset` command of the reading rules was run locally on 2026-11-28 at `178590a` and printed `17 17 53 53 15 31 ['set_timer']`; the page copies that output. No model was trained or run for this task: the training, the inference and the extras stay `not run` locally.
 - **Goal:** the M3 v0 numbers in one page, with what they do not prove (B3).
 - **Files:**
   - `src/hybrid_voice_kit/decision/report.py` (new): renders the results tables from `decision_v0.json`;
@@ -1289,12 +1290,12 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
   - the doc does not say that the scaling improved calibration, why validation chose T < 1 (no validation metric is recorded), that the phone precision on real traffic is 0.95, or that 0.92 against 0.95 is noise or is not noise;
   - the doc says that principle 6 forbids fitting T or τ again, or changing the templates or the validation split, from these test errors. A v1 generator needs a new hand-written test set, which is out of round 1.
 - **Acceptance:**
-  - [ ] A test checks that the tables in the doc equal the output of `report.py` on the committed JSON.
-  - [ ] The doc has accuracy, ECE and the share sent to the server at the chosen τ.
-  - [ ] With a fixture JSON whose τ is `NO_THRESHOLD`, `report.py` renders "100% to the server"; with a fixture whose T is at a bound, it renders the bound note.
-  - [ ] With a fixture whose `ece_after > ece_before`, `report.py` renders the ECE note with both mean top probabilities. With `ece_after <= ece_before`, it renders none.
-  - [ ] With a fixture whose `routing.precision` is below `target_precision`, `report.py` renders the precision note with `<k> of <n>`. With a precision at or above the target, or with τ at `NO_THRESHOLD`, it renders none.
-  - [ ] `.venv/bin/python -m pytest -q` is green.
+  - [x] A test checks that the tables in the doc equal the output of `report.py` on the committed JSON.
+  - [x] The doc has accuracy, ECE and the share sent to the server at the chosen τ.
+  - [x] With a fixture JSON whose τ is `NO_THRESHOLD`, `report.py` renders "100% to the server"; with a fixture whose T is at a bound, it renders the bound note.
+  - [x] With a fixture whose `ece_after > ece_before`, `report.py` renders the ECE note with both mean top probabilities. With `ece_after <= ece_before`, it renders none.
+  - [x] With a fixture whose `routing.precision` is below `target_precision`, `report.py` renders the precision note with `<k> of <n>`. With a precision at or above the target, or with τ at `NO_THRESHOLD`, it renders none.
+  - [x] `.venv/bin/python -m pytest -q` is green.
 - **Test command:** `.venv/bin/python -m pytest -q tests/test_decision_report.py`
 - **Gate:** none
 - **Depends on:** T16c
