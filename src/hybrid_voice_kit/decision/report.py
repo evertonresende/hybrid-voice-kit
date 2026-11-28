@@ -103,17 +103,17 @@ def headline_table(document):
 def routing_rule(document):
     """Return the prose of the routing rule, with this run's τ."""
     routing = document["routing"]
-    rule = (
+    if _no_threshold(document):
+        return (
+            "No threshold met the target precision on validation, so nothing is kept "
+            f"on the phone: τ is {_num(routing['tau'])}, above every probability, and "
+            f"{NO_THRESHOLD_TEXT}."
+        )
+    return (
         "A turn stays on the phone when its top intent is not `other` and its top "
         "probability is at least τ; every other turn goes to the server. τ is the "
         "smallest of those thresholds that met the target precision on validation."
     )
-    if _no_threshold(document):
-        return rule + (
-            f" No threshold met the target, so τ is {_num(routing['tau'])}, above every "
-            f"probability: {NO_THRESHOLD_TEXT}."
-        )
-    return rule
 
 
 def temperature_note(document):

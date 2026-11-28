@@ -114,6 +114,26 @@ def test_a_result_with_no_threshold_renders_no_precision_number(fixture_document
     assert "not measured: 100% to the server" in report.headline_table(fixture_document)
 
 
+def test_a_result_with_no_threshold_does_not_say_a_threshold_met_the_target(fixture_document):
+    routing = fixture_document["routing"]
+    routing["tau"] = NO_THRESHOLD
+    routing["no_threshold"] = True
+    routing["kept"] = 0
+    routing["coverage"] = 0.0
+    routing["server_share"] = 1.0
+    routing["precision"] = None
+
+    rule = report.routing_rule(fixture_document)
+
+    assert "No threshold met the target" in rule
+    assert report.NO_THRESHOLD_TEXT in rule
+    assert "smallest of those thresholds that met the target" not in rule
+
+    text = _blocks(fixture_document)
+    assert "smallest of those thresholds that met the target" not in text
+    assert "No threshold met the target" in text
+
+
 @pytest.mark.parametrize("hit,index", [("lower", 0), ("upper", 1)])
 def test_a_result_on_a_temperature_bound_names_the_bound(fixture_document, hit, index):
     temperature = fixture_document["temperature"]
