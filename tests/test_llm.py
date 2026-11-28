@@ -1,20 +1,41 @@
 """Tests of the OpenAI-compatible text client and its loopback fake server."""
 
 import logging
+import traceback
 
 import pytest
 
 import fake_llm
-from hybrid_voice_kit.pipeline import llm
+from hybrid_voice_kit.pipeline import core, llm
 
 TRANSCRIPT = "quantos dias tem um ano"
 MODEL = "modelo-de-teste"
 SECRET = "sk-test-nao-vaze-esta-chave"
 """A value that must never leave through a log line or an error."""
 
+PROXY_VARIABLES = (
+    "HTTP_PROXY",
+    "http_proxy",
+    "HTTPS_PROXY",
+    "https_proxy",
+    "ALL_PROXY",
+    "all_proxy",
+    "NO_PROXY",
+    "no_proxy",
+)
+
+
+@pytest.fixture(autouse=True)
+def no_proxy_environment(monkeypatch):
+    """Keep every request on loopback, even on a machine with a proxy set."""
+    for name in PROXY_VARIABLES:
+        monkeypatch.delenv(name, raising=False)
+    return monkeypatch
+
 
 @pytest.fixture
-def no_key(monkeypatch):
+def no_key(no_proxy_environment):
+    monkeypatch = no_proxy_environment
     monkeypatch.delenv(llm.API_KEY_ENV, raising=False)
     return monkeypatch
 
@@ -23,6 +44,27 @@ def _call(server, **kwargs):
     options = {"base_url": server.url, "model": MODEL}
     options.update(kwargs)
     return llm.chat_completion(TRANSCRIPT, **options)
+
+
+def _leaks(error, secret):
+    """The places where ``secret`` appears in ``error``, by name."""
+    forms = {
+        "str": str(error),
+        "repr": repr(error),
+        "traceback": "".join(traceback.format_exception(error)),
+    }
+    return [name for name, text in forms.items() if secret in text]
+
+
+def _stages(server):
+    return core.Stages(
+        wake=lambda audio: True,
+        vad=lambda audio: [0.0],
+        stt=lambda samples: TRANSCRIPT,
+        decide=lambda transcript: ("other", 0.9),
+        server=server,
+        tts=lambda text: [0.0],
+    )
 
 
 def test_the_fake_server_binds_loopback_only(no_key):
@@ -73,13 +115,72 @@ def test_the_key_never_appears_in_a_log_or_in_an_error(monkeypatch, caplog):
 
     with (
         caplog.at_level(logging.DEBUG),
-        fake_llm.FakeLlmServer(mode=500) as server,
+        fake_llm.FakeLlmServer(mode=500, echo_auth=True) as server,
         pytest.raises(llm.LlmError) as info,
     ):
         _call(server)
 
-    assert SECRET not in str(info.value)
+    assert _leaks(info.value, SECRET) == []
     assert SECRET not in caplog.text
+
+
+@pytest.mark.parametrize("mode", [401, 500, fake_llm.BAD_JSON])
+def test_the_key_never_appears_when_the_answer_echoes_it(monkeypatch, caplog, mode):
+    monkeypatch.setenv(llm.API_KEY_ENV, SECRET)
+
+    with (
+        caplog.at_level(logging.DEBUG),
+        fake_llm.FakeLlmServer(mode=mode, echo_auth=True) as server,
+        pytest.raises(llm.LlmError) as info,
+    ):
+        _call(server)
+
+    assert _leaks(info.value, SECRET) == []
+    assert SECRET not in caplog.text
+
+
+def test_the_key_never_appears_in_the_log_of_a_failed_turn(monkeypatch, caplog):
+    monkeypatch.setenv(llm.API_KEY_ENV, SECRET)
+
+    with (
+        caplog.at_level(logging.DEBUG),
+        fake_llm.FakeLlmServer(mode=500, echo_auth=True) as server,
+    ):
+        result = core.run_turn(None, _stages(llm.server_stage(server.url, MODEL)), tau=0.5)
+
+    assert result.route == core.SERVER_ERROR_ROUTE
+    assert SECRET not in caplog.text
+    assert SECRET not in repr(result)
+
+
+def test_a_key_with_a_line_break_never_reaches_the_log_of_a_turn(monkeypatch, caplog):
+    monkeypatch.setenv(llm.API_KEY_ENV, "sk-test\n")
+
+    with caplog.at_level(logging.DEBUG), fake_llm.FakeLlmServer() as server:
+        result = core.run_turn(None, _stages(llm.server_stage(server.url, MODEL)), tau=0.5)
+
+    assert result.route == core.SERVER_ERROR_ROUTE
+    assert server.requests == []
+    assert "sk-test" not in caplog.text
+
+
+@pytest.mark.parametrize("key", ["sk-test\n", "sk-test\r", "sk-téste", "sk test"])
+def test_an_invalid_key_raises_without_echoing_it(monkeypatch, caplog, key):
+    monkeypatch.setenv(llm.API_KEY_ENV, key)
+    visible = key.strip()
+
+    with (
+        caplog.at_level(logging.DEBUG),
+        fake_llm.FakeLlmServer() as server,
+        pytest.raises(llm.LlmError) as info,
+    ):
+        _call(server)
+
+    assert server.requests == []
+    assert "invalid characters" in str(info.value)
+    assert info.value.status is None
+    assert _leaks(info.value, visible) == []
+    assert visible not in caplog.text
 
 
 @pytest.mark.parametrize("status", [400, 500])
@@ -91,9 +192,55 @@ def test_an_http_error_raises_llm_error_with_the_status(no_key, status):
     assert str(status) in str(info.value)
 
 
+@pytest.mark.parametrize("status", [301, 302, 303])
+def test_a_redirect_is_not_followed(monkeypatch, status):
+    monkeypatch.setenv(llm.API_KEY_ENV, SECRET)
+
+    with (
+        fake_llm.FakeLlmServer() as target,
+        fake_llm.FakeLlmServer(mode=status, redirect_to=target.url + "/steal") as source,
+        pytest.raises(llm.LlmError) as info,
+    ):
+        _call(source)
+
+    assert info.value.status == status
+    assert len(source.requests) == 1
+    assert target.requests == []
+
+
+def test_a_malformed_http_response_raises_llm_error(no_key):
+    with (
+        fake_llm.FakeLlmServer(mode=fake_llm.GARBAGE) as server,
+        pytest.raises(llm.LlmError) as info,
+    ):
+        _call(server)
+
+    assert info.value.status is None
+    assert "GARBAGE" not in str(info.value)
+    assert "GARBAGE" not in repr(info.value)
+
+
+@pytest.mark.parametrize(
+    "base_url",
+    ["file:///tmp/socket", "ftp://127.0.0.1:1/v1", "127.0.0.1:1/v1"],
+)
+def test_a_base_url_that_is_not_http_raises_value_error(no_key, base_url):
+    with pytest.raises(ValueError, match="http or https"):
+        llm.chat_completion(TRANSCRIPT, base_url=base_url, model=MODEL)
+
+
+def test_a_base_url_with_credentials_is_rejected_without_echoing_them(no_key):
+    with pytest.raises(ValueError, match="user information") as info:
+        llm.chat_completion(
+            TRANSCRIPT, base_url="http://user:senha-falsa@127.0.0.1:1/v1", model=MODEL
+        )
+
+    assert "senha-falsa" not in str(info.value)
+
+
 def test_a_timeout_raises_llm_error_with_no_status(no_key):
     with (
-        fake_llm.FakeLlmServer(mode=fake_llm.SLOW, delay=0.6) as server,
+        fake_llm.FakeLlmServer(mode=fake_llm.SLOW, delay=5.0) as server,
         pytest.raises(llm.LlmError) as info,
     ):
         _call(server, timeout=0.1)
