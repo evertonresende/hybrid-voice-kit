@@ -750,7 +750,7 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
   - `bash -n colab/m2_bench.sh`: passed; `.venv/bin/python -m pytest -q tests/test_colab_scripts.py`: 73 passed, with the T16a tests unchanged (the `bash -n` cases now also cover the new script); `.venv/bin/python -m pytest -q`: 545 passed; `.venv/bin/ruff check .`: clean.
   - The review fixes: `run_stt` and both phases of `run_tts` keep the Python exit code (`137` from a kill stays `137`), a `require_manifest` helper stops `stt` and `tts` with exit 2 when the manifest is absent, before any backend runs, and the tests cover a failure in the `score` phase, a bad `THREADS`, and the captured argvs through the real parsers of `bench.fleurs`, `bench.stt` and `bench.tts`.
   - `setup`, `stt` and `tts` ran only with the stub `pip`, `python`, `curl` and `nvidia-smi` of `tests/test_colab_scripts.py`, never with the real ones: on this machine the `bench` extra, the downloads, the FLEURS write and both benchmarks are `not run` (T08b and T09b, Colab). The `bench` extra was not installed or resolved.
-  - The CI run of the box below is `not run`: it needs the push, which this session did not do.
+  - The CI run of the box below is run `46146829227` of `tests.yml` on `a0de25e3361501d2480bab60148517be1f49453b` (the pushed tip): `success` for both `tests (3.11)` and `tests (3.13)`, with `headSha` equal to `git rev-parse origin/main`; `gh run view 46146829227` and its check-runs list no annotation, so no `Node.js 20 is deprecated` one, now that the workflow uses `actions/checkout@v7` and `actions/setup-python@v7`, which declare `node24`.
 - **Files:**
   - `colab/m2_bench.sh` (new). Run from the root of a clone at the SHA under test. It never clones, commits, pushes or reads a token.
     - `bash colab/m2_bench.sh setup`:
@@ -776,7 +776,7 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
   - [x] `bash -n colab/m2_bench.sh` passes, and `tests/test_colab_scripts.py` is green, with its T16a tests unchanged.
   - [x] The script pins every download to a full revision, and downloads no file that its loaders do not check.
   - [x] `.venv/bin/python -m pytest -q` is green and `.venv/bin/ruff check .` is clean.
-  - [ ] The CI run of the pushed tip is `success` for `tests (3.11)` and `tests (3.13)`, and `gh run view <run id>` lists no `Node.js 20 is deprecated` annotation.
+  - [x] The CI run of the pushed tip is `success` for `tests (3.11)` and `tests (3.13)`, and `gh run view <run id>` lists no `Node.js 20 is deprecated` annotation.
 - **Test command:** `.venv/bin/python -m pytest -q tests/test_colab_scripts.py`
 - **Gate:** none
 - **Depends on:** T05, T06, T07
