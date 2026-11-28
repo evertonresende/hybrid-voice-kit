@@ -13,12 +13,22 @@ the key out of the process environment can pass ``environ`` explicitly.
 Every failure mode that the loop must survive (a timeout, an HTTP status of 400
 or more, a body that is not JSON, and a body without the expected field) raises
 :class:`LlmError`, which carries the HTTP status when there is one.
+
+A redirect is never followed: the default urllib handler turns a 301/302/303 on
+a POST into a GET and keeps the ``Authorization`` header, which would hand the
+bearer token to whatever host the redirect names. A 3xx here is an
+:class:`LlmError` with that status. The key is also checked before it reaches a
+header, because a token with a line break or a non-ASCII character would make
+``http.client`` raise an exception whose message carries the raw value.
 """
 
+import http.client
 import json
 import logging
 import os
+import ssl
 import urllib.error
+import urllib.parse
 import urllib.request
 
 logger = logging.getLogger(__name__)
@@ -34,6 +44,39 @@ SYSTEM_PROMPT = (
 
 DEFAULT_TIMEOUT_S = 30.0
 DEFAULT_MAX_TOKENS = 256
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Turn every 3xx into an ``HTTPError`` instead of following it.
+
+    ``redirect_request`` returning ``None`` makes the error fall through to
+    ``HTTPDefaultErrorHandler``, so the caller sees the status and no request
+    ever goes to the redirect target.
+    """
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+_ssl_context_value = None
+
+
+def _ssl_context():
+    global _ssl_context_value
+    if _ssl_context_value is None:
+        _ssl_context_value = ssl.create_default_context()
+    return _ssl_context_value
+
+
+def _opener():
+    """A fresh opener per call, so proxy variables are read then, not at import.
+
+    The SSL context is shared: ``build_opener`` builds a default one per call,
+    and loading its CA store costs tens of milliseconds on every request.
+    """
+    return urllib.request.build_opener(
+        urllib.request.HTTPSHandler(context=_ssl_context()), _NoRedirect()
+    )
 
 
 class LlmError(RuntimeError):
@@ -78,23 +121,25 @@ def chat_completion(
     headers = {"Content-Type": "application/json"}
     key = (os.environ if environ is None else environ).get(API_KEY_ENV)
     if key:
-        headers["Authorization"] = f"Bearer {key}"
+        headers["Authorization"] = f"Bearer {_validated_key(key)}"
     request = urllib.request.Request(url, data=data, headers=headers, method="POST")
 
     logger.debug("POST %s model=%s", url, model)
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
+        with _opener().open(request, timeout=timeout) as response:
             body = response.read()
     except urllib.error.HTTPError as error:
-        raise LlmError(
-            f"the text server returned HTTP {error.code}", status=error.code
-        ) from None
+        status = error.code
+        error.close()
+        raise LlmError(f"the text server returned HTTP {status}", status=status) from None
     except TimeoutError:
         raise LlmError("the text server did not answer within the timeout") from None
     except urllib.error.URLError as error:
         if isinstance(error.reason, TimeoutError):
             raise LlmError("the text server did not answer within the timeout") from None
         raise LlmError("the text server could not be reached") from None
+    except http.client.HTTPException:
+        raise LlmError("the text server sent an invalid HTTP response") from None
     except OSError:
         raise LlmError("the text server could not be reached") from None
 
@@ -125,7 +170,26 @@ def server_stage(
 
 
 def _completions_url(base_url):
+    parts = urllib.parse.urlsplit(base_url)
+    if parts.scheme not in ("http", "https") or not parts.netloc:
+        raise ValueError("base_url must be an http or https URL")
+    if parts.username is not None or parts.password is not None:
+        raise ValueError("base_url must not embed user information")
     return base_url.rstrip("/") + "/chat/completions"
+
+
+def _validated_key(key):
+    """Reject a token that would end up raw in an exception message.
+
+    ``http.client`` raises ``ValueError`` for a header value with a line break
+    and ``UnicodeEncodeError`` for a non-ASCII one, and both messages carry the
+    value. Only visible ASCII is accepted, and the message never names the key.
+    """
+    if not isinstance(key, str) or any(
+        not 0x21 <= ord(character) <= 0x7E for character in key
+    ):
+        raise LlmError("HVK_LLM_API_KEY contains invalid characters")
+    return key
 
 
 def _content(body):
