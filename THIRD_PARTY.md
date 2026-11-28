@@ -63,7 +63,7 @@ Training data, where the source states it:
 | What | Used for | Licence | Commercial use | Source link | Exact version or revision | Date checked |
 |---|---|---|---|---|---|---|
 | sherpa-onnx | STT `parakeet-v3-int8`; on-device runtime | Apache-2.0 | ✅ | https://github.com/k2-fsa/sherpa-onnx | 2.0.3 (PyPI) | 2026-11-28 |
-| ONNX Runtime | sherpa-onnx, kokoro-onnx, Piper | MIT | ✅ | https://pypi.org/project/onnxruntime/1.32.0/ | 1.32.0 (PyPI) | 2026-11-28 |
+| ONNX Runtime | sherpa-onnx, kokoro-onnx, Piper | MIT | ✅ | https://pypi.org/project/onnxruntime/1.32.0/ | 1.32.0 (PyPI); 1.28.2 for `onnxruntime-android`, which `build-android-arm64-v8a.sh` downloads for an own phone build | 2026-11-28 |
 | CTranslate2 | STT `whisper-small-ct2` | MIT | ✅ | https://github.com/OpenNMT/CTranslate2 | 4.9.1 (PyPI) | 2026-11-28 |
 | faster-whisper | STT `whisper-small-ct2` | MIT | ✅ | https://github.com/SYSTRAN/faster-whisper | 1.2.1 (PyPI) | 2026-11-28 |
 | transformers | Decision backbone, reference ASR | Apache-2.0 | ✅ | https://github.com/huggingface/transformers | 5.24.1 (PyPI) | 2026-11-28 |

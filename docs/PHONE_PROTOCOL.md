@@ -72,13 +72,19 @@ produces no CSV row.
 
 The measurement tool is the command-line binary `sherpa-onnx-offline`, at the
 same `2.0.3` as the pins, for `arm64-v8a`. Its source
-(`sherpa-onnx/csrc/sherpa-onnx-offline.cc`, tag `v2.0.3`) prints, to stderr:
+(`sherpa-onnx/csrc/sherpa-onnx-offline.cc`, tag `v2.0.3`) writes to stderr:
 
 - `recognizer created in <x> s` — the load time, used as `load_s`;
 - `Elapsed seconds: <x> s` — the time of the wavs passed to that one call,
   used as `decode_s`;
 - `Real time factor (RTF): <elapsed> / <duration> = <rtf>` — used as `rtf`;
 - `num threads: <n>` — must equal the thread count recorded in `threads`.
+
+The transcript does **not** go to stderr: it goes to stdout, as one JSON line
+per wav that starts with `{` and has a `"text"` key
+(`OfflineRecognitionResult::AsJsonString` in
+`sherpa-onnx/csrc/offline-stream.cc`). The `### <file>` line is written by the
+shell loop, on stdout, not by the binary.
 
 Three consequences, and all three are protocol rules:
 
@@ -109,20 +115,30 @@ Three consequences, and all three are protocol rules:
 Getting it onto the phone:
 
 - Build it from the pinned tag with the binary enabled:
-  `SHERPA_ONNX_ENABLE_BINARY=ON SHERPA_ONNX_ENABLE_C_API=ON
-  ./build-android-arm64-v8a.sh`. The script needs two host tools that are not
-  part of the runtime: `ANDROID_NDK` exported to an installed NDK, and `cmake`
-  (`CMakeLists.txt` at `2.0.3` requires CMake ≥ 3.15). With no valid
-  `$ANDROID_NDK` directory the script prints `Please set the environment
-  variable ANDROID_NDK before you run this script` and exits 1. It builds
-  inside `build-android-arm64-v8a/` and installs to its own `install/`, so the
-  two artefacts are
+  `SHERPA_ONNX_ENABLE_BINARY=ON ./build-android-arm64-v8a.sh`. The binary
+  target lives under `if(SHERPA_ONNX_ENABLE_BINARY)`
+  (`sherpa-onnx/csrc/CMakeLists.txt`), while the C API is a separate
+  `add_subdirectory(c-api)` behind an opt-in switch of its own
+  (`sherpa-onnx/CMakeLists.txt`), so no C API switch is needed to get the
+  binary; the script defaults both to `OFF`. The script needs two host
+  tools that are not part of the runtime: `ANDROID_NDK` exported to an
+  installed NDK, and `cmake` (`CMakeLists.txt` at `2.0.3` requires CMake ≥
+  3.15). With no valid `$ANDROID_NDK` directory the script prints `Please set
+  the environment variable ANDROID_NDK before you run this script` and exits 1.
+  It builds inside `build-android-arm64-v8a/` and installs to its own
+  `install/`, so the two artefacts are
   `build-android-arm64-v8a/install/bin/sherpa-onnx-offline` and
   `build-android-arm64-v8a/install/lib/lib*.so`. The push example printed at
   the end of that script names `./sherpa-onnx`, the generic binary; the
   `sherpa-onnx-offline` target installs into the same `install/bin/`
   (`sherpa-onnx/csrc/CMakeLists.txt`), and that is the one to push. Run it from
   `adb shell`.
+- For an own build, the ONNX Runtime it links is not chosen by this protocol:
+  the script sets
+  `onnxruntime_version=${SHERPA_ONNX_ONNXRUNTIME_VERSION:-1.28.2}` and, with
+  its default `BUILD_SHARED_LIBS=ON`, downloads
+  `onnxruntime-android-${onnxruntime_version}.zip`. Record that version in
+  `tool_version` too.
 - The release also ships
   `sherpa-onnx-v2.0.3-android-aarch64-termux-shared.tar.bz2`, which carries
   `bin/` and `lib/`; it was built under Termux, so whether it starts in a plain
@@ -130,17 +146,31 @@ Getting it onto the phone:
   record which one ran in `tool_version`.
 - `sherpa-onnx-version` is built and packaged next to it: run it and put the
   output in `tool_version`.
+- `tool_version` carries the sherpa-onnx version and, next to it, the ONNX
+  Runtime version: for an own build, the script's (its default is `1.28.2`);
+  for the release's Termux tarball, the version its files show, else `unknown`.
 - The `parakeet-v3-int8` package is three model files plus the vocabulary:
   `encoder.int8.onnx`, `decoder.int8.onnx`, `joiner.int8.onnx` and
   `tokens.txt`. The model is an offline transducer, so it needs
   `--model-type=nemo_transducer`; without that flag the runtime loads the model
   twice to discover its type, and the extra load goes into `load_s`.
 
-The run, with the model and the wavs in the phone's work directory: one process
-per wav, in a shell loop, over the sorted glob.
+`<workdir>` is one directory on the phone, under `/data/local/tmp/`, with
+`/data/local/tmp/phone-bench` as the example value, and it is defined once here
+for every use of the name in this section. The build script's own push example
+uses the same place (`adb push ./lib*.so /data/local/tmp`). Do not run the
+binary from `/sdcard/`: Android mounts shared storage `noexec`, so a binary
+there cannot be executed. That is an Android platform rule, not a fact about
+this runtime.
+
+The run, with the model and the wavs in `<workdir>`: one process per wav, in a
+shell loop, over the sorted glob. The whole loop sends **both** of its streams
+to one file on the phone, and `adb pull`s that file afterwards. The redirect
+belongs inside the quoted `adb shell` command, not on the host: the phone, not
+the way `adb` forwards two streams, must decide where each `###` line falls.
 
 ```
-adb shell 'cd <workdir> && for w in wav/*.wav; do
+adb shell 'cd <workdir> && mkdir -p log && for w in wav/*.wav; do
   echo "### $w"
   LD_LIBRARY_PATH=<workdir>/lib <workdir>/bin/sherpa-onnx-offline \
     --model-type=nemo_transducer \
@@ -150,13 +180,26 @@ adb shell 'cd <workdir> && for w in wav/*.wav; do
     --tokens=<workdir>/parakeet-v3-int8/tokens.txt \
     --num-threads=<K> \
     "$w"
-done'
+done > log/<run_id>.log 2>&1'
+
+adb pull <workdir>/log/<run_id>.log
 ```
 
-One repetition is that whole loop, that is 30 processes and 30 model loads. The
-`###` line names the file whose `Elapsed seconds` and RTF follow, which is what
-fills the appendix CSV of §8. Capture stderr to a file so the numbers survive
-the scroll.
+The `log/` directory is created inside that same `adb shell` command, before
+the loop starts. One repetition is that whole loop, that is 30 processes and 30
+model loads. The `###` line names the file whose output follows, which is what
+fills the appendix CSV of §8. Capture stdout and stderr together, in that one
+file, so the numbers and the transcripts survive the scroll and stay matched to
+their file.
+
+The file is parsed **by block**: a block is everything from one `###` line up
+to, not including, the next `###` line, and the last block runs to the end of
+the file. The block holds the `###` line (from the shell, on stdout), the
+stderr lines of the process and its stdout JSON line, and this protocol does
+not state an order of the lines inside a block, because the two streams are
+merged by the phone. A wav that fails to load prints `Failed to read '<file>'`
+and returns `-1` before `Elapsed seconds`, so its block has no timing and no
+transcript.
 
 `<K>` is fixed before the first run and never changed between phones or models,
 because principle 4 of the plan compares CPU numbers at a fixed thread count.
@@ -168,23 +211,22 @@ the model and the wavs. Record the `adb` version too.
 
 ### 3.2 iOS: a runner that does not exist yet
 
-The `ios-swift/` directory at `2.0.3` contains only `SherpaOnnxAsr`, whose
-`Model.swift` and `ViewController.swift` build **only**
-`SherpaOnnxOnlineModelConfig` (streaming models) and read **only** the
-microphone through `AVAudioEngine`. It cannot load `parakeet-v3-int8`, which is
-an offline transducer (a `SherpaOnnxOfflineRecognizer` with
-`sherpaOnnxOfflineTransducerModelConfig`), it has no documented import path for
-wav files, and it prints no timings. There is no iOS equivalent of the
-`android/` simulated-streaming demo to fall back on.
+The `ios-swift/` and `ios-swiftui/` trees at `2.0.3` were both checked, so that
+no directory is skipped. They hold seven sample directories, and this is all
+this protocol claims about them:
 
-The sibling `ios-swiftui/` directory was checked too, so that no directory is
-skipped. `SherpaOnnxAsr` there has the same limits as above (online models,
-microphone only). `SherpaOnnxSubtitle` is the one sample that builds a
-`SherpaOnnxOfflineRecognizer`, but it offers only `whisper` and `paraformer`
-configs, so it cannot load a NeMo transducer either; it takes its audio from
-`PhotosPicker`/`Files` plus a Silero VAD, not from a fixed list of bundled
-wavs; and it prints segments of transcript, not a decode time or an RTF per
-file. Neither sample is a measurement path.
+| Directory | What it builds | Audio input | Prints a decode time |
+|---|---|---|---|
+| `ios-swift/SherpaOnnxAsr` | `SherpaOnnxOnlineModelConfig` (streaming), in `SherpaOnnxAsr/Model.swift` | microphone, `AVAudioEngine` | no |
+| `ios-swiftui/SherpaOnnxAsr` | `sherpaOnnxOnlineRecognizerConfig` (streaming), in `SherpaOnnxAsr/SherpaOnnxViewModel.swift` | microphone, `AVAudioEngine` | no |
+| `ios-swiftui/SherpaOnnx2Pass` | an online first pass plus a `SherpaOnnxOfflineRecognizer` second pass (`SherpaOnnx2Pass/SherpaOnnxViewModel.swift`); `Model.swift` has `paraformer`, `whisper` and `zipformer` offline configs and no `nemo_transducer` | microphone, `AVAudioEngine` | no |
+| `ios-swiftui/SherpaOnnxSubtitle` | `SherpaOnnxOfflineRecognizer` with `whisper` or `paraformer`, plus a Silero VAD (`SherpaOnnxSubtitle/SubtitleViewModel.swift`) | `PhotosPicker` or `fileImporter` (`ContentView.swift`) | no |
+| `ios-swiftui/SherpaOnnxLangID` | spoken language identification (`SherpaOnnxSpokenLanguageIdentificationWrapper`), not speech to text | microphone, `AVAudioEngine` | — |
+| `ios-swiftui/SherpaOnnxTtsLexicon`, `ios-swiftui/SherpaOnnxTtsPhonemize` | text to speech (`SherpaOnnxOfflineTtsWrapper`), not speech to text | — | — |
+
+None of these seven is a measurement path for `parakeet-v3-int8`. This protocol
+makes no claim about directories outside `ios-swift/` and `ios-swiftui/`. iOS is
+`not run` because no runner was built and run, not because none can exist.
 
 So today **iOS is `not run`**, and the row says why. The path to a measurement,
 when it is worth building:
@@ -199,7 +241,7 @@ when it is worth building:
    not from `Documents/`.
 4. Print, per wav, the elapsed decode time, and once the total; compute
    `rtf` as total decode ÷ total audio. That is enough for `decode_s`, `rtf`,
-   and, unlike the Android CLI, per-file times for `rtf_p50` and `rtf_p95`.
+   and, like the Android CLI loop, per-file times for `rtf_p50` and `rtf_p95`.
 
 This runner is not in this repo and was not built. Until one exists, nothing on
 iOS is measured and the CSV has no iOS row with a number in it.
@@ -208,11 +250,11 @@ iOS is measured and the CSV has no iOS row with a number in it.
 
 1. **Same version as the benchmark.** Use the sherpa-onnx version pinned in
    `THIRD_PARTY.md` (`2.0.3`). A build from another tag is a different
-   measurement, so record the tag or the APK version in `tool_version` and keep
-   the row.
+   measurement, so record the tag in `tool_version`, with which build ran (an
+   own build from the tag, or the release's Termux tarball, as in §3.1), and
+   keep the row.
 2. **Write down what the tool was.** Name and version of the binary or the
-   app, the ABI, the thread count, and whether the input was a wav file or the
-   microphone.
+   app, the ABI, the thread count, and the `input` value of §7.
 3. **One model per run.** Do not swap model files underneath a tool between
    runs of the same row; start a new `run_id` instead.
 
@@ -220,7 +262,7 @@ Which confirmed candidates this covers, as of the T03 check:
 
 | Candidate | Kind | Phone path at the time of writing |
 |---|---|---|
-| `parakeet-v3-int8` | STT | **Android:** the `sherpa-onnx-offline` CLI, one process per wav over the 30 wavs, `nemo_transducer`, `arm64-v8a` (§3.1). **iOS:** `not run`; the shipped Swift examples are streaming and microphone only, and the offline runner of §3.2 does not exist yet |
+| `parakeet-v3-int8` | STT | **Android:** the `sherpa-onnx-offline` CLI, one process per wav over the 30 wavs, `nemo_transducer`, `arm64-v8a` (§3.1). **iOS:** `not run`; none of the `ios-swift/` and `ios-swiftui/` samples is a measurement path (§3.2), and the offline runner of §3.2 does not exist yet |
 | `whisper-small-ct2` | STT | `not run`: the pinned file is a CTranslate2 build, and CTranslate2 publishes no Android or iOS runtime package; its documented targets are x86-64 and ARM64 desktop and server CPUs, so there is no confirmed phone artefact for that exact file. A sherpa-onnx ONNX export of the same weights is a different file and would need its own row in `THIRD_PARTY.md` |
 | `kokoro-pt-pf_dora`, `kokoro-pt-pm_alex` | TTS | `not run`: the sherpa-onnx Kokoro build wires English and Chinese, so pt-BR phonemization is not supported there yet (see the note in `THIRD_PARTY.md`) |
 | `piper-pt-faber`, `piper-pt-cadu` | TTS | `not run`: two separate blockers, explained in §4 |
@@ -308,15 +350,19 @@ For one model on one phone:
    recording.
 2. Note which sensor the temperature comes from (see §7) and write it in
    `temp_source`; the same source is used for every reading in this model.
-3. Four runs over the same 30 wavs, in this order: `repetition=cold` (the first
-   one, on a freshly started tool, which is the cold-load data and is not
-   counted among the repetitions) and then `repetition=1`, `2`, `3`. Each run is
-   the §3.1 loop: one process per wav, 30 processes, in sorted order. For each
-   of the four runs separately:
+3. Four runs over the same 30 wavs, in this order: `repetition=cold` and then
+   `repetition=1`, `2`, `3`. `cold` is a **label only**: it is the first of the
+   four passes of that model on that phone, reported apart from `1`–`3`, and
+   this protocol claims no cause for a difference. Every process of the §3.1
+   loop starts fresh, so the label says which pass came first and nothing more;
+   whether it differs from `1`–`3` is a result of the run, which is `not run`
+   today. Each run is the §3.1 loop: one process per wav, 30 processes, in
+   sorted order. For each of the four runs separately:
    1. read the battery percentage and the surface temperature and write them in
       that row's `battery_start_pct` and `start_temp_c`, before the first
       process starts;
-   2. run the 30 wavs and capture stderr;
+   2. run the 30 wavs and capture stdout and stderr together, in that run's one
+      log file (see §3.1);
    3. read the battery percentage and the surface temperature again and write
       them in the same row's `battery_end_pct` and `end_temp_c`, after the last
       process exits.
@@ -356,16 +402,18 @@ CLI a run is one pass of the §3.1 loop, that is, 30 calls of one wav each, so
 decodes a single file, the loop also prints a `Real time factor` per wav, which
 is what `rtf_p50` and `rtf_p95` are taken from.
 
-The `input` column names how the audio reached the tool, and only these three
-modes exist:
+The `input` column names how the audio reached the tool, and it takes one of
+two values, `wav_single` or `realtime_1x`:
 
 - `wav_single`: one file per call, so `batch_size=1`. This is the §3.1 loop and
-  the only mode used on Android. `wav_batch` (one call over many wavs) is the
-  mode this protocol rejects: it pads the batch, which is neither the Colab
-  shape nor safe on the older phone.
+  the only mode used on Android.
 - `realtime_1x`: the audio is fed at 1×, which is the only mode where
   `latency_end_of_audio_s` can mean anything. No phone row uses it today; it
   exists for a future streaming tool.
+
+`wav_batch` (one call over many wavs) is named here only to be rejected: §8
+does not allow it in a row. It pads the batch, which is neither the Colab shape
+nor safe on the older phone.
 
 | Metric | Column | How to get it | If the tool has no number |
 |---|---|---|---|
@@ -407,7 +455,13 @@ Other columns:
 - `wake_word`: `off`, or `on` when a wake word tool exists and was used. The
   Android CLI has none;
 - `mem_source`: where `peak_mem_mb` came from, as named in the metric table;
-- `failures`: files that produced no text, and which ones;
+- `failures`: files that produced no text, and which ones. A block is a failure
+  when it has no line that starts with `{` and contains `"text"`, or when that
+  `"text"` is empty; a `Failed to read '<file>'` block is one case of it.
+  When `failures` is not empty, `n_wavs`, `audio_s`, `decode_s`, `load_s`,
+  `rtf` and the appendix rows count only the blocks that have an
+  `Elapsed seconds` line. §8 gives `n_wavs=30` only for a run where nothing
+  failed;
 - `notes`: anything that differs from this protocol, including a deviation in
   the conditions and the pass count of the battery loop.
 
@@ -433,10 +487,13 @@ Read it by type of row, not by filling every cell:
   and is unsafe on the older phone. `microphone` is **not** a CSV value either:
   §3.1 forbids the microphone check from producing a row, and a microphone row
   has no `audio_s` and cannot be scored.
-- `cold`, `1`, `2`, `3`: `n_wavs=30`, `audio_s`, `decode_s`, `rtf`,
-  `rtf_p50`, `rtf_p95`, `load_s`, `threads` and the battery/temperature fields
-  are filled when the tool gives them; the battery/temperature pair is that
-  row's own start and end reading, per §6 step 3. `loop_minutes` and
+- `cold`, `1`, `2`, `3`: `n_wavs=30` only for a run where nothing failed; when
+  a block failed (see `failures` in §7), `n_wavs` counts only the blocks that
+  have an `Elapsed seconds` line, and so do `audio_s`, `decode_s`, `load_s`,
+  `rtf` and the appendix rows. `audio_s`, `decode_s`, `rtf`, `rtf_p50`,
+  `rtf_p95`, `load_s`, `threads` and the battery/temperature fields are filled
+  when the tool gives them; the battery/temperature pair is that row's own
+  start and end reading, per §6 step 3. `loop_minutes` and
   `battery_pct_per_hour` are `not run`.
 - `battery_loop`: `loop_minutes`, `battery_start_pct`, `battery_end_pct` and
   `battery_pct_per_hour` are filled. `n_wavs` is the total decoded in the
@@ -451,9 +508,11 @@ Read it by type of row, not by filling every cell:
 
 Appendix CSV, filled for every measured run: a second CSV with
 `run_id,utterance_id,audio_s,decode_s,rtf`, one row per wav, taken from the 30
-`### <file>` blocks of the §3.1 loop output. The `rtf_p50` and `rtf_p95` of the
-run row are the percentiles of those 30 `rtf` values. A tool that prints only a
-batch total has no appendix and leaves both cells `not run`.
+`### <file>` blocks of the §3.1 loop output, parsed by block as §3.1 says. Only
+blocks that have an `Elapsed seconds` line get an appendix row; a failed block
+is listed in `failures` instead. The `rtf_p50` and `rtf_p95` of the run row are
+the percentiles of those `rtf` values. A tool that prints only a batch total has
+no appendix and leaves both cells `not run`.
 
 The field names match the Colab result JSONs where the metric is the same
 (`rtf`, `audio_s`), so a table can put the two side by side.
@@ -499,3 +558,7 @@ Until that section is filled, it stays `not run`.
   `not run` in every cell.
 - Three candidate groups have no confirmed phone file today (§3, §4). `not run`
   there is a finding, not an omission.
+- The phone's ONNX Runtime version is recorded on each row, next to the
+  sherpa-onnx version, and this document does not claim it equals the Colab
+  one: an own phone build takes the version its build script downloads, while
+  the Colab runs use the PyPI package pinned in `THIRD_PARTY.md`.
