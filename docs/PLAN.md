@@ -487,6 +487,7 @@ Effort is implementation time. For GPU tasks it is the runner's work; the wall-c
 
 ## T12. Intent list and phrase generator
 
+- **Status:** done, in commit `17696e9`. Re-checked on 2026-11-28 on the local machine: `.venv/bin/python -m pytest -q` (158 passed), `.venv/bin/ruff check .` (clean), and `.venv/bin/python -m pytest -q tests/test_dataset.py` (50 passed). `.venv/bin/python -m hybrid_voice_kit.decision.dataset --out data/decision_v0 --seed 0` wrote 271 train rows and 66 valid rows in 0.09 s (wall clock, `time`), 33,728 bytes in total, and two runs of seed 0 gave byte-identical `train.jsonl`, `valid.jsonl` and `source.json`, the second under a different `PYTHONHASHSEED` in another process. Every row is labelled from the closed list, every intent is in both splits, no template id is in both, and no validation text equals a train text after `normalize_ptbr`. The class shares of train at seed 0 sit between 0.137 (`talk_to_support`) and 0.258 (`other`), and seeds 0–5 stay inside 10–40%. The templates are 19 `set_timer`, 18 `play_music`, 17 `order_status`, 25 `talk_to_support` and 42 `other`, and 16 of the `other` templates are near-misses (`other_01`–`other_16`) about a timer, an alarm, music, a playlist, an order, a delivery or support without asking for the action: 15 of them name one of those words literally, and `other_07` is a genre statement. Importing `decision.dataset` loads none of the nine heavy modules checked.
 - **Goal:** a closed list of generic intents and a reproducible pt-BR training set (B3).
 - **Files:**
   - `src/hybrid_voice_kit/decision/__init__.py`, `src/hybrid_voice_kit/decision/intents.py` (new): the closed list `set_timer`, `play_music`, `order_status`, `talk_to_support`, `other`, in this order (the order is the label index), each with one line of description;
@@ -498,12 +499,12 @@ Effort is implementation time. For GPU tasks it is the runner's work; the wall-c
     - `python -m hybrid_voice_kit.decision.dataset --out data/decision_v0 --seed 0` writes JSONL with `text`, `intent`, `template_id`;
   - `tests/test_dataset.py` (new).
 - **Acceptance:**
-  - [ ] The same seed gives the same files.
-  - [ ] Every label is in the closed list, and every intent is in train and in validation.
-  - [ ] No template id is in both splits, and no validation text equals a train text after `normalize_ptbr`.
-  - [ ] Each class is between 10% and 40% of train.
-  - [ ] The output is under 5 MB, and the run takes seconds on the local machine.
-  - [ ] `.venv/bin/python -m pytest -q` is green.
+  - [x] The same seed gives the same files.
+  - [x] Every label is in the closed list, and every intent is in train and in validation.
+  - [x] No template id is in both splits, and no validation text equals a train text after `normalize_ptbr`.
+  - [x] Each class is between 10% and 40% of train.
+  - [x] The output is under 5 MB, and the run takes seconds on the local machine.
+  - [x] `.venv/bin/python -m pytest -q` is green.
 - **Test command:** `.venv/bin/python -m pytest -q tests/test_dataset.py`
 - **Gate:** none
 - **Depends on:** T01
