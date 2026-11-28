@@ -508,7 +508,13 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
 
 ## T27. Whisper small int8 for sherpa-onnx
 
-- **Status:** not started.
+- **Status:** done in code, and the model itself is `not run`. Ran on 2026-11-28 on the local machine (Linux x86_64, 8 CPUs), on top of `af7af27`:
+  - `.venv/bin/python -m pytest -q tests/test_bench_stt.py`: red before the `bench/stt.py` change, on the four new cases (`test_the_registry_has_the_three_confirmed_stt_ids`, `test_unknown_backend_lists_every_valid_id`, `test_whisper_small_int8_loads_portuguese_on_the_cpu`, `test_whisper_small_int8_names_the_file_that_is_missing`: 4 failed, 19 passed), green after it (25 passed). The red run was taken by reverting only `bench/stt.py` to `af7af27` and restoring it.
+  - `.venv/bin/python -m pytest -q tests/test_colab_scripts.py`: red after the `colab/m2_bench.sh` change and before the `THIRD_PARTY.md` row (`test_every_revision_in_the_colab_scripts_is_in_third_party`: `m2_bench.sh pins 8f3c18b358db4d1f2fc1eae49d75cd20989e4309, which is not in THIRD_PARTY.md`), green after it.
+  - `.venv/bin/python -m pytest -q`: 581 passed (577 before, plus the four new STT cases). `.venv/bin/ruff check .`: clean. `bash -n colab/m2_bench.sh`: passed.
+  - **`not run`:** the model was not downloaded and not run, on this machine (`curl` fetch, the load and a decode are all `not run`), and neither is the phone. The first real numbers of `whisper-small-int8` come from T08b, which runs every id of `BACKENDS`. The `from_whisper` keyword arguments and the `pt` language are checked only against the fake `sherpa_onnx` module of `tests/test_bench_stt.py`, not against sherpa-onnx 2.0.3, which is not installed here.
+  - The licence is closed by the owner's `whisper ok` of 2026-11-28 (the "Owner decisions" table), so the id stays in D3-A and T08.
+  - The CI box below stays open: this tip is not pushed yet.
 - **Goal:** a third STT backend, `whisper-small-int8`, that also has a phone path, so the phone protocol covers a Whisper model and not only Parakeet (B2, D3-A).
 - **Context:**
   - The T11 review found that only `parakeet-v3-int8` runs on the phone. `whisper-small-ct2` is a CTranslate2 build, and CTranslate2 has no mobile runtime (the §3 table of `docs/PHONE_PROTOCOL.md`). D3-A adds the sherpa-onnx int8 export of Whisper small.
@@ -551,15 +557,15 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
   - `docs/PLAN.md`: only the T27 Status line and the boxes below.
 - **Not in scope:** downloading or running the model. T27 has no Colab run; the first real numbers of `whisper-small-int8` come from T08b, which runs every id of `BACKENDS`. Also out: the phone build, and any change to `whisper-small-ct2`.
 - **Acceptance:**
-  - [ ] With the fake module, `load_backend("whisper-small-int8", threads=2, model_dir=<tmp dir with the three files>)` passes `language="pt"`, `task="transcribe"`, `num_threads=2`, `provider="cpu"` and the three paths under that directory. A test asserts it.
-  - [ ] A missing file of the new id raises `FileNotFoundError`, and the error names that file.
-  - [ ] An unknown id lists all three valid ids, in `bench.stt` and in the pipeline CLI (`--stt`); the exact registry set test names all three.
-  - [ ] Importing `bench.stt` and `pipeline.real` still loads no heavy library.
-  - [ ] `THIRD_PARTY.md`, `docs/BENCHMARKS.md` and `docs/PHONE_PROTOCOL.md` have the rows above, with the full revision and the byte size, and no number other than sizes, versions and the 29.5 s limit.
-  - [ ] If `colab/m2_bench.sh` exists, `STT_IDS` names the new id, it downloads the three files at the pinned revision, and `tests/test_colab_scripts.py` is green.
-  - [ ] `.venv/bin/python -m pytest -q` is green and `.venv/bin/ruff check .` is clean.
+  - [x] With the fake module, `load_backend("whisper-small-int8", threads=2, model_dir=<tmp dir with the three files>)` passes `language="pt"`, `task="transcribe"`, `num_threads=2`, `provider="cpu"` and the three paths under that directory. A test asserts it (`test_whisper_small_int8_loads_portuguese_on_the_cpu`).
+  - [x] A missing file of the new id raises `FileNotFoundError`, and the error names that file (`test_whisper_small_int8_names_the_file_that_is_missing`).
+  - [x] An unknown id lists all three valid ids, in `bench.stt` (`test_unknown_backend_lists_every_valid_id`) and in the pipeline CLI (`test_an_unknown_stt_id_lists_the_valid_ones`, and the `--stt` case of `test_the_cli_exits_two_listing_the_valid_ids`); the exact registry set test names all three (`test_the_registry_has_the_three_confirmed_stt_ids`).
+  - [x] Importing `bench.stt` and `pipeline.real` still loads no heavy library (`test_importing_bench_stt_loads_no_heavy_library`, `test_importing_the_module_loads_no_heavy_library`).
+  - [x] `THIRD_PARTY.md`, `docs/BENCHMARKS.md` and `docs/PHONE_PROTOCOL.md` have the rows above, with the full revision and the byte size, and no number other than sizes, versions and the 29.5 s limit.
+  - [x] If `colab/m2_bench.sh` exists, `STT_IDS` names the new id, it downloads the three files at the pinned revision, and `tests/test_colab_scripts.py` is green.
+  - [x] `.venv/bin/python -m pytest -q` is green (581 passed) and `.venv/bin/ruff check .` is clean.
 - **Test command:** `.venv/bin/python -m pytest -q tests/test_bench_stt.py tests/test_pipeline_real.py tests/test_colab_scripts.py`
-- **Gate:** none for the code; the licence call is DONO, and T27 waits for the owner's confirmation of the licence of the export repo and revision.
+- **Gate:** none for the code; the licence call was DONO, and the owner answered `whisper ok` on 2026-11-28.
 - **Depends on:** D3, T06, T11
 
 ## T28. Rewrite the history for D1

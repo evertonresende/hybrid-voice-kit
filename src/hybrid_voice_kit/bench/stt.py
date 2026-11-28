@@ -41,6 +41,7 @@ DEFAULT_MODEL_ROOT = Path("models") / "stt"
 BACKEND_PACKAGES = {
     "parakeet-v3-int8": ("sherpa-onnx", "onnxruntime"),
     "whisper-small-ct2": ("faster-whisper", "ctranslate2"),
+    "whisper-small-int8": ("sherpa-onnx", "onnxruntime"),
 }
 
 BACKEND_FILES = {
@@ -51,6 +52,11 @@ BACKEND_FILES = {
         "tokens.txt",
     ),
     "whisper-small-ct2": ("config.json", "model.bin", "tokenizer.json", "vocabulary.txt"),
+    "whisper-small-int8": (
+        "small-encoder.int8.onnx",
+        "small-decoder.int8.onnx",
+        "small-tokens.txt",
+    ),
 }
 
 
@@ -116,9 +122,42 @@ def _load_parakeet_v3(model_dir, threads):
     return transcribe
 
 
+def _load_whisper_small_int8(model_dir, threads):
+    """Load the sherpa-onnx int8 export of Whisper small, in Portuguese.
+
+    ``from_whisper`` defaults to ``language="en"``, so the language is passed
+    explicitly here. The runtime cuts any wav of 29.5 s or more to its first
+    29.5 s (``max_num_frames`` 3000 in ``offline-recognizer-whisper-impl.h`` at
+    ``v2.0.3``); the same cut applies to the Colab run and to the phone.
+    """
+    _check_model_files(model_dir, BACKEND_FILES["whisper-small-int8"])
+
+    import sherpa_onnx
+
+    recognizer = sherpa_onnx.OfflineRecognizer.from_whisper(
+        encoder=str(model_dir / "small-encoder.int8.onnx"),
+        decoder=str(model_dir / "small-decoder.int8.onnx"),
+        tokens=str(model_dir / "small-tokens.txt"),
+        language="pt",
+        task="transcribe",
+        num_threads=threads,
+        provider="cpu",
+    )
+
+    def transcribe(path):
+        samples, sample_rate = _read_wav_float32(path)
+        stream = recognizer.create_stream()
+        stream.accept_waveform(sample_rate, samples)
+        recognizer.decode_stream(stream)
+        return stream.result.text.strip()
+
+    return transcribe
+
+
 BACKENDS = {
     "parakeet-v3-int8": _load_parakeet_v3,
     "whisper-small-ct2": _load_whisper_small,
+    "whisper-small-int8": _load_whisper_small_int8,
 }
 
 

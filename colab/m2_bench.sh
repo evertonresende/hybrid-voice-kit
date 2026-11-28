@@ -25,6 +25,8 @@ WHISPER_SMALL_REPO="Systran/faster-whisper-small"
 WHISPER_SMALL_REV="536b0662742c02347bc0e980a01041f333bce120"
 PARAKEET_REPO="csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8"
 PARAKEET_REV="ed5d745623472f97cfc2e6c2916ee248798fc5a8"
+WHISPER_INT8_REPO="csukuangfj/sherpa-onnx-whisper-small"
+WHISPER_INT8_REV="8f3c18b358db4d1f2fc1eae49d75cd20989e4309"
 KOKORO_RELEASE="model-files-v1.1"
 PIPER_REPO="rhasspy/piper-voices"
 PIPER_REV="5ec43b186ef915a195d3ddbcfd9916e76c503c3f"
@@ -33,7 +35,7 @@ ASR_REV="06f233fe06e710322aca913c1bc4249a0d71fce1"
 
 # The ids of bench.stt.BACKENDS and bench.tts.VOICES. A new id there must be
 # added here too, and tests/test_colab_scripts.py fails until it is.
-STT_IDS=("parakeet-v3-int8" "whisper-small-ct2")
+STT_IDS=("parakeet-v3-int8" "whisper-small-ct2" "whisper-small-int8")
 TTS_IDS=("kokoro-pt-pf_dora" "kokoro-pt-pm_alex" "piper-pt-faber" "piper-pt-cadu")
 
 usage() {
@@ -87,6 +89,10 @@ setup() {
   for name in encoder.int8.onnx decoder.int8.onnx joiner.int8.onnx tokens.txt; do
     download_hf "$PARAKEET_REPO" "$PARAKEET_REV" "$name" \
       "models/stt/parakeet-v3-int8/$name"
+  done
+  for name in small-encoder.int8.onnx small-decoder.int8.onnx small-tokens.txt; do
+    download_hf "$WHISPER_INT8_REPO" "$WHISPER_INT8_REV" "$name" \
+      "models/stt/whisper-small-int8/$name"
   done
 
   echo "colab/m2_bench.sh: downloading the TTS voices"

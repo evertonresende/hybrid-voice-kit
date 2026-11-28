@@ -340,8 +340,13 @@ def test_an_unknown_wake_backend_lists_the_known_ones():
 
 
 def test_an_unknown_stt_id_lists_the_valid_ones():
-    with pytest.raises(ValueError, match="whisper-small-ct2"):
+    """The third id, ``whisper-small-int8``, must be in the list too (T27)."""
+    with pytest.raises(ValueError) as error:
         real.check_flags("nao-existe", TTS_ID)
+
+    message = str(error.value)
+    for stt_id in ("parakeet-v3-int8", "whisper-small-ct2", "whisper-small-int8"):
+        assert stt_id in message
 
 
 def test_an_unknown_tts_id_lists_the_valid_ones():

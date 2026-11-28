@@ -3,6 +3,7 @@ import json
 import struct
 import subprocess
 import sys
+import types
 import wave
 from pathlib import Path
 
@@ -304,15 +305,87 @@ def test_bad_threads_and_limit_are_rejected():
         stt.run("stub", [], limit=-1, load=_stub_loader({}), clock=FakeClock())
 
 
-def test_the_registry_has_the_two_confirmed_stt_ids():
-    assert set(stt.BACKENDS) == {"parakeet-v3-int8", "whisper-small-ct2"}
+def test_the_registry_has_the_three_confirmed_stt_ids():
+    assert set(stt.BACKENDS) == {
+        "parakeet-v3-int8",
+        "whisper-small-ct2",
+        "whisper-small-int8",
+    }
     assert set(stt.BACKEND_PACKAGES) == set(stt.BACKENDS)
     assert all(callable(loader) for loader in stt.BACKENDS.values())
 
 
-def test_unknown_backend_lists_the_valid_ids():
-    with pytest.raises(ValueError, match="whisper-small-ct2"):
+def test_unknown_backend_lists_every_valid_id():
+    with pytest.raises(ValueError) as error:
         stt.load_backend("no-such-backend")
+
+    message = str(error.value)
+    for backend_id in ("parakeet-v3-int8", "whisper-small-ct2", "whisper-small-int8"):
+        assert backend_id in message
+
+
+class FakeStream:
+    def __init__(self, text):
+        self._text = text
+        self.accepted = None
+        self.result = None
+
+    def accept_waveform(self, sample_rate, samples):
+        self.accepted = (sample_rate, len(samples))
+
+    def decode(self):
+        self.result = type("Result", (), {"text": self._text})()
+
+
+def _install_fake_sherpa_onnx(monkeypatch, text="bom dia"):
+    """A fake ``sherpa_onnx`` that records ``from_whisper`` and decodes a stub."""
+    calls = {}
+    module = types.ModuleType("sherpa_onnx")
+
+    def from_whisper(**kwargs):
+        calls["from_whisper"] = kwargs
+
+        class Recognizer:
+            def create_stream(self):
+                return FakeStream(text)
+
+            def decode_stream(self, stream):
+                stream.decode()
+
+        return Recognizer()
+
+    module.OfflineRecognizer = types.SimpleNamespace(from_whisper=from_whisper)
+    monkeypatch.setitem(sys.modules, "sherpa_onnx", module)
+    return calls
+
+
+def test_whisper_small_int8_loads_portuguese_on_the_cpu(tmp_path, monkeypatch):
+    calls = _install_fake_sherpa_onnx(monkeypatch)
+    for name in stt.BACKEND_FILES["whisper-small-int8"]:
+        (tmp_path / name).write_bytes(b"")
+    audio = tmp_path / "a.wav"
+    write_pcm16_wav(audio, struct.pack("<3h", 0, 16384, -32768))
+
+    transcribe = stt.load_backend("whisper-small-int8", threads=2, model_dir=tmp_path)
+
+    assert calls["from_whisper"] == {
+        "encoder": str(tmp_path / "small-encoder.int8.onnx"),
+        "decoder": str(tmp_path / "small-decoder.int8.onnx"),
+        "tokens": str(tmp_path / "small-tokens.txt"),
+        "language": "pt",
+        "task": "transcribe",
+        "num_threads": 2,
+        "provider": "cpu",
+    }
+    assert transcribe(audio) == "bom dia"
+
+
+def test_whisper_small_int8_names_the_file_that_is_missing(tmp_path):
+    for name in stt.BACKEND_FILES["whisper-small-int8"][1:]:
+        (tmp_path / name).write_bytes(b"")
+
+    with pytest.raises(FileNotFoundError, match="small-encoder.int8.onnx"):
+        stt.load_backend("whisper-small-int8", model_dir=tmp_path)
 
 
 def test_read_wav_float32_gives_samples_between_minus_one_and_one(tmp_path):

@@ -18,6 +18,7 @@ These are the short ids that T06, T07 and T22 use in their registries.
 |---|---|---|
 | `whisper-small-ct2` | STT | Whisper small, CTranslate2 build |
 | `parakeet-v3-int8` | STT | Parakeet TDT 0.6B v3, sherpa-onnx int8 build |
+| `whisper-small-int8` | STT | Whisper small, sherpa-onnx int8 build (the phone path of a Whisper model) |
 | `kokoro-pt-pf_dora` | TTS | Kokoro voice `pf_dora` (pt-BR, female) |
 | `kokoro-pt-pm_alex` | TTS | Kokoro voice `pm_alex` (pt-BR, male) |
 | `piper-pt-faber` | TTS | Piper voice `pt_BR-faber-medium` (male) |
@@ -34,6 +35,7 @@ These are the short ids that T06, T07 and T22 use in their registries.
 | Whisper upstream code and weights | Provenance of the CTranslate2 build | MIT | ✅ | https://github.com/openai/whisper | tag `v20250625` (`31243bad24cc746f07d4c8bfdd2d974872cb1803`), MIT `LICENSE` | 2026-11-28 |
 | Parakeet TDT 0.6B v3, sherpa-onnx int8 export | STT `parakeet-v3-int8` | CC BY 4.0 | ✅ attribution required | https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8 | `ed5d745623472f97cfc2e6c2916ee248798fc5a8` | 2026-11-28 |
 | Parakeet TDT 0.6B v3 upstream | Provenance of the int8 export | CC BY 4.0 | ✅ attribution required | https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3 | `541d1f99c6b0c3cd0b11a95167540bb8edefd82b` | 2026-11-28 |
+| Whisper small, sherpa-onnx int8 export | STT `whisper-small-int8` | MIT, from the upstream Whisper small weights; the export repo has no licence file of its own (no `license` in its `cardData`, `README.md` 404 at that revision) | ✅ (owner, 2026-11-28: `whisper ok`) | https://huggingface.co/csukuangfj/sherpa-onnx-whisper-small | `8f3c18b358db4d1f2fc1eae49d75cd20989e4309` | 2026-11-28 |
 | Kokoro-82M v1.0 weights | TTS `kokoro-pt-pf_dora`, `kokoro-pt-pm_alex` | Apache-2.0 | ✅ | https://huggingface.co/hexgrad/Kokoro-82M | `f3ff3571791e39611d31c381e3a41a3af07b4987` | 2026-11-28 |
 | Kokoro v1.0 ONNX bundle | TTS runtime files: `kokoro-v1.0.onnx` + `voices-v1.0.bin` | Apache-2.0 (conversion of the Kokoro-82M weights) | ✅ | https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.1 | tag `model-files-v1.1` | 2026-11-28 |
 | Kokoro voice `pf_dora` | TTS `kokoro-pt-pf_dora` | Apache-2.0 | ✅ | https://huggingface.co/hexgrad/Kokoro-82M/blob/main/voices/pf_dora.pt | `f3ff3571791e39611d31c381e3a41a3af07b4987` | 2026-11-28 |
@@ -64,7 +66,7 @@ Training data, where the source states it:
 
 | What | Used for | Licence | Commercial use | Source link | Exact version or revision | Date checked |
 |---|---|---|---|---|---|---|
-| sherpa-onnx | STT `parakeet-v3-int8`; on-device runtime | Apache-2.0 | ✅ | https://github.com/k2-fsa/sherpa-onnx | 2.0.3 (PyPI) | 2026-11-28 |
+| sherpa-onnx | STT `parakeet-v3-int8`, STT `whisper-small-int8`; on-device runtime | Apache-2.0 | ✅ | https://github.com/k2-fsa/sherpa-onnx | 2.0.3 (PyPI) | 2026-11-28 |
 | ONNX Runtime | sherpa-onnx, kokoro-onnx, Piper | MIT | ✅ | https://pypi.org/project/onnxruntime/1.32.0/ | 1.32.0 (PyPI); 1.28.2 for `onnxruntime-android`, which `build-android-arm64-v8a.sh` downloads for an own phone build | 2026-11-28 |
 | CTranslate2 | STT `whisper-small-ct2` | MIT | ✅ | https://github.com/OpenNMT/CTranslate2 | 4.9.1 (PyPI) | 2026-11-28 |
 | faster-whisper | STT `whisper-small-ct2` | MIT | ✅ | https://github.com/SYSTRAN/faster-whisper | 1.2.1 (PyPI) | 2026-11-28 |
@@ -127,6 +129,12 @@ of the package and are not shipped in this repository.
 - **ONNX Runtime source link.** The GitHub repository returned HTTP 404 on
   2026-11-28, so the row links to the PyPI 1.32.0 page, which states the MIT
   licence.
+- **Whisper small int8 export.** `csukuangfj/sherpa-onnx-whisper-small` is an
+  ONNX int8 export of the Whisper small weights, so the licence of the weights
+  is the upstream MIT one. The export repo itself declares nothing: its
+  `cardData` has no `license` key and its `README.md` is absent at the pinned
+  revision, which is why the owner had to make the call. The owner accepted it
+  on 2026-11-28 (`whisper ok`). The fp32 files of the same repo are not used.
 - **Whisper large-v3 licence wording.** The plan said MIT; the Hugging Face
   model card says Apache-2.0, while the upstream repository is MIT. Both are
   permissive, so this does not change the decision.

@@ -12,6 +12,7 @@ The confirmed candidates and their licences are in [THIRD_PARTY.md](../THIRD_PAR
 |---|---|---|---|
 | `whisper-small-ct2` | `Systran/faster-whisper-small` at `536b066`: `config.json`, `model.bin`, `tokenizer.json`, `vocabulary.txt` | 486,212,372 B (463.7 MiB) | faster-whisper 1.2.1, CTranslate2 4.9.1 |
 | `parakeet-v3-int8` | `csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8` at `ed5d745`: `encoder.int8.onnx`, `decoder.int8.onnx`, `joiner.int8.onnx`, `tokens.txt` | 670,576,784 B (639.5 MiB) | sherpa-onnx 2.0.3, ONNX Runtime 1.32.0 |
+| `whisper-small-int8` | `csukuangfj/sherpa-onnx-whisper-small` at `8f3c18b`: `small-encoder.int8.onnx`, `small-decoder.int8.onnx`, `small-tokens.txt` | 375,485,327 B (358.1 MiB) | sherpa-onnx 2.0.3, ONNX Runtime 1.32.0 |
 
 ### Results
 
@@ -19,6 +20,7 @@ The confirmed candidates and their licences are in [THIRD_PARTY.md](../THIRD_PAR
 |---|---|---|---|---|---|---|---|
 | `whisper-small-ct2` | not run | not run | not run | not run | not run | not run | not run |
 | `parakeet-v3-int8` | not run | not run | not run | not run | not run | not run | not run |
+| `whisper-small-int8` | not run | not run | not run | not run | not run | not run | not run |
 
 ## Text to speech
 
@@ -63,4 +65,8 @@ not run. The reference pipeline is built in T18 to T23.
   Colab CPU is not a phone CPU.
 - FLEURS is read speech, not app utterances.
 - No phone measurement exists yet.
+- `whisper-small-int8` decodes at most 29.5 s of a wav: the sherpa-onnx build
+  cuts a longer wav to its first 2950 frames of 10 ms (`max_num_frames` 3000 in
+  `offline-recognizer-whisper-impl.h` at `v2.0.3`). Any utterance that long is
+  scored on its first 29.5 s, on Colab and on the phone alike.
 - A failed backend is reported as it is; results are not tuned away.

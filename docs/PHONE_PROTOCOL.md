@@ -154,6 +154,13 @@ Getting it onto the phone:
   `tokens.txt`. The model is an offline transducer, so it needs
   `--model-type=nemo_transducer`; without that flag the runtime loads the model
   twice to discover its type, and the extra load goes into `load_s`.
+- The `whisper-small-int8` package is also three files:
+  `small-encoder.int8.onnx`, `small-decoder.int8.onnx` and `small-tokens.txt`.
+  It is an offline Whisper model, so the flags are `--whisper-encoder`,
+  `--whisper-decoder`, `--tokens`, `--whisper-language=pt` and
+  `--whisper-task=transcribe`; there is no `--model-type` for it. Leaving
+  `--whisper-language` out falls back to English. The flag names come from
+  `sherpa-onnx/csrc/offline-whisper-model-config.cc` at `v2.0.3`.
 
 `<workdir>` is one directory on the phone, under `/data/local/tmp/`, with
 `/data/local/tmp/phone-bench` as the example value, and it is defined once here
@@ -263,7 +270,8 @@ Which confirmed candidates this covers, as of the T03 check:
 | Candidate | Kind | Phone path at the time of writing |
 |---|---|---|
 | `parakeet-v3-int8` | STT | **Android:** the `sherpa-onnx-offline` CLI, one process per wav over the 30 wavs, `nemo_transducer`, `arm64-v8a` (§3.1). **iOS:** `not run`; none of the `ios-swift/` and `ios-swiftui/` samples is a measurement path (§3.2), and the offline runner of §3.2 does not exist yet |
-| `whisper-small-ct2` | STT | `not run`: the pinned file is a CTranslate2 build, and CTranslate2 publishes no Android or iOS runtime package; its documented targets are x86-64 and ARM64 desktop and server CPUs, so there is no confirmed phone artefact for that exact file. A sherpa-onnx ONNX export of the same weights is a different file and would need its own row in `THIRD_PARTY.md` |
+| `whisper-small-int8` | STT | **Android:** the `sherpa-onnx-offline` CLI, one process per wav as in §3.1, with `--whisper-encoder`, `--whisper-decoder`, `--tokens`, `--whisper-language=pt`, `--whisper-task=transcribe` and `--num-threads`, `arm64-v8a`. **iOS:** `not run`, for the same reason as `parakeet-v3-int8` |
+| `whisper-small-ct2` | STT | `not run`: the pinned file is a CTranslate2 build, and CTranslate2 publishes no Android or iOS runtime package; its documented targets are x86-64 and ARM64 desktop and server CPUs, so there is no confirmed phone artefact for that exact file. A sherpa-onnx ONNX export of the same weights is a different file and has its own row above (`whisper-small-int8`) |
 | `kokoro-pt-pf_dora`, `kokoro-pt-pm_alex` | TTS | `not run`: the sherpa-onnx Kokoro build wires English and Chinese, so pt-BR phonemization is not supported there yet (see the note in `THIRD_PARTY.md`) |
 | `piper-pt-faber`, `piper-pt-cadu` | TTS | `not run`: two separate blockers, explained in §4 |
 
@@ -293,6 +301,15 @@ The same fixed sample as the Colab runs:
 
 The wavs are **never** committed. `data/` is in `.gitignore`, and the sample
 ids are already the only part that goes into git.
+
+The 29.5 s cut applies to `whisper-small-int8` and to every wav of this sample
+on it: the sherpa-onnx runtime cuts a wav with `num_frames >= 2950` frames of
+10 ms to its first 2950 frames, and logs "Only waves less than 30 seconds are
+supported" (`max_num_frames` 3000 in `offline-recognizer-whisper-impl.h` at
+`v2.0.3`). The 200-utterance sample has 1 utterance at or over 29.5 s and the
+longest is 29.64 s, while the first 30 ids, the phone material, have none. So
+no phone row of this sample loses audio to the cut, and a longer wav would be
+scored on its first 29.5 s. The other two STT ids have no such cut.
 
 ### Why the Piper voices are `not run` on the phone
 
