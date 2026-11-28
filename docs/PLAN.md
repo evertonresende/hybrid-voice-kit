@@ -361,7 +361,7 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
 
 ## T02. Light test workflow in CI
 
-- **Status:** done, in commit `3bdd2c1`. Re-checked on 2026-11-28: `.venv/bin/python -m pytest -q` (2 passed), `.venv/bin/ruff check .` (clean), and run `46088985356` of `tests.yml` finished `success` on `3bdd2c1` for both `tests (3.11)` and `tests (3.13)`, with `headSha` equal to `git rev-parse origin/main`.
+- **Status:** done, in commit `3bdd2c1`. Re-checked on 2026-11-28: `.venv/bin/python -m pytest -q` (2 passed), `.venv/bin/ruff check .` (clean), and run `46088985356` of `tests.yml` finished `success` on `3bdd2c1` for both `tests (3.11)` and `tests (3.13)`, with `headSha` equal to `git rev-parse origin/main`. Run `46088985356` ran before the D1 rewrite (T28), on the pre-rewrite SHA of that commit; the CI run on the rewritten tip is in the T28 Status.
 - **Goal:** the tests and the lint run on every push to `main` and on every pull request (B1).
 - **Files:** `.github/workflows/tests.yml` (new).
 - **Acceptance:**
@@ -540,7 +540,7 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
 
 ## T28. Rewrite the history for D1
 
-- **Status:** not started.
+- **Status:** local steps done, push pending. Steps 1–6 ran on 2026-11-28 on the local machine, at `55f873b`: `LEASE` `55f873b308def4f2f124ea1ab65e572752885831`, `REWRITTEN` `73cbdde4a77c9e362e4dcf1ee33147ade3b30482`, and the SHA commit `22079455bc249af013a706318047073ab5b78c39`; 95 commits before the rewrite, 94 after it, and 95 again at HEAD with the SHA commit. Step 1 gave `no-old-backup`, `both-set`, `9` and `1`; step 3 gave `same-tip-tree`; step 4 gave a 94-line map, seven `0` lines and `same-identities`; step 5 gave `only-shas`, and the SHA commit equals the output of `d1-plan-shas.py` byte for byte, while `git diff --stat refs/original/refs/heads/main main` lists only `docs/PLAN.md`. The Reviewer's APPROVED, the force-push, the CI run and the old-SHA call are pending.
 - **Goal:** the history of `main`, on GitHub too, holds neither the footer of the first commit (D1) nor the old example that `6716c19` replaced in `tests/test_llm.py` and that T20 replaced in the T20 text of this plan (B6). Everything else stays byte for byte: every tree apart from that example, and the author and committer lines (names, e-mails, dates) of every commit.
 - **Why now:** every Colab run records its SHA (principle 3), and every SHA changes here. So T28 runs before T08b, T09b, T16b and T23b. The SHAs of this section are the pre-rewrite ones, on purpose; step 5 does not map them.
 - **Facts.** Checked on the local machine on 2026-11-28, at `55f873b`: 94 commits, linear, no merge, no empty commit.
@@ -727,8 +727,8 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
     - with commits of its own, it moves them with `git rebase --onto origin/main <its old origin/main> <branch>`.
   - Today `git worktree list` shows only the main checkout.
 - **Acceptance:**
-  - [ ] Steps 1–4 print `both-set`, `9`, `1`, `same-tip-tree`, seven `0` lines and `same-identities`. `d1-check.py` passes every pair, and the map has one line fewer than the old count.
-  - [ ] The SHA commit equals the output of `d1-plan-shas.py`. `git diff --stat refs/original/refs/heads/main main` lists only `docs/PLAN.md`.
+  - [x] Steps 1–4 print `both-set`, `9`, `1`, `same-tip-tree`, seven `0` lines and `same-identities`. `d1-check.py` passes every pair, and the map has one line fewer than the old count.
+  - [x] The SHA commit equals the output of `d1-plan-shas.py`. `git diff --stat refs/original/refs/heads/main main` lists only `docs/PLAN.md`.
   - [ ] The Reviewer reported APPROVED before the push.
   - [ ] The push used `--force-with-lease=main:<LEASE>`. Afterwards `git ls-remote origin` shows only `HEAD` and `refs/heads/main`, both at the new tip.
   - [ ] The CI run on the new tip is `success`, and its `headSha` equals `git rev-parse origin/main`.
