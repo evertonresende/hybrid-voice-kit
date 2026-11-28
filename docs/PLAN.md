@@ -304,7 +304,7 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
 | Defaults | accepted, including the licence of the base model Qwen2.5-0.5B-Instruct (Apache-2.0, row in `THIRD_PARTY.md`) | T16, T17, T24 |
 | GPL | accepted only in the benchmark, for `piper-tts`, `espeak-ng`, `phonemizer` and `espeakng-loader` | T09, T23, T24 |
 | `whisper ok` (2026-11-28) | the licence of the T27 export repo `csukuangfj/sherpa-onnx-whisper-small` at `8f3c18b358db4d1f2fc1eae49d75cd20989e4309` is accepted: the repo has no licence file of its own, and the weights are the upstream Whisper small weights, MIT | T27, T08, T24 |
-| `GPL T23 ok` (2026-11-28) | the GPL approval of the row above also covers the T23 measurement, not only T09: T23 may use a Kokoro or a Piper voice, and nothing that ships bundles them | T23, T24 |
+| `GPL T23 ok` (2026-11-28) | the `GPL` row above ("accepted only in the benchmark, for `piper-tts`, `espeak-ng`, `phonemizer` and `espeakng-loader`") also covers the T23 measurement, not only T09: T23 may use a Kokoro or a Piper voice, and nothing that ships bundles them | T23, T24 |
 | `sem suporte GitHub` (2026-11-28) | no GitHub Support ticket, for now, to purge the old pre-rewrite SHAs that T28 step 9 still serves. The case is recorded in T25 as an owner item | T25 |
 
 ## D1. Decide on the footer of the first commit
