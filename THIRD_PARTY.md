@@ -1,0 +1,107 @@
+# Third-party licences (round 1)
+
+Checked on 2026-11-28 against the source links below. No model, voice or dataset
+was downloaded for this check: the sizes come from the repository file metadata.
+
+Rule: non-commercial, research-only or unclear is not used. Copyleft is marked
+⚠️, with a note on whether it would ship on the phone.
+
+Legend: ✅ commercial use allowed · ⚠️ allowed with a copyleft or attribution
+condition · ❌ not used.
+
+## Backend ids
+
+These are the short ids that T06, T07 and T22 use in their registries.
+
+| Id | Kind | What |
+|---|---|---|
+| `whisper-small-ct2` | STT | Whisper small, CTranslate2 build |
+| `parakeet-v3-int8` | STT | Parakeet TDT 0.6B v3, sherpa-onnx int8 build |
+| `kokoro-pt-pf_dora` | TTS | Kokoro voice `pf_dora` (pt-BR, female) |
+| `kokoro-pt-pm_alex` | TTS | Kokoro voice `pm_alex` (pt-BR, male) |
+| `piper-pt-faber` | TTS | Piper voice `pt_BR-faber-medium` (male) |
+| `piper-pt-cadu` | TTS | Piper voice `pt_BR-cadu-medium` (male) |
+| `whisper-large-v3` | Reference ASR | Score phase of the TTS benchmark only, on the GPU |
+| `silero-vad` | VAD | Voice activity detection |
+| `qwen2.5-0.5b-instruct` | Decision backbone | Frozen backbone for the decision head |
+
+## Models, voices and datasets
+
+| What | Used for | Licence | Commercial use | Source link | Exact version or revision | Date checked |
+|---|---|---|---|---|---|---|
+| Whisper small weights | STT `whisper-small-ct2` | MIT | ✅ | https://huggingface.co/Systran/faster-whisper-small | `536b0662742c02347bc0e980a01041f333bce120` | 2026-11-28 |
+| Whisper upstream code and weights | Provenance of the CTranslate2 build | MIT | ✅ | https://github.com/openai/whisper | `main` (MIT `LICENSE`) | 2026-11-28 |
+| Parakeet TDT 0.6B v3, sherpa-onnx int8 export | STT `parakeet-v3-int8` | CC BY 4.0 | ✅ attribution required | https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8 | `ed5d745623472f97cfc2e6c2916ee248798fc5a8` | 2026-11-28 |
+| Parakeet TDT 0.6B v3 upstream | Provenance of the int8 export | CC BY 4.0 | ✅ attribution required | https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3 | `541d1f99c6b0c3cd0b11a95167540bb8edefd82b` | 2026-11-28 |
+| Kokoro-82M v1.0 weights | TTS `kokoro-pt-pf_dora`, `kokoro-pt-pm_alex` | Apache-2.0 | ✅ | https://huggingface.co/hexgrad/Kokoro-82M | `f3ff3571791e39611d31c381e3a41a3af07b4987` | 2026-11-28 |
+| Kokoro v1.0 ONNX bundle | TTS runtime files: `kokoro-v1.0.onnx` + `voices-v1.0.bin` | Apache-2.0 (conversion of the Kokoro-82M weights) | ✅ | https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.1 | tag `model-files-v1.1` | 2026-11-28 |
+| Kokoro voice `pf_dora` | TTS `kokoro-pt-pf_dora` | Apache-2.0 | ✅ | https://huggingface.co/hexgrad/Kokoro-82M/blob/main/voices/pf_dora.pt | `f3ff3571791e39611d31c381e3a41a3af07b4987` | 2026-11-28 |
+| Kokoro voice `pm_alex` | TTS `kokoro-pt-pm_alex` | Apache-2.0 | ✅ | https://huggingface.co/hexgrad/Kokoro-82M/blob/main/voices/pm_alex.pt | `f3ff3571791e39611d31c381e3a41a3af07b4987` | 2026-11-28 |
+| Piper voice `pt_BR-faber-medium` | TTS `piper-pt-faber` | Piper voice repo MIT; dataset CC0; base voice from Hi-Fi TTS (CC BY 4.0) | ✅ attribution required for the Hi-Fi TTS base | https://huggingface.co/rhasspy/piper-voices/blob/main/pt/pt_BR/faber/medium/MODEL_CARD | `5ec43b186ef915a195d3ddbcfd9916e76c503c3f` | 2026-11-28 |
+| Piper voice `pt_BR-cadu-medium` | TTS `piper-pt-cadu` | Piper voice repo MIT; dataset CC0; base voice `rdh` (CC0) | ✅ | https://huggingface.co/rhasspy/piper-voices/blob/main/pt/pt_BR/cadu/medium/MODEL_CARD | `5ec43b186ef915a195d3ddbcfd9916e76c503c3f` | 2026-11-28 |
+| Whisper large-v3 weights | Reference ASR `whisper-large-v3` (GPU, score phase only) | Apache-2.0 on the model card; upstream repository MIT | ✅ | https://huggingface.co/openai/whisper-large-v3 | `06f233fe06e710322aca913c1bc4249a0d71fce1` | 2026-11-28 |
+| Qwen2.5-0.5B-Instruct weights | Decision backbone `qwen2.5-0.5b-instruct` | Apache-2.0 | ✅ | https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct | `7ae557604adf67be50417f59c2c2f167def9a775` | 2026-11-28 |
+| Silero VAD | VAD `silero-vad` | MIT | ✅ | https://github.com/snakers4/silero-vad | 6.3 (PyPI) | 2026-11-28 |
+| FLEURS `pt_br` | Benchmark dataset | CC BY 4.0 | ✅ attribution required | https://huggingface.co/datasets/google/fleurs | `70bb2e84b976b7e960aa89f1c648e09c59f894dd` | 2026-11-28 |
+
+Training data, where the source states it:
+
+- Kokoro v1.0 is trained only on permissive or non-copyrighted audio (public
+  domain, Apache/MIT, or synthetic audio from closed providers). The card lists
+  the CC BY audio it used: Koniwa `tnc` (CC BY 3.0) and SIWIS (CC BY 4.0).
+- The Piper `faber` voice is fine-tuned from a Hi-Fi TTS voice (CC BY 4.0). The
+  `cadu` voice is fine-tuned from the `rdh` voice, whose dataset is CC0.
+- Parakeet v3 is trained on NVIDIA Granary and `nemo/asr-set-3.0`; the released
+  weights are marked CC BY 4.0.
+- Whisper and Qwen publish the weights under permissive licences; the exact
+  training-data licences are not restated on those cards.
+
+## Runtimes and phonemizers
+
+| What | Used for | Licence | Commercial use | Source link | Exact version or revision | Date checked |
+|---|---|---|---|---|---|---|
+| sherpa-onnx | STT `parakeet-v3-int8`; on-device runtime | Apache-2.0 | ✅ | https://github.com/k2-fsa/sherpa-onnx | 2.0.3 (PyPI) | 2026-11-28 |
+| ONNX Runtime | sherpa-onnx, kokoro-onnx, Piper | MIT | ✅ | https://github.com/microsoft/onnxruntime | 1.32.0 (PyPI) | 2026-11-28 |
+| CTranslate2 | STT `whisper-small-ct2` | MIT | ✅ | https://github.com/OpenNMT/CTranslate2 | 4.9.1 (PyPI) | 2026-11-28 |
+| faster-whisper | STT `whisper-small-ct2` | MIT | ✅ | https://github.com/SYSTRAN/faster-whisper | 1.2.1 (PyPI) | 2026-11-28 |
+| transformers | Decision backbone, reference ASR | Apache-2.0 | ✅ | https://github.com/huggingface/transformers | 5.24.1 (PyPI) | 2026-11-28 |
+| PyTorch | Decision backbone, reference ASR | BSD-3-Clause | ✅ | https://github.com/pytorch/pytorch | 2.15.0 (PyPI) | 2026-11-28 |
+| kokoro-onnx | TTS `kokoro-pt-pf_dora`, `kokoro-pt-pm_alex` | MIT | ✅ | https://github.com/thewh1teagle/kokoro-onnx | 0.6.1 (PyPI) | 2026-11-28 |
+| misaki | Kokoro G2P, with the espeak-ng fallback | Apache-2.0 | ✅ | https://github.com/hexgrad/misaki | 0.9.4 (PyPI) | 2026-11-28 |
+| kokoro | Kokoro PyTorch runtime | Apache-2.0 | ✅ (not used: requires Python < 3.13) | https://github.com/hexgrad/kokoro | 0.9.4 (PyPI) | 2026-11-28 |
+| piper-tts | TTS `piper-pt-faber`, `piper-pt-cadu` | GPL-3.0-or-later | ⚠️ copyleft | https://github.com/OHF-Voice/piper1-gpl | 1.8.0 (PyPI) | 2026-11-28 |
+| espeak-ng | Phonemizer for Kokoro and Piper | GPL-3.0 | ⚠️ copyleft | https://github.com/espeak-ng/espeak-ng | 1.52.0 | 2026-11-28 |
+| numpy | Package dependency | BSD-3-Clause | ✅ | https://github.com/numpy/numpy | 2.5.5 (local `.venv`) | 2026-11-28 |
+| pytest | Tests | MIT | ✅ | https://github.com/pytest-dev/pytest | 9.2.0 (local `.venv`) | 2026-11-28 |
+| ruff | Lint | MIT | ✅ | https://github.com/astral-sh/ruff | 0.17.6 (local `.venv`) | 2026-11-28 |
+| CPython | Interpreter | PSF-2.0 | ✅ | https://github.com/python/cpython | 3.11 to 3.13 | 2026-11-28 |
+
+## Notes
+
+- **Phone shipping and copyleft.** `piper-tts` and `espeak-ng` are GPL. They are
+  used to produce benchmark audio and to phonemize on the Colab machine; they
+  are not linked into the phone app. A proprietary app must not bundle them. On
+  the phone, prefer sherpa-onnx (Apache-2.0) and a permissive pt-BR G2P, or
+  accept the GPL terms for the whole app.
+- **Kokoro on the phone.** The sherpa-onnx Kokoro v1.0 page says that build only
+  wires English and Chinese, so pt-BR phonemization there is not supported out
+  of the box. The Python benchmark uses `kokoro-onnx` with
+  `misaki.espeak.EspeakG2P(language="pt-br")` and `lang="pt-br"`. The ONNX
+  graph itself is a normal ONNX Runtime model, so the same file can run on a
+  phone CPU with an existing mobile runtime.
+- **`kokoro` vs `kokoro-onnx`.** The `kokoro` PyPI package declares
+  `requires-python < 3.13`; the Colab runtime uses 3.13. `kokoro-onnx` supports
+  3.10–3.13 and is the pinned benchmark runtime.
+- **Parakeet scope.** v3 is multilingual and lists `pt`, but its published
+  results are European Portuguese. pt-BR quality is not established here; T08
+  measures it and the result stands as measured.
+- **Whisper large-v3 licence wording.** The plan said MIT; the Hugging Face
+  model card says Apache-2.0, while the upstream repository is MIT. Both are
+  permissive, so this does not change the decision.
+- **Wake word.** Not covered by T03. D2 is the owner decision on the model, and
+  the shared feature models were already marked unclear in the M1 trainer. No
+  wake word model is downloaded or confirmed here. If D2 chooses option 1,
+  T24 adds the row with its ⚠️ note.
+- **Not used.** The Piper `pt_BR-edresson-low` voice is an available alternate
+  (dataset CC BY 4.0) but is not in the registry: the four voices above already
+  cover two engines.
