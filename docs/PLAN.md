@@ -306,6 +306,7 @@ Effort is implementation time. For GPU tasks it is the runner's work; the wall-c
 
 ## T05. FLEURS `pt_br` sample and manifest
 
+- **Status:** done, in commit `bcd6caf`. Re-checked on 2026-11-28: `.venv/bin/python -m pytest -q` (49 passed), `.venv/bin/ruff check .` (clean), `pick_sample` gave the same ids for the same seed whatever the input order and raised `ValueError` when `n` was bigger than the list, a written manifest read back equal to its rows, `read_transcripts` rejected a short row and a duplicate id, and kept a quoted transcription whole, and importing `bench.fleurs` loaded none of the 13 heavy modules checked. The download path runs offline in the tests against a synthetic TSV and a synthetic `.tar.gz` in memory: `download` and `main` write `audio/<id>.wav` (16 kHz mono 16-bit), `manifest.jsonl`, `ids.txt` and a `source.json` with the pinned revision; a sampled member missing from the archive raises `RuntimeError`; and an empty sample never opens the archive. `download` against the real dataset was not run: the `test` archive is not measured here, and the download runs on Colab in T08.
 - **Goal:** every benchmark uses the same fixed sample of the test split (B2).
 - **Files:**
   - `src/hybrid_voice_kit/bench/__init__.py`, `src/hybrid_voice_kit/bench/fleurs.py` (new):
@@ -315,10 +316,10 @@ Effort is implementation time. For GPU tasks it is the runner's work; the wall-c
   - `tests/test_fleurs.py` (new).
 - **Note:** recent `datasets` versions no longer run loading scripts. Use the Parquet export or the original archive, and pin the revision.
 - **Acceptance:**
-  - [ ] `pick_sample` gives the same ids for the same seed, a subset of the input, and a clear error when `n` is bigger than the list.
-  - [ ] Manifest write then read gives the same rows.
-  - [ ] Importing `bench.fleurs` loads no heavy library; the download code is only run on Colab (T08).
-  - [ ] `.venv/bin/python -m pytest -q` is green.
+  - [x] `pick_sample` gives the same ids for the same seed, a subset of the input, and a clear error when `n` is bigger than the list.
+  - [x] Manifest write then read gives the same rows.
+  - [x] Importing `bench.fleurs` loads no heavy library; the download code is only run on Colab (T08).
+  - [x] `.venv/bin/python -m pytest -q` is green.
 - **Test command:** `.venv/bin/python -m pytest -q tests/test_fleurs.py`
 - **Gate:** none
 - **Depends on:** T01, T03
