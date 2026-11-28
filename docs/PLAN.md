@@ -1959,3 +1959,218 @@ No finding becomes a new task, and none stays out.
   - what gates the push: the approval of this round and of the T27 review (each edit is reviewed before its push, "Execution order"), then green CI on the pushed tip, which M2 needs (T08b, "Before the session");
   - what changes nothing that M2 runs: R1–R9. R1–R4 are comments and docstrings, R5–R7 and R9 touch M3 files and their Status, and R8 is a Status. This round lands them before the push so that one push carries them.
 - **Re-check rule of the plan fix.** The final review (`98815ea..c65d58d`) blocked on two lines of this plan: the last sentence of the T08b hand-over, and the parenthesis about the red test in the round-2 paragraph of the T17 Status. The `docs(plan)` commit right after `c65d58d` fixes them and adds this bullet. The reviewer reads only the lines of that commit, against those two findings: the T08b line against `stt.py` and `tts.py`, the T17 line against `git show 5773d0d` and `git show 0a7e3be`. A finding blocks only when a line of that commit is false against that source or leaves its finding open. Anything else is a note for the orchestrator.
+
+## Round 4 of T27
+
+- **Why.** The round-3 review of T27 (2026-11-28, on `98815ea`) returned CHANGES with three blocking findings and two notes: four on text and one on a test. It found no bug in the backend or in the Colab script of T27, and it found the three owner decisions recorded with the meaning the owner gave. This round is the replan: one closed list, then a final review by the rule below.
+- **Base.** Before pasting this section, the implementer runs `BASE=$(git rev-parse HEAD)` and keeps the value: it is the tip this round starts from. This section goes at the end of `docs/PLAN.md`, after "Round 4 of F-03, T16c and T17", in one `docs(plan)` commit, called `<plan>` below. Then R1–R5, in order.
+
+| Finding of round 3 | Decision | Why | Where |
+|---|---|---|---|
+| 1, the encoder tensor stated as at most 2950 frames | in | the runtime copies at most 2950 frames of the audio into a tensor of up to 3000 frames (Facts) | R2 |
+| 2, the whole-file note of §7, and "changes no column" in §4 | in | `rtf_p50` and `rtf_p95` come from the per-file RTFs, and the cut can change the time that `decode_s` measures. So the notes define only `audio_s`, `decode_s` and `rtf`, and make no claim about the other columns | R1 (§4), R2 (§7) |
+| 3, the extension put in the `sherpa-onnx-core` wheel | in | the extension is in the `sherpa-onnx` wheel, and the library is in the `sherpa-onnx-core` wheel (Facts) | R3 |
+| note, the T27 Status points to a CI box that T27 does not have | in | the T27 Acceptance has no CI box; CI is checked by order 8 of "Execution order" and by T08b "Before the session" | R5 |
+| note, the fake stream decodes without `accept_waveform` | in, red before green | a loader without that call passed the test of `82e1656` (Facts) | R4 (test), R5 (Status) |
+
+No finding of round 3 becomes a new task, and none stays out. The planner also searched the snapshot for the same claims in other places. These four hits stay out, and this round changes none of their lines:
+
+- `docs/BENCHMARKS.md`, Limits: "`audio_s`, `decode_s` and `rtf` also use the whole file (§7)". It speaks only of those three columns, which is the form that finding 2 asks for, and §7 stays true for it after R2.
+- `bench/stt.py`, the docstring of `_load_whisper_small_int8`: "cuts any wav of 29.5 s or more to its first 29.5 s". This is true of the audio frames the runtime keeps, and the docstring says nothing about the tensor.
+- The round-2 bullet of the T27 Status and `docs/BENCHMARKS.md`: "the `sherpa-onnx==2.0.3` cp313 Linux wheels". The plural is loose, because the `sherpa-onnx-core` wheel is `py3-none` (Facts below), but `docs/BENCHMARKS.md` names each wheel file in the next lines. It goes to the orchestrator as a note.
+- The T27 "Files" bullet for `docs/PHONE_PROTOCOL.md`: "the timing columns stated to use the whole wav". R1 moves that statement from §4 to §7, and §7 still makes it after R2, so the bullet stays true.
+
+- **Facts of round 4 of T27.** The planner ran these on 2026-11-28 on the local machine (Linux x86_64, 8 CPUs):
+  - The upstream source at tag `v2.0.3` (`38016c6e0622e90bf417c35e8b47e0eb805af417`, from `git ls-remote`), read with `curl` from `raw.githubusercontent.com`:
+    - `sherpa-onnx/csrc/offline-recognizer-whisper-impl.h`, in `DecodeStream` (85), which `DecodeStreams` calls for each stream (71–74). 121 sets `max_num_frames = 3000`. 126–127 take the frames from `s->GetFrames()`. 130–135 log "Only waves less than 30 seconds are supported. We process only the first 30 seconds and discard the remaining data" and set `num_frames` to `max_num_frames - 50`, which is 2950, when it is 2950 or more. 144–148 set the tail padding to 1000 frames, unless `tail_paddings` is above 0. 150–151 compute `actual_frames = std::min(num_frames + tail_padding_frames, max_num_frames)`. 159 copies the `num_frames` frames into the tensor. 161–162 fill the rest of it with zeros. 167 passes it, transposed at 164, to `ForwardEncoder`. So the encoder tensor holds at most 2950 frames from the audio and at most 3000 frames in all, whatever the tail padding. With the default padding, a wav of 2950 frames or more gives exactly 3000 frames, 50 of them zeros.
+    - `sherpa-onnx/csrc/offline-whisper-model-config.h` 45 sets `tail_paddings = -1`. In the `sherpa-onnx` wheel, `sherpa_onnx/offline_recognizer.py` 1254 has the `from_whisper` default `tail_paddings: int = -1`, and the file equals the one at the tag. Neither `_load_whisper_small_int8` nor the §3.1 flags of `docs/PHONE_PROTOCOL.md` set it.
+    - `sherpa-onnx/csrc/sherpa-onnx-offline.cc`: `begin` at 158, `ReadWave` at 168, `AcceptWaveform` at 179, `DecodeStreams` at 185, `end` at 187, and the `Elapsed seconds` line at 207. So the cut, which runs inside `DecodeStreams`, is inside the timed span.
+  - The two Linux x86_64 wheels, downloaded with `pip download --no-deps --only-binary=:all: --python-version 3.13` and the manylinux x86_64 `--platform` tags into a directory outside the repo, unzipped, and read. They were not installed or imported. Each sha256 equals the digest in the PyPI JSON:
+    - `sherpa_onnx-2.0.3-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.whl`, sha256 `fd9ae354b544781399efb3302d5a822627b8be3971ea7671198af490dbb38408`. It holds the extension `sherpa_onnx/lib/_sherpa_onnx.cpython-313-x86_64-linux-gnu.so`, and no `libonnxruntime.so`. `readelf -d` lists `libonnxruntime.so` as `NEEDED`, and `readelf -V` lists it at `VERS_1.28.2`. Its `METADATA` has `Requires-Dist: sherpa-onnx-core==2.0.3`.
+    - `sherpa_onnx_core-2.0.3-py3-none-manylinux2014_x86_64.whl`, sha256 `3c4e54ed9ac03ef8cc9b7340dc18a1203017bdd0e4ecc9923562560006d881e0`. It holds `sherpa_onnx/lib/libonnxruntime.so`, `libsherpa-onnx-c-api.so` and `libsherpa-onnx-cxx-api.so`, and no Python extension. `readelf -V` shows that `libonnxruntime.so` defines `VERS_1.28.2`, and `strings` shows `1.28.2`.
+    - `https://pypi.org/project/sherpa-onnx-core/2.0.3/` answered HTTP 200.
+  - R4 was tried on a copy of `82e1656` outside the repo, with `PYTHONPATH` set to the `src/` of the copy:
+    - with R4 applied, `tests/test_bench_stt.py` gave 25 passed;
+    - with R4 applied and the `stream.accept_waveform(sample_rate, samples)` line of `_load_whisper_small_int8` deleted, it gave 1 failed, 24 passed, on `test_whisper_small_int8_loads_portuguese_on_the_cpu` with `AssertionError: decode_stream was called before accept_waveform`;
+    - with the test of `82e1656` and that line deleted, it gave 25 passed. This is the gap the note found;
+    - with R4 applied and `bench/stt.py` unchanged, the whole suite gave 586 passed, and `ruff check .` was clean. `ruff format --check` already fails on `tests/test_bench_stt.py` at `82e1656`, so it is not a gate.
+
+### The corrections, R1–R5
+
+- **R1.** `docs/PHONE_PROTOCOL.md`, §4, the end of the paragraph that starts `The 29.5 s cut applies to`. The sentence on the other two STT ids goes too: the paragraph already opens by naming `whisper-small-int8`. Replace these lines:
+
+    ```text
+    sample loses audio to the cut. The cut is on the **input of
+    the recognizer**, and it changes no column of this protocol: `audio_s` is the sum
+    of the wav headers, `decode_s` is the tool's own timing for the whole file and
+    `rtf` is `decode_s` ÷ `audio_s`, so all three use the whole wav even when the
+    recognizer heard only its first 29.5 s (§7). This protocol scores no transcript,
+    so nothing here is trimmed to 29.5 s either. The other two STT ids have no such
+    cut.
+    ```
+
+  with:
+
+    ```text
+    sample loses audio to the cut. The cut is on the **input of the recognizer**,
+    not on the file; §7 says how it bears on `audio_s`, `decode_s` and `rtf`.
+    ```
+
+- **R2.** `docs/PHONE_PROTOCOL.md`, §7, the paragraph right after the metrics table. Replace it:
+
+    ```text
+    The whole file is used by `audio_s`, `decode_s` and `rtf`, for every backend;
+    no other column above is derived from the wav. `audio_s` is the sum of the wav
+    headers. `decode_s` is the CLI's own `Elapsed seconds`: the timer starts before
+    the `ReadWave` of the file and stops when `DecodeStreams` returns, so it spans
+    reading the wav and the processing up to the return of the recognition. `rtf`
+    is `decode_s` ÷ `audio_s`. For `whisper-small-int8` the runtime cuts the
+    recognizer's **input** to its first 2950 frames of 10 ms of features (§4), so
+    the encoder receives at most 2950 frames of features, while `Elapsed seconds`
+    still spans the whole call and the wav header gives the whole `audio_s`; so
+    `decode_s` and `rtf` cover the whole file even when the model heard only its
+    first 29.5 s. No cell is trimmed to the cut.
+    ```
+
+  with:
+
+    ```text
+    `audio_s`, `decode_s` and `rtf` are defined on the whole file, for every
+    backend. `audio_s` is the sum of the wav headers. `decode_s` is the CLI's own
+    `Elapsed seconds`: the timer starts before the `ReadWave` of the file and stops
+    when `DecodeStreams` returns, so it spans reading the wav and the processing up
+    to the return of the recognition. `rtf` is `decode_s` ÷ `audio_s`. For
+    `whisper-small-int8` the runtime keeps at most the first 2950 feature frames of
+    the wav (§4) and pads them with zero frames, so the tensor that
+    `ForwardEncoder` receives holds at most 2950 frames from the audio and at most
+    3000 frames in all. The cut shortens what the model hears, not the file:
+    `audio_s` keeps the whole duration from the wav header, and `decode_s` times
+    the processing the runtime actually does, the cut of the features included.
+    ```
+
+- **R3.** `THIRD_PARTY.md`, "Runtimes and phonemizers", the whole `ONNX Runtime` row. Replace:
+
+    ```text
+    | ONNX Runtime | sherpa-onnx, kokoro-onnx, Piper | MIT | ✅ | https://pypi.org/project/onnxruntime/1.32.0/ and https://pypi.org/project/sherpa-onnx/2.0.3/ | 1.32.0 (PyPI `onnxruntime`); 1.28.2 in the Linux `sherpa-onnx-core` wheel of 2.0.3, which ships `sherpa_onnx/lib/libonnxruntime.so` and whose extension requires `VERS_1.28.2`; 1.28.2 for `onnxruntime-android`, which `build-android-arm64-v8a.sh` downloads for an own phone build | 2026-11-28 |
+    ```
+
+  with:
+
+    ```text
+    | ONNX Runtime | sherpa-onnx, kokoro-onnx, Piper | MIT | ✅ | https://pypi.org/project/onnxruntime/1.32.0/ and https://pypi.org/project/sherpa-onnx-core/2.0.3/ | 1.32.0 (PyPI `onnxruntime`); 1.28.2 in `sherpa_onnx/lib/libonnxruntime.so` of the Linux x86_64 `sherpa-onnx-core` 2.0.3 wheel (`sherpa_onnx_core-2.0.3-py3-none-manylinux2014_x86_64.whl`), which the CPython 3.13 extension of the Linux x86_64 `sherpa-onnx` 2.0.3 wheel (`sherpa_onnx-2.0.3-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.whl`) requires as `VERS_1.28.2`; 1.28.2 for `onnxruntime-android`, which `build-android-arm64-v8a.sh` downloads for an own phone build | 2026-11-28 |
+    ```
+
+- **R4.** `tests/test_bench_stt.py`, in one `test(bench)` commit, red before green. Only the test file is committed.
+  1. Replace this block, from `class FakeStream:` to the `create_stream` return of `_install_fake_sherpa_onnx`:
+
+     ```python
+     class FakeStream:
+         def __init__(self, text):
+             self._text = text
+             self.accepted = None
+             self.result = None
+
+         def accept_waveform(self, sample_rate, samples):
+             self.accepted = (sample_rate, len(samples))
+
+         def decode(self):
+             self.result = type("Result", (), {"text": self._text})()
+
+
+     def _install_fake_sherpa_onnx(monkeypatch, text="bom dia"):
+         """A fake ``sherpa_onnx`` that records ``from_whisper`` and decodes a stub."""
+         calls = {}
+         module = types.ModuleType("sherpa_onnx")
+
+         def from_whisper(**kwargs):
+             calls["from_whisper"] = kwargs
+
+             class Recognizer:
+                 def create_stream(self):
+                     return FakeStream(text)
+     ```
+
+     with:
+
+     ```python
+     class FakeStream:
+         def __init__(self, text, calls):
+             self._text = text
+             self._calls = calls
+             self.accepted = None
+             self.result = None
+
+         def accept_waveform(self, sample_rate, samples):
+             self.accepted = (sample_rate, samples.tolist())
+             self._calls["accept_waveform"] = self.accepted
+
+         def decode(self):
+             if self.accepted is None:
+                 raise AssertionError("decode_stream was called before accept_waveform")
+             self.result = type("Result", (), {"text": self._text})()
+
+
+     def _install_fake_sherpa_onnx(monkeypatch, text="bom dia"):
+         """A fake ``sherpa_onnx`` that records ``from_whisper`` and the waveform it gets.
+
+         A stream decodes its stub text only after ``accept_waveform``.
+         """
+         calls = {}
+         module = types.ModuleType("sherpa_onnx")
+
+         def from_whisper(**kwargs):
+             calls["from_whisper"] = kwargs
+
+             class Recognizer:
+                 def create_stream(self):
+                     return FakeStream(text, calls)
+     ```
+
+  2. In `test_whisper_small_int8_loads_portuguese_on_the_cpu`, right after its last line, `assert transcribe(audio) == "bom dia"`, add:
+
+     ```python
+         assert calls["accept_waveform"] == (16000, [0.0, 0.5, -1.0])
+     ```
+
+  3. Run `.venv/bin/python -m pytest -q tests/test_bench_stt.py`: 25 passed.
+  4. Red: in `src/hybrid_voice_kit/bench/stt.py`, delete only the line `        stream.accept_waveform(sample_rate, samples)` inside `_load_whisper_small_int8`, and leave the same line of `_load_parakeet_v3`. Run the same command: 1 failed, 24 passed, and the failure is `test_whisper_small_int8_loads_portuguese_on_the_cpu` with `AssertionError: decode_stream was called before accept_waveform`.
+  5. Green: `git checkout -- src/hybrid_voice_kit/bench/stt.py`, then `git diff --exit-code -- src/hybrid_voice_kit/bench/stt.py` prints nothing. Run the same command: 25 passed.
+  6. Any other count in steps 3–5 is a BLOQUEIO for the orchestrator, and nothing is committed.
+
+- **R5.** `docs/PLAN.md`, the T27 Status. The F-03 Status has the same CI line, so this R replaces only the one followed by the T27 `**Goal:**` line. Replace these two lines:
+
+    ```text
+      - The CI box below stays open: this tip is not pushed yet.
+    - **Goal:** a third STT backend, `whisper-small-int8`, that also has a phone path, so the phone protocol covers a Whisper model and not only Parakeet (B2, D3-A).
+    ```
+
+  with these, writing the date of the implementer's run in place of `<date>`, the output of `nproc` in place of `<cpus>`, the short SHA of the commit that added this section in place of `<plan>`, and the count of the full suite in place of `<n>`:
+
+    ```text
+      - **Round 4, <date>, on the local machine (Linux x86_64, <cpus> CPUs), on top of `<plan>`.** R1–R3 of "Round 4 of T27" changed docs only: the cut notes of `docs/PHONE_PROTOCOL.md` §4 and §7, and the ONNX Runtime row of `THIRD_PARTY.md`. R4 made the fake stream of `tests/test_bench_stt.py` refuse to decode before `accept_waveform`, and `test_whisper_small_int8_loads_portuguese_on_the_cpu` now checks the sample rate and the samples it gets. With the `accept_waveform` line of `_load_whisper_small_int8` deleted, `tests/test_bench_stt.py` gave 1 failed, 24 passed; with `bench/stt.py` as committed, it gave 25 passed. `.venv/bin/python -m pytest -q` gave <n> passed, and `.venv/bin/ruff check .` was clean. `not run`: any real decode, on Colab or on a phone.
+      - **CI:** `not run` on this tip, which is not pushed. T27 has no CI box of its own. CI is checked by order 8 of "Execution order", which ends with green CI, and by the "Before the session" line of T08b, which needs `success` on a SHA of `origin/main` that holds T27.
+    - **Goal:** a third STT backend, `whisper-small-int8`, that also has a phone path, so the phone protocol covers a Whisper model and not only Parakeet (B2, D3-A).
+    ```
+
+### Acceptance of round 4 of T27
+
+- [ ] This section and R1–R5 are applied as written. `git log --format=%s $BASE..HEAD` lists five commits. From the oldest: `docs(plan)` for this section, `docs(phone)` for R1 and R2, `docs(bench)` for R3, `test(bench)` for R4, and `docs(plan)` for R5. Each has a blank line after its title and no `Co-authored-by`. No push.
+- [ ] `git diff --stat $BASE` lists only `docs/PLAN.md`, `docs/PHONE_PROTOCOL.md`, `THIRD_PARTY.md` and `tests/test_bench_stt.py`, and `git diff $BASE -- src colab benchmarks artifacts pyproject.toml` prints nothing.
+- [ ] R4 steps 3–5 gave 25 passed, then 1 failed, 24 passed on `test_whisper_small_int8_loads_portuguese_on_the_cpu`, then 25 passed.
+- [ ] These four print nothing:
+  - `grep -nF -e 'changes no column' -e 'no other column above' -e 'the encoder receives at most 2950' -e 'No cell is trimmed' -e 'nothing here is trimmed' docs/PHONE_PROTOCOL.md`
+  - `grep -nF -e 'whose extension requires' -e 'https://pypi.org/project/sherpa-onnx/2.0.3/' THIRD_PARTY.md`
+  - `grep -nF 'len(samples)' tests/test_bench_stt.py`
+  - `awk '/^## T27\./,/^## T28\./' docs/PLAN.md | grep -nF -e 'The CI box below stays open' -e '<date>' -e '<cpus>' -e '<plan>' -e '<n>'`
+- [ ] These three print `1`: `grep -cF '3000 frames in all' docs/PHONE_PROTOCOL.md`, `grep -cF 'https://pypi.org/project/sherpa-onnx-core/2.0.3/' THIRD_PARTY.md` and `awk '/^## T27\./,/^## T28\./' docs/PLAN.md | grep -cF 'T27 has no CI box of its own'`.
+- [ ] The three check lines of the T11 test command, run with `f=docs/PHONE_PROTOCOL.md` (the `grep -nE`, the `for s in` loop and the `grep -qF '1.28.2' THIRD_PARTY.md` line), print nothing.
+- [ ] `.venv/bin/python -m pytest -q` is green and `.venv/bin/ruff check .` is clean.
+
+- **Not in scope:** any change to `src/`, `colab/m2_bench.sh` or `docs/BENCHMARKS.md`; the section "Round 4 of F-03, T16c and T17"; the four sweep items above; `--whisper-tail-paddings` as a protocol flag; a model download, a real decode or a Colab run; the CI of the pushed tip, which runs after the push; a rewrite of any commit.
+- **Test command:** `.venv/bin/python -m pytest -q tests/test_bench_stt.py`, then `.venv/bin/python -m pytest -q`, `.venv/bin/ruff check .` and the T11 check.
+- **Gate:** none
+- **Review rule of the final round.** The reviewer reads the commits of `$BASE..HEAD`: the `docs(plan)` commit that adds this section and the four commits of R1–R5. A finding blocks only when it shows one of these: a box of "Acceptance of round 4 of T27" that is not met; a bug in code, which is wrong behaviour or a test that does not check what its name says; a false statement in a line that a commit of this round changes. Anything else goes in the review report as a note for the orchestrator and does not block: a true sentence that could be shorter, a line this round did not change, or a new idea. The CI of the pushed tip is outside this rule, because it runs after the push.
+- **Before the push and M2:**
+  - What gates the push: the approval of this round, by the rule above, and of "Round 4 of F-03, T16c and T17" ("Execution order": each edit is reviewed before its push). The T27 commits and the F-03, T16c and T17 commits are interleaved on the local `main`, so one push carries both, and only the orchestrator orders it.
+  - What M2 needs from T27: the backend, the `STT_IDS` entry and the three downloads of `colab/m2_bench.sh`, and the revision row of `THIRD_PARTY.md`, all from `ad10647`. They are committed, and the round-3 review found no bug in the backend or in the Colab script. T08b "Before the session" then needs green CI on a SHA of `origin/main` that holds them.
+  - What changes nothing that M2 runs: R1–R5. R1–R3 and R5 are docs, R4 is a test, and the second box proves that no file M2 runs changes. If this round stalls, the orchestrator may move R1–R5 after M2 without changing an M2 number; that is the orchestrator's call, because the push waits for the T27 review.
