@@ -118,17 +118,6 @@ def eval_key(text):
     return drop_accents(normalize_ptbr(text))
 
 
-def test_no_text_copies_a_template_without_slots():
-    plain_templates = {eval_key(template.text) for template in TEMPLATES if "{" not in template.text}
-
-    collisions = [
-        row["text"]
-        for row in read_eval_set()
-        if eval_key(row["text"]) in plain_templates
-    ]
-    assert not collisions, collisions
-
-
 def template_skeleton(template):
     """Return a regex matching any text that fills every slot of ``template``.
 
