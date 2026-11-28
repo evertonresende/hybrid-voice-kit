@@ -330,13 +330,8 @@ longest of them, are counted in the "Measured inputs" and T27 of
 [docs/PLAN.md](./PLAN.md), with the run that produced them; this page does not
 restate them. That count covers the 200-utterance sample; among the first 30
 ids, the phone material, none reaches the threshold. So no phone row of this
-sample loses audio to the cut. The cut is on the **input of
-the recognizer**, and it changes no column of this protocol: `audio_s` is the sum
-of the wav headers, `decode_s` is the tool's own timing for the whole file and
-`rtf` is `decode_s` ÷ `audio_s`, so all three use the whole wav even when the
-recognizer heard only its first 29.5 s (§7). This protocol scores no transcript,
-so nothing here is trimmed to 29.5 s either. The other two STT ids have no such
-cut.
+sample loses audio to the cut. The cut is on the **input of the recognizer**,
+not on the file; §7 says how it bears on `audio_s`, `decode_s` and `rtf`.
 
 ### Why the Piper voices are `not run` on the phone
 
@@ -474,17 +469,17 @@ nor safe on the older phone.
 | Battery level | `battery_start_pct`, `battery_end_pct` | `adb shell dumpsys battery \| grep level`, or the iOS settings screen | `not run` |
 | Surface temperature at start and end | `start_temp_c`, `end_temp_c` | a contact or IR thermometer on the back of the phone, next to the SoC, taken at the same spot both times. `temp_source` says which sensor it was | `not run` if the owner has no thermal probe |
 
-The whole file is used by `audio_s`, `decode_s` and `rtf`, for every backend;
-no other column above is derived from the wav. `audio_s` is the sum of the wav
-headers. `decode_s` is the CLI's own `Elapsed seconds`: the timer starts before
-the `ReadWave` of the file and stops when `DecodeStreams` returns, so it spans
-reading the wav and the processing up to the return of the recognition. `rtf`
-is `decode_s` ÷ `audio_s`. For `whisper-small-int8` the runtime cuts the
-recognizer's **input** to its first 2950 frames of 10 ms of features (§4), so
-the encoder receives at most 2950 frames of features, while `Elapsed seconds`
-still spans the whole call and the wav header gives the whole `audio_s`; so
-`decode_s` and `rtf` cover the whole file even when the model heard only its
-first 29.5 s. No cell is trimmed to the cut.
+`audio_s`, `decode_s` and `rtf` are defined on the whole file, for every
+backend. `audio_s` is the sum of the wav headers. `decode_s` is the CLI's own
+`Elapsed seconds`: the timer starts before the `ReadWave` of the file and stops
+when `DecodeStreams` returns, so it spans reading the wav and the processing up
+to the return of the recognition. `rtf` is `decode_s` ÷ `audio_s`. For
+`whisper-small-int8` the runtime keeps at most the first 2950 feature frames of
+the wav (§4) and pads them with zero frames, so the tensor that
+`ForwardEncoder` receives holds at most 2950 frames from the audio and at most
+3000 frames in all. The cut shortens what the model hears, not the file:
+`audio_s` keeps the whole duration from the wav header, and `decode_s` times
+the processing the runtime actually does, the cut of the features included.
 
 On temperature and the battery sensor:
 
