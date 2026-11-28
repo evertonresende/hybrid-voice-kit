@@ -96,6 +96,7 @@ flowchart TD
   T24["T24 README state and THIRD_PARTY.md audit<br/>none"]
   T25["T25 Leak sweep<br/>none"]
   T26["T26 Final check of B1–B6<br/>none"]
+  F01["F-01 Colab setup without stale torch extensions<br/>none"]
   T01 --> T02
   T01 --> T04
   T01 --> T05
@@ -163,6 +164,10 @@ flowchart TD
   T24 --> T25
   T28 --> T25
   T25 --> T26
+  T08a --> F01
+  T16a --> F01
+  F01 --> T08b
+  F01 --> T16b
 ```
 
 The "Depends on" column below is the source of truth; the graph is drawn from it. The order in which the open tasks run is in "Execution order" below the table.
@@ -182,7 +187,7 @@ The "Depends on" column below is the source of truth; the graph is drawn from it
 | T27 | Whisper small int8 for sherpa-onnx | B2 | none; waits for DONO licence confirmation | D3, T06, T11 | 2 h |
 | T28 | History rewrite of D1 | B6 | none; the force-push is DONO (decided in D1) | D1 | 1 h, plus the review |
 | T08a | M2 Colab script | B2 | none | T05, T06, T07 | 2–3 h |
-| T08b | STT run on Colab | B2 | GPU | T02, T08a, T27, T28 | see the estimate |
+| T08b | STT run on Colab | B2 | GPU | T02, T08a, T27, T28, F-01 | see the estimate |
 | T08c | STT results into the repo | B2 | none | T08b | 0.5 h |
 | T09b | TTS run on Colab | B2 | GPU | T08b (same runtime session and script) | see the estimate |
 | T09c | TTS results into the repo | B2 | none | T09b | 0.5 h |
@@ -193,7 +198,7 @@ The "Depends on" column below is the source of truth; the graph is drawn from it
 | T14 | Calibration and routing metrics | B3 | none | T12 | 2–3 h |
 | T15 | Decision model training code | B3 | none | T03, T04, T12, T14 | 3 h |
 | T16a | M3 Colab script | B3 | none | T13, T15 | 1 h |
-| T16b | Train and score the decision model on Colab | B3 | GPU | T02, T16a, T28 | see the estimate |
+| T16b | Train and score the decision model on Colab | B3 | GPU | T02, T16a, T28, F-01 | see the estimate |
 | T16c | M3 results into the repo | B3 | none | T16b | 0.5 h |
 | T17 | `docs/DECISION_MODEL.md` from the results | B3 | none | T16c | 2 h |
 | T18 | Pipeline core with stub stages | B4 | none | T01, T12 | 3 h |
@@ -207,12 +212,13 @@ The "Depends on" column below is the source of truth; the graph is drawn from it
 | T24 | README state and `THIRD_PARTY.md` audit | B5 | none | T10, T11, T17, T23c, T27 | 2 h |
 | T25 | Leak sweep | B6 | none | T24, T28 | 1 h |
 | T26 | Final check of B1–B6 | all | none | T25 | 1 h |
+| F-01 | Colab setup without stale torch extensions | B2, B3 | none | T08a, T16a | 1 h |
 
 Effort is implementation time. The GPU parts are in hours of a connected Colab runtime, in the estimate below; none of them has been measured.
 
-## Execution order (from 2026-11-28, after T16a)
+## Execution order (from 2026-11-28, after the first T16b attempt)
 
-Done: T01–T07, T11–T15, T18–T22, T28 and T16a. Waiting for the owner: T27 (the licence of the export repo, which has no licence file of its own) and the GPL reading of T23 (before T23a). Rules for the order:
+Done: T01–T07, T11–T15, T18–T22, T28 and T16a. The first T16b attempt (at `3beea88`, 2026-11-28) failed in `smoke`, and F-01 is its fix (principle 7). Waiting for the owner: T27 (the licence of the export repo, which has no licence file of its own) and the GPL reading of T23 (before T23a). Rules for the order:
 
 - one editing child at a time, and each edit is reviewed before its push;
 - T28 comes before any Colab run, because the runs record SHAs and T28 changes them all;
@@ -221,22 +227,23 @@ Done: T01–T07, T11–T15, T18–T22, T28 and T16a. Waiting for the owner: T27 
 
 | Order | Who | What | Ends with |
 |---|---|---|---|
-| 1 | GPU executor | T16b in a runtime session of its own, at `3beea88eecf7d7ec1da998a47737c2e34e1e28e6`, the tip that holds T16a (CI run `46143810741`, `success`) | the hand-over files and the cell log |
-| 2 | editing child | T08a, review, push; it may run while order 1 runs, because the GPU executor edits nothing | green CI |
-| 3 | editing child | T16c, review, push | green CI |
-| 4 | editing child | T17, review, push | green CI |
-| 5 | editing child | T27 once the owner answers, review, push. On a no, the orchestrator drops `whisper-small-int8` from D3-A and T08 instead, and T08b measures the other two ids | green CI |
-| 6 | GPU executor | one runtime session at a green tip that holds orders 2 and 5: T08b, then T09b | the hand-over files and the cell log |
-| 7 | editing child | T08c and T09c, one commit each, review, push | green CI |
-| 8 | editing child | T10, review, push | green CI |
-| 9 | editing child | T23a, review, push; the GPL reading of T23 is confirmed first | green CI |
-| 10 | GPU executor | a runtime session of its own: T23b | the hand-over file and the cell log |
-| 11 | editing child | T23c, review, push | green CI |
-| 12 | editing child | T24, review, push | green CI |
-| 13 | Reviewer | T25 | the sweep report |
-| 14 | editing child | T26 | the final check |
+| 1 | editing child | T08a, review, push | green CI |
+| 2 | editing child | F-01, review, push. It edits the script of order 1, so it starts after that push | green CI on a tip that holds T08a and F-01 |
+| 3 | GPU executor | T16b, second attempt, in a runtime session of its own, at the tip of order 2 (T16b "Before the session") | the hand-over files and the cell log |
+| 4 | editing child | T16c, review, push | green CI |
+| 5 | editing child | T17, review, push | green CI |
+| 6 | editing child | T27 once the owner answers, review, push. On a no, the orchestrator drops `whisper-small-int8` from D3-A and T08 instead, and T08b measures the other two ids | green CI |
+| 7 | GPU executor | one runtime session at a green tip that holds orders 1, 2 and 6: T08b, then T09b | the hand-over files and the cell log |
+| 8 | editing child | T08c and T09c, one commit each, review, push | green CI |
+| 9 | editing child | T10, review, push | green CI |
+| 10 | editing child | T23a, review, push; the GPL reading of T23 is confirmed first | green CI |
+| 11 | GPU executor | a runtime session of its own: T23b | the hand-over file and the cell log |
+| 12 | editing child | T23c, review, push | green CI |
+| 13 | editing child | T24, review, push | green CI |
+| 14 | Reviewer | T25 | the sweep report |
+| 15 | editing child | T26 | the final check |
 
-Orders 2 and 3 may swap, whichever input is ready first. Order 5 takes the next free editing slot as soon as the owner answers, so it may come before order 3 or 4. T16b left the M2 session on 2026-11-28 so that M3 does not wait for T27; this costs one more install, about 6 min (A2). A failure in a run becomes an `F-xx` task (principle 7) before the next run.
+Order 6 takes the next free editing slot as soon as the owner answers, so it may come before order 4 or 5. If it comes before order 2, F-01 builds on it, because both touch `colab/m2_bench.sh` and `tests/test_colab_scripts.py`. T16b left the M2 session on 2026-11-28 so that M3 does not wait for T27; this costs one more install, about 6 min (A2). A failure in a run becomes an `F-xx` task (principle 7) before the next run.
 
 ## Colab runtime estimate
 
@@ -268,6 +275,8 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
 | T16b | a session of its own: install 6 min (A2) + download 988 MB ≈ 0.3 min + smoke (1 min load + 150 texts × 0.1 s) ≈ 1.3 min + full (1 min + 516 × 0.1 s) ≈ 1.9 min | ≈ 10 min ≈ 0.17 h | ≈ 13 min ≈ 0.22 h |
 | T23b | new session: install 6 min + downloads ≤ (671 + 354 + 988 MB) ÷ 50 MB/s ≈ 0.7 min + the input turns ≈ 1 min + smoke, 1 process ≈ 0.5 min + full, 3 turns × 5 repetitions × 30 s = 7.5 min | ≈ 16 min ≈ 0.26 h | ≈ 25 min ≈ 0.4 h |
 | **Total** | the T16b session ≈ 10 min; the M2 session (T08b + T09b) ≈ 144 min; the T23b session ≈ 16 min | **≈ 170 min ≈ 2.8 h** | **≈ 317 min ≈ 5.3 h** |
+
+**Spent.** The first T16b attempt (2026-11-28, `3beea88`, Colab T4) used about 4.5 min ≈ 0.075 h by the executor's count. Its log's own timestamps give 204 s from the clone to the failure, `setup` included. The totals above leave it out. The rows also leave out the uninstall and the import and CUDA check that F-01 adds to each `setup`, whose time is not measured.
 
 ---
 
@@ -784,8 +793,8 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
 ### T08b. STT run on Colab
 
 - **Who:** a GPU executor. It edits nothing in the repo.
-- **Before the session, locally:** `gh run list --workflow tests.yml --commit <SHA> --json conclusion -q '.[0].conclusion'` prints `success`, where `<SHA>` is on `origin/main` and holds T08a and T27, or T08a and the owner's no to T27 (order 6 of "Execution order").
-- **Colab, GPU runtime.** Clone the private repo with the token from Colab Secrets. The token is never printed, and never written inside the clone (not in `.git/config`). Then, from the clone root:
+- **Before the session, locally:** `gh run list --workflow tests.yml --commit <SHA> --json conclusion -q '.[0].conclusion'` prints `success`, where `<SHA>` is on `origin/main` and holds T08a, F-01 and T27, or T08a, F-01 and the owner's no to T27 (order 7 of "Execution order").
+- **Colab, GPU runtime.** Bring the code in as in T16b: a git bundle of `main`, with the same sha256 on both sides, so no GitHub token reaches the runtime. Then, from the clone root:
 
   ```bash
   git checkout --detach <SHA> && git rev-parse HEAD       # <SHA>
@@ -799,9 +808,10 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
 - **Hand-over** (to the directory the orchestrator names, outside the repo): `out/results/stt-*.json`, `data/fleurs_pt_br/ids.txt`, and the log of the cells, which includes the last line above. No audio, no model file, no manifest text and no secret leaves the runtime.
 - **Acceptance:**
   - [ ] Each id of `BACKENDS` has a smoke JSON with `n` 5, and then a full JSON.
+  - [ ] `setup` prints its `import check:` and `cuda check:` lines (F-01) before the first download.
   - [ ] The runtime session stays open for T09b.
 - **Gate:** GPU
-- **Depends on:** T02, T08a, T27 (or the owner's no to it, order 5 of "Execution order"), T28
+- **Depends on:** T02, T08a, T27 (or the owner's no to it, order 6 of "Execution order"), T28, F-01
 
 ### T08c. STT results into the repo
 
@@ -1157,15 +1167,28 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
 
 ### T16b. Train and score on Colab
 
-- **Who:** a GPU executor, in a runtime session of its own (it left the M2 session on 2026-11-28, so that M3 does not wait for T27). It edits nothing in the repo.
-- **Before the session, locally:** `gh run list --workflow tests.yml --commit <SHA> --json conclusion -q '.[0].conclusion'` prints `success`, where `<SHA>` is on `origin/main` and holds T16a: `3beea88eecf7d7ec1da998a47737c2e34e1e28e6` (CI run `46143810741`, `success`, checked on the local machine on 2026-11-28).
-- **Colab, GPU runtime.** Clone the private repo as in T08b. Then, from the clone root:
+- **Status:** the first attempt failed. It ran on 2026-11-28 on a Colab T4 at `3beea88eecf7d7ec1da998a47737c2e34e1e28e6`. `setup` passed, `smoke` stopped with rc=1, and `full` did not run, so there is no result file. F-01 has the cause and the fix. The cell log has 278 lines, sha256 `ffe2cc76f8e7c7ea8c8aa61229f6bc9998dd32011895363e0c6a6e6254c33f3a`, and stays in the orchestrator's hand-over directory. GPU time was about 4.5 min ≈ 0.075 h by the executor's count; the log's own timestamps give 204 s from the clone to the failure. The run below is the second attempt.
+- **Who:** a GPU executor, in a runtime session of its own (it left the M2 session on 2026-11-28, so that M3 does not wait for T27). It edits nothing in the repo. If a command fails, it stops, hands the log over and retries nothing, as in the first attempt. The failure then becomes the next `F-xx` (principle 7).
+- **Before the session, locally,** after `git fetch origin`:
+  - `<SHA>` is the tip of `origin/main` that holds F-01, and `gh run list --workflow tests.yml --commit <SHA> --json conclusion -q '.[0].conclusion'` prints `success`;
+  - the code goes to the runtime as a git bundle, not as a clone with a token. The first attempt validated this: the sha256 matched on both sides, the checkout gave the SHA, and `git status` was empty. Principle 1 still holds, because the code that runs is `<SHA>`, which is on `origin/main`:
+
+    ```bash
+    git merge-base --is-ancestor <SHA> origin/main && git merge-base --is-ancestor <SHA> main && echo ok
+    git bundle create <dir>/hvk.bundle main      # main, not origin/main: a bundle of origin/main alone clones empty
+    sha256sum <dir>/hvk.bundle
+    ```
+
+    `<dir>` is outside the repo. The bundle goes up in one base64 `PUT` of the Jupyter contents API. No GitHub token reaches the runtime. The token of the runtime connection is never printed and never written in the log.
+- **Colab, GPU runtime:**
 
   ```bash
+  sha256sum hvk.bundle                                    # the same value as locally
+  git clone -q hvk.bundle hvk && cd hvk                   # it may warn "remote HEAD refers to nonexistent ref"; the checkout below sets the tree
   git checkout --detach <SHA> && git rev-parse HEAD       # <SHA>
   git status --porcelain                                  # nothing
   nvidia-smi -L                                           # one GPU line
-  bash colab/m3_train.sh setup
+  bash colab/m3_train.sh setup                            # prints the "import check:" and "cuda check:" lines of F-01
   bash colab/m3_train.sh smoke
   bash colab/m3_train.sh full
   python3 -c 'import json, sys; [print(p, json.load(open(p))["warnings"]) for p in sys.argv[1:]]' out/smoke/decision_v0.json out/results/decision_v0.json
@@ -1173,14 +1196,17 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
   sha256sum out/results/decision_v0.json out/decision_v0/head.npz out/decision_v0/config.json
   ```
 
-- **Warnings.** `train.py` does not print its warnings: it writes the temperature-bound and no-threshold warnings only into the `warnings` list of the result JSON, which is always there (empty when there is none). The `python3 -c` line prints that list into the cell log, and T16c reads the warnings from the committed JSON, never from the log (principle 3).
+- **Warnings.** `train.py` does not print its warnings. It writes the temperature-bound and no-threshold warnings only into the `warnings` list of the result JSON, which is always there (empty when there is no warning). The `python3 -c` line prints that list into the cell log. T16c reads the warnings from the committed JSON, never from the log (principle 3).
 - **Hand-over:** `out/results/decision_v0.json`, `out/decision_v0/head.npz`, `out/decision_v0/config.json`, and the cell log.
+- **Estimate:** ≈ 10 min ≈ 0.17 h, or ≈ 13 min ≈ 0.22 h if A3–A7 double ("Colab runtime estimate"). A2 stays an assumption.
 - **Acceptance:**
+  - [ ] The log shows the same bundle sha256 on both sides, `git rev-parse HEAD` equal to `<SHA>`, and an empty `git status --porcelain` before the run.
+  - [ ] The log shows the uninstall lines and the `import check:` and `cuda check:` lines of `setup`.
   - [ ] The smoke run wrote `out/smoke/decision_v0.json`, and the full run wrote `out/results/decision_v0.json`, both valid JSON with the run record.
   - [ ] `out/decision_v0/head.npz` and `out/decision_v0/config.json` exist, and the hand-over has the three result files plus the log.
-  - [ ] The cell log holds the lines of every command above: the `warnings` list of both JSON files, the last `git status --porcelain` after the run with no line of output (a clean tree prints nothing), and the `sha256sum` of the three files.
+  - [ ] The cell log holds the lines of every command above: the `warnings` list of both JSON files, the empty `git status` after the run, and the `sha256sum` of the three files.
 - **Gate:** GPU
-- **Depends on:** T02, T16a, T28
+- **Depends on:** T02, T16a, T28, F-01
 
 ### T16c. M3 results into the repo
 
@@ -1363,6 +1389,7 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
     - `setup --stt <id> --tts <id>`: `pip install -e '.[bench,train,pipeline]'`, then downloads, at the revisions of `THIRD_PARTY.md`, that STT, that voice and the backbone;
     - `smoke --stt <id> --tts <id>`: one repetition per turn, into `out/smoke/`;
     - `full --stt <id> --tts <id>`: 5 repetitions per turn, into `out/results/m4-run.json`;
+    - `setup` does what F-01 added to the other two scripts. Right after its `pip install`, it runs `pip uninstall -y torchaudio torchvision torchao`, then the one-line import and CUDA check of F-01, for what this run imports (at least `transformers.models.qwen2.modeling_qwen2` and `silero_vad`), before any download. The F-01 test over `colab/*.sh` fails until it has the uninstall;
     - the text server is the loopback fake of `tests/fake_llm.py`, started by the script on `127.0.0.1` (T23a adds what it needs to run that fake as a process). The owner may give a real endpoint through Colab Secrets instead.
   - `src/hybrid_voice_kit/bench/report.py`: the "Pipeline (M4)" section, from `m4-run.json`.
   - `tests/test_pipeline_measure.py` (new): the parser on a fake log, p50 and p95 on a fixture, expected against seen routes, every field of the JSON and the run record; no model runs (stub voice, stub CLI). `tests/test_colab_scripts.py` covers `colab/m4_run.sh`, and the report test covers the M4 section.
@@ -1460,3 +1487,60 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
 - **Test command:** the commands above.
 - **Gate:** none
 - **Depends on:** T25
+
+## F-01. Colab setup without stale torch extensions
+
+- **Goal:** after `setup`, `transformers` imports and torch reaches the GPU on the runtime, for `colab/m3_train.sh` (T16b) and for `colab/m2_bench.sh` (T08b, T09b). This fixes the failure of the first T16b attempt (principle 7).
+- **Facts.** The first T16b attempt ran on 2026-11-28 on a Colab T4 at `3beea88eecf7d7ec1da998a47737c2e34e1e28e6`. Its cell log has 278 lines, sha256 `ffe2cc76f8e7c7ea8c8aa61229f6bc9998dd32011895363e0c6a6e6254c33f3a`, and stays in the orchestrator's hand-over directory.
+  - `setup` passed. `pip install -e '.[train]'` replaced the runtime's `torch 2.14.1+cu130` with `torch 2.15.0` (CUDA 13.2), and `transformers 5.22.1` with `5.24.1`. It kept the runtime's `torchaudio 2.11.0+cu130` and `torchvision 0.29.1+cu130`, because no extra names them. (Those two versions come from the executor's report; the log does not list them.)
+  - `smoke` failed with rc=1 in `load_backbone` (`train.py:139`): `ModuleNotFoundError: Could not import module 'Qwen2Model'`. The cause is in the same traceback. `modeling_qwen2` imports `modeling_layers`, then `processing_utils`, then `audio_utils`, which runs `import torchaudio`. That import raised `RuntimeError: Detected that PyTorch and TorchAudio were compiled with different CUDA versions. PyTorch has CUDA version 13.2 whereas TorchAudio has CUDA version 13.0.` A direct import of `transformers.models.qwen2.modeling_qwen2`, run read-only by the executor after the failure, raises the same error.
+  - `full` did not run, so there is no result file. GPU time was about 4.5 min ≈ 0.075 h.
+  - `torch 2.15.0` (CUDA 13.2) on the T4 is `not run`: the attempt stopped at the import, before any CUDA call. The runtime's own torch was a CUDA 13.0 build.
+- **Static evidence.** Checked on the local machine on 2026-11-28. `pip download transformers==5.24.1 --no-deps` gave 13,556,588 B, sha256 `505b39d3e45a3715f3acb81b858eb245ce1a462373b7f99e26f0dcd41ed4cd0f`. The wheel was unzipped and read, never installed or imported.
+  - `audio_utils.py` imports `torchaudio` at module level under `is_torchaudio_available()`. `image_utils.py` imports `torchvision` under `is_torchvision_available()`. Both checks call `importlib.util.find_spec` on the package (`_is_package_available`), so a package that is not installed is never imported.
+  - A walk with `ast` of the module-level imports covered two paths: from `transformers.models.qwen2.modeling_qwen2`, and from the `whisper` modules `modeling_whisper`, `processing_whisper`, `feature_extraction_whisper` and `tokenization_whisper` plus `transformers.pipelines`. Both paths have the same guarded imports: `torchaudio`, `torchvision`, `torchao` (in `integrations/torchao.py`), `accelerate`, `hqq`, `kernels`, `PIL`, `scipy`, `soundfile`, `soxr`, `jinja2` and `psutil`. Only `torchaudio`, `torchvision` and `torchao` are built against torch. `accelerate` is pure Python. `PIL`, `scipy`, `soundfile` and `soxr` are compiled, but not against torch. The log cannot tell whether the runtime has `kernels` or `hqq`, or how they are built; the import check below covers them. `torchcodec` loads only through `is_torchcodec_usable`, which catches a load failure and falls back.
+  - `torchvision` and `torchao` are inferred, not seen. The run stopped at `audio_utils`, before `image_utils`, and the log does not say whether the runtime has `torchao`.
+  - No package pinned in `bench`, `train` or `pipeline` requires `torchaudio`, `torchvision` or `torchao`. This was read from the PyPI JSON `requires_dist` on 2026-11-28. Checked packages: `ctranslate2`, `faster-whisper`, `kokoro-onnx`, `onnxruntime`, `piper-tts`, `sherpa-onnx` (and `sherpa-onnx-core`), `transformers`, `silero-vad` and `openwakeword`.
+- **Who else is hit:**
+  - T08b `stt` should not hit it, because `bench.stt` imports neither torch nor transformers.
+  - T09b will hit it at its first `score`. `bench.tts.load_reference_asr` runs `from transformers import AutoModelForSpeechSeq2Seq, AutoProcessor, pipeline`, and `modeling_whisper.py` imports `processing_utils` (line 43). That `score` comes after the full T08b run (≈ 73 min, A3). T09c needs the T08b SHA, so a fix made at that point would also force a T08b re-run.
+  - `bench.tts` already avoids `torchaudio` for this ABI reason (`resample_to_16k`), but it did not plan for a stale copy on the runtime.
+  - T23b is the same case: `[pipeline]` pins `torch==2.15.0`, and `pipeline.real` loads the backbone through `transformers`. T23a carries the rule (T23a Files).
+- **Fix.** In both scripts, `setup` gets two steps right after `pip install -e '.[<extra>]'`, before anything else:
+  1. `pip uninstall -y torchaudio torchvision torchao`, with a short comment. The comment says: the extra replaces the runtime's torch; these preinstalled packages are built against the old torch; `transformers` imports them when they are present; and no extra needs them. `pip uninstall -y` skips a package that is not installed and still exits 0. This was checked with `pip 24.0` in the local venv on 2026-11-28, where none of the three is installed.
+  2. An import and CUDA check. It is one `python -c` line with no tab and no newline, because the stub log of the tests splits on both. It imports what the run imports, prints the versions, and runs one tiny op on the GPU:
+     - `colab/m3_train.sh`: `python -c 'import torch, transformers, transformers.models.qwen2.modeling_qwen2; print("import check: torch", torch.__version__, "cuda", torch.version.cuda, "transformers", transformers.__version__); print("cuda check:", torch.cuda.get_device_name(0), torch.ones(1, device="cuda").add(1).item())'`. It runs before the dataset write.
+     - `colab/m2_bench.sh`: the same line, with `transformers.models.whisper.modeling_whisper, transformers.models.whisper.processing_whisper, transformers.pipelines` in place of the qwen2 module. It runs before the first download.
+
+  A direct import of a model module shows the real error. `AutoModel` hid it behind `Could not import module 'Qwen2Model'`. The CUDA op raises when the runtime has no GPU, and also when the new torch build cannot launch a kernel on the T4. Without the check, M3 would fall back to the CPU without a word (`load_backbone` takes CUDA only when it is up). M2 would fail at its first `score --asr-device 0`, after the full STT run. Both scripts already need a GPU runtime: the M2 `setup` ends with `nvidia-smi -L`.
+- **Rejected options:**
+  - Pin `torchaudio` and `torchvision` builds that match `torch==2.15.0`. That adds two unused dependencies, two `THIRD_PARTY.md` rows and more downloads, and the matching versions were not checked.
+  - Drop the `torch` pin and use the runtime's torch. That changes three extras, and the torch version would then follow the Colab image from one session to the next (principle 3).
+  - Install into a fresh venv on Colab. It isolates the run from every preinstalled package, but it changes every `python` call of both scripts and of their tests. Keep it as the next step if the import check finds another stale package.
+- **Files:**
+  - `colab/m3_train.sh` and `colab/m2_bench.sh`: the two steps above, in `setup`. Nothing else in the scripts changes.
+  - `tests/test_colab_scripts.py`: extend it, and never overwrite it. The T16a and T08a tests stay, except for the four `setup` tests below, whose call lists or call picks change. The CUDA mismatch itself cannot run on this machine, because there is no torch here (principle 2). So the red test pins the missing step:
+    - `test_the_dataset_argv_matches_the_real_parser` now picks the `python` call whose argv starts with `-m hybrid_voice_kit.decision.dataset`, not the first `python` call. The first one is now the `-c` check, so `args[2:]` would be empty.
+    - `test_m3_train_setup_installs_then_writes_the_dataset` now expects these calls, in order: `pip install -e .[train]`, `pip uninstall -y torchaudio torchvision torchao`, `python -c` (its code names `transformers.models.qwen2.modeling_qwen2`), then `python` with the dataset argv.
+    - `test_m2_bench_setup_installs_downloads_and_writes_the_sample`: `calls[1]` is the uninstall, and `calls[2]` is the check (its code names `modeling_whisper`, `processing_whisper` and `transformers.pipelines`). The `curl` set starts at `calls[3]`.
+    - `test_m2_bench_setup_stops_when_a_download_fails`: the call names are `["pip", "pip", "python", "curl"]`, and the one `curl` is the `whisper-small-ct2` one.
+    - `test_m3_train_setup_stops_when_pip_fails` and `test_m2_bench_setup_stops_when_pip_fails` stay as they are. The stub fails the first pip call, which is the install, so the list is still `["pip"]`. Run them again.
+    - New, one test per script: `setup` with `PYTHON_EXIT=9` exits 9 after `["pip", "pip", "python"]`. That is before the dataset write in M3, and before any `curl` in M2.
+    - New, one test over `SCRIPTS`: take each extra in the brackets of a script's `pip install -e '.[...]'`. If that extra names `torch` in `pyproject.toml` (read with `tomllib`), the script must hold `pip uninstall -y torchaudio torchvision torchao` on a later line. T23a's `colab/m4_run.sh` then inherits the rule.
+  - `docs/PLAN.md`: the F-01 Status and boxes.
+  - If T27 lands first, its `whisper-small-int8` downloads join the `curl` range, and the indices above stay the same.
+- **Proof before the GPU:**
+  - The stub tests prove that the scripts call the uninstall and then the check, and that `setup` stops when the check fails. They prove nothing about Colab.
+  - The static evidence proves that, with the three packages absent, the module-level code of `transformers 5.24.1` on both paths does not import them.
+  - On Colab, the check in `setup` is the real proof. On the old setup, the same import raised the `torchaudio` error (the executor's diagnosis). If anything else fails (another stale package, or CUDA under the new torch), `setup` stops within minutes and shows the real error, before the model download in M3 and before the downloads in M2.
+  - The real import and the CUDA op on Colab stay `not run` until the second T16b attempt.
+- **Not in scope:** any change to `pyproject.toml`, `train.py` or `bench/`. No Colab run: T16b covers it.
+- **Acceptance:**
+  - [ ] The changed and new tests fail before the script change and pass after it (red, then green).
+  - [ ] `bash -n` passes on both scripts, `.venv/bin/python -m pytest -q` is green, and `.venv/bin/ruff check .` is clean.
+  - [ ] No new dependency, no change to `pyproject.toml`, and no machine path in the scripts.
+  - [ ] The CI run of the pushed tip is `success` for `tests (3.11)` and `tests (3.13)`.
+  - [ ] The F-01 Status says the proof on Colab is the second T16b attempt, and that it is `not run` until then.
+- **Test command:** `.venv/bin/python -m pytest -q tests/test_colab_scripts.py`
+- **Gate:** none
+- **Depends on:** T08a (pushed), T16a
