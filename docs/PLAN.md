@@ -714,6 +714,9 @@ Effort is implementation time. For GPU tasks it is the runner's work; the wall-c
 
 ## T18. Pipeline core with stub stages
 
+- **Status:** done, in commit `5d38d01`. Re-checked on 2026-11-28 on the local machine (Linux x86_64, 8 CPUs):
+  - `.venv/bin/python -m pytest -q`: 277 passed; `.venv/bin/ruff check .`: clean; `.venv/bin/python -m pytest -q tests/test_pipeline_core.py`: 35 passed.
+  - No real backend ran: the stages are the recorders of the tests, so no model was loaded and no wav was recorded. The real backends are `not run` (T21, T22, Colab).
 - **Goal:** the routing logic and the per-stage timing, proven without any model (B4).
 - **Files:**
   - `src/hybrid_voice_kit/pipeline/__init__.py`, `src/hybrid_voice_kit/pipeline/core.py` (new):
@@ -725,13 +728,13 @@ Effort is implementation time. For GPU tasks it is the runner's work; the wall-c
   - `src/hybrid_voice_kit/pipeline/audio_io.py` (new): read and write 16 kHz mono 16-bit wav with the stdlib `wave`; any other format is a clear error;
   - `tests/test_pipeline_core.py` (new).
 - **Acceptance:**
-  - [ ] A confident known intent → route `local`; the server stub is never called.
-  - [ ] `other` → route `server`; the server stub is called once with the transcript.
-  - [ ] A known intent below τ → route `server`.
-  - [ ] No wake word, or no speech after it → route `stopped`; STT, server and TTS are not called, and there is no output audio.
-  - [ ] A server stub that raises → route `server_error`, the fallback reply is spoken, and the error is logged.
-  - [ ] Every stage that ran has a timing; wav write then read gives the same samples; a stereo or 8 kHz file gives a clear error.
-  - [ ] `.venv/bin/python -m pytest -q` is green.
+  - [x] A confident known intent → route `local`; the server stub is never called.
+  - [x] `other` → route `server`; the server stub is called once with the transcript.
+  - [x] A known intent below τ → route `server`.
+  - [x] No wake word, or no speech after it → route `stopped`; STT, server and TTS are not called, and there is no output audio.
+  - [x] A server stub that raises → route `server_error`, the fallback reply is spoken, and the error is logged.
+  - [x] Every stage that ran has a timing; wav write then read gives the same samples; a stereo or 8 kHz file gives a clear error.
+  - [x] `.venv/bin/python -m pytest -q` is green.
 - **Test command:** `.venv/bin/python -m pytest -q tests/test_pipeline_core.py`
 - **Gate:** none
 - **Depends on:** T01, T12
