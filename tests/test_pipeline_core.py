@@ -5,6 +5,7 @@ import json
 import logging
 import subprocess
 import sys
+import warnings
 import wave
 
 import numpy as np
@@ -425,6 +426,16 @@ def test_a_truncated_wav_gives_a_clear_error(tmp_path, cut):
 
     with pytest.raises(ValueError, match="truncated"):
         audio_io.read_wav(path)
+
+
+def test_a_huge_finite_sample_is_scaled_without_an_overflow_warning(tmp_path):
+    samples = np.array([1e35, -1e35], dtype="float32")
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        read, _rate = audio_io.read_wav(audio_io.write_wav(tmp_path / "a.wav", samples))
+
+    assert read.tolist() == [32767 / 32768, -1.0]
 
 
 def test_writing_at_another_rate_is_rejected(tmp_path):

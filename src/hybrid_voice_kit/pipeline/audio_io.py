@@ -57,7 +57,9 @@ def write_wav(path, samples, sample_rate=SAMPLE_RATE):
     """Write samples in ``[-1, 1]`` as a 16 kHz mono 16-bit PCM wav, and return the path.
 
     Values are clipped to the PCM range and rounded, so a caller that hands back
-    the samples of :func:`read_wav` reads the same numbers again.
+    the samples of :func:`read_wav` reads the same numbers again. The clip to
+    ``[-1, 1]`` comes first, so a huge finite sample is scaled instead of
+    overflowing to infinity.
     """
     if sample_rate != SAMPLE_RATE:
         raise ValueError(f"expected {SAMPLE_RATE} Hz, got {sample_rate} Hz")
@@ -66,7 +68,8 @@ def write_wav(path, samples, sample_rate=SAMPLE_RATE):
         raise ValueError(f"samples must be a 1-D array, got {array.ndim} dimension(s)")
     if not np.all(np.isfinite(array)):
         raise ValueError("samples must be finite")
-    scaled = np.clip(np.rint(array * 32768.0), -32768, 32767).astype("<i2")
+    scaled = np.rint(np.clip(array, -1.0, 1.0) * 32768.0)
+    scaled = np.clip(scaled, -32768, 32767).astype("<i2")
     path = Path(path)
     with wave.open(str(path), "wb") as sink:
         sink.setnchannels(CHANNELS)
