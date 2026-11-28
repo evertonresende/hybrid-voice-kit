@@ -80,6 +80,18 @@ Training data, where the source states it:
 | ruff | Lint | MIT | ✅ | https://github.com/astral-sh/ruff | 0.17.6 (local `.venv`) | 2026-11-28 |
 | CPython | Interpreter | PSF-2.0 | ✅ | https://github.com/python/cpython | 3.11 to 3.13 | 2026-11-28 |
 
+## Host tools for the phone measurement
+
+These are used on the owner's machine and phone to run
+[`docs/PHONE_PROTOCOL.md`](./docs/PHONE_PROTOCOL.md). They are not dependencies
+of the package and are not shipped in this repository.
+
+| What | Used for | Licence | Commercial use | Source link | Exact version or revision | Date checked |
+|---|---|---|---|---|---|---|
+| adb (Android Debug Bridge) | Installing the demo and copying the wav sample to the Android phone | Apache-2.0 (AOSP `NOTICE`) | ✅ | https://android.googlesource.com/platform/packages/modules/adb/+/refs/heads/main/NOTICE | source at `main`; released as part of Platform-Tools 37.0.3 | 2026-11-28 |
+| Android SDK Platform-Tools | The downloadable package that carries `adb` | The `adb` source is Apache-2.0; the downloadable package is offered under the Android SDK License Agreement | ✅ (local tool; not redistributed) | https://developer.android.com/tools/releases/platform-tools | 37.0.3 (November 2026) | 2026-11-28 |
+| Xcode and the Apple SDKs | Building and running the runtime's example app on the iOS phone | Apple-proprietary (`Xcode and Apple SDKs Agreement`, `Apple Developer Program License Agreement`) | ✅ for building and distributing apps under Apple's terms; not redistributable | https://www.apple.com/legal/sla/docs/xcode.pdf | not pinned; the runtime's iOS guide reports Xcode 14.2 (14C18) as working, minimum iOS 13.0 | 2026-11-28 |
+
 ## Notes
 
 - **Phone shipping and copyleft.** `piper-tts`, `phonemizer` and `espeak-ng` are

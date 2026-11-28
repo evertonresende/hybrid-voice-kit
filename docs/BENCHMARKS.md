@@ -51,7 +51,7 @@ phone candidate.
 
 ## Phones
 
-not run. The measurement protocol is written in T11.
+not run. The measurement protocol is in [PHONE_PROTOCOL.md](./PHONE_PROTOCOL.md).
 
 ## Pipeline (M4)
 

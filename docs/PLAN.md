@@ -422,6 +422,7 @@ Effort is implementation time. For GPU tasks it is the runner's work; the wall-c
 
 ## T11. `docs/PHONE_PROTOCOL.md`
 
+- **Status:** done, in commit `PENDING`. Re-checked on 2026-11-28: every item of the list below is in the document, and each one of the three tools it names (`adb`, the Android SDK Platform-Tools package, Xcode and the Apple SDKs) has a row in `THIRD_PARTY.md`, which also has the pinned sherpa-onnx 2.0.3 row it reuses. The document has no measured number: every result is `not run`, and the remaining values are protocol constants (30 ids, 3 repetitions, 10 minutes of cool-down, a 60-minute battery window) or `<placeholder>` fields. Two candidates (`whisper-small-ct2` and the Kokoro voices) are written as `not run` with the concrete reason, instead of being measured with a different file.
 - **Goal:** the owner can measure the same models on 2 phones and get numbers that sit next to the Colab ones (B2).
 - **Files:** `docs/PHONE_PROTOCOL.md` (new). It covers:
   - the phones: one recent, one 4–5 years old; write down the model, chip, RAM and OS version;
@@ -431,9 +432,9 @@ Effort is implementation time. For GPU tasks it is the runner's work; the wall-c
   - the metrics: RTF, latency from end of audio to final text, peak memory when the tool shows it, battery % per hour while the STT demo loops (with the wake word on only if a tool for it exists; else `not run`), surface temperature at start and end;
   - a CSV template for the results, and where they go (a "Phones" section of `docs/BENCHMARKS.md`, with device and date).
 - **Acceptance:**
-  - [ ] Every item of the list above is in the document.
-  - [ ] Every tool named in it has a row in `THIRD_PARTY.md`.
-  - [ ] The document has no measured number.
+  - [x] Every item of the list above is in the document.
+  - [x] Every tool named in it has a row in `THIRD_PARTY.md`.
+  - [x] The document has no measured number.
 - **Test command:** — (docs only)
 - **Gate:** none
 - **Depends on:** T03, T05
