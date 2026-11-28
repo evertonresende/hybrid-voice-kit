@@ -244,13 +244,14 @@ Effort is implementation time. For GPU tasks it is the runner's work; the wall-c
 
 ## T02. Light test workflow in CI
 
+- **Status:** done, in commit `e2962f5`. Re-checked on 2026-11-28: `.venv/bin/python -m pytest -q` (2 passed), `.venv/bin/ruff check .` (clean), and run `46088985356` of `tests.yml` finished `success` on `e2962f5` for both `tests (3.11)` and `tests (3.13)`, with `headSha` equal to `git rev-parse origin/main`.
 - **Goal:** the tests and the lint run on every push to `main` and on every pull request (B1).
 - **Files:** `.github/workflows/tests.yml` (new).
 - **Acceptance:**
-  - [ ] The workflow runs on `push` to `main` and on `pull_request`, with `permissions: contents: read`.
-  - [ ] It runs on Python 3.11 and 3.13: `pip install -e '.[dev]'`, `ruff check .`, `python -m pytest -q`.
-  - [ ] It uses no secret, and no step downloads models or datasets.
-  - [ ] After the orchestrator's push, `gh run list --workflow tests.yml --branch main -L 1 --json headSha,conclusion` shows `success`, and `headSha` equals `git rev-parse origin/main`.
+  - [x] The workflow runs on `push` to `main` and on `pull_request`, with `permissions: contents: read`.
+  - [x] It runs on Python 3.11 and 3.13: `pip install -e '.[dev]'`, `ruff check .`, `python -m pytest -q`.
+  - [x] It uses no secret, and no step downloads models or datasets.
+  - [x] After the orchestrator's push, `gh run list --workflow tests.yml --branch main -L 1 --json headSha,conclusion` shows `success`, and `headSha` equals `git rev-parse origin/main`.
 - **Test command:** `.venv/bin/python -m pytest -q`, then the `gh run list` above.
 - **Gate:** none. The local token can already push workflow files and Actions is on for this repo (checked when this plan was written).
 - **Depends on:** T01
