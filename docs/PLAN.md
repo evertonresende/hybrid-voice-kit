@@ -746,6 +746,10 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
 
 ### T08a. M2 Colab script
 
+- **Status:** done, in commits `a3b0695` (the script and its tests) and `f8a7faa` (the action bump). Ran on 2026-11-28 on the local machine (Linux x86_64, 8 CPUs):
+  - `bash -n colab/m2_bench.sh`: passed; `.venv/bin/python -m pytest -q tests/test_colab_scripts.py`: 52 passed, with the T16a tests unchanged (the `bash -n` cases now also cover the new script); `.venv/bin/python -m pytest -q`: 524 passed; `.venv/bin/ruff check .`: clean.
+  - `setup`, `stt` and `tts` ran only with the stub `pip`, `python`, `curl` and `nvidia-smi` of `tests/test_colab_scripts.py`, never with the real ones: on this machine the `bench` extra, the downloads, the FLEURS write and both benchmarks are `not run` (T08b and T09b, Colab). The `bench` extra was not installed or resolved.
+  - The CI run of the box below is `not run`: it needs the push, which this session did not do.
 - **Files:**
   - `colab/m2_bench.sh` (new). Run from the root of a clone at the SHA under test. It never clones, commits, pushes or reads a token.
     - `bash colab/m2_bench.sh setup`:
@@ -768,9 +772,9 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
   - `.github/workflows/tests.yml`, in a `ci:` commit of its own: `actions/checkout@v4` becomes `@v7`, and `actions/setup-python@v5` becomes `@v7`. The CI run `46143810741` of `3beea88` warns that both target Node.js 20, which GitHub deprecated. They already run forced on Node.js 24 and pass, so nothing breaks today. On 2026-11-28, on the local machine, `gh api repos/<action>/releases/latest -q .tag_name` gave `v7.0.1` for `actions/checkout` and `v7.1.0` for `actions/setup-python`, and the `action.yml` of each at that tag declares `node24`.
   - `docs/PLAN.md`: only the T08a Status line and boxes.
 - **Acceptance:**
-  - [ ] `bash -n colab/m2_bench.sh` passes, and `tests/test_colab_scripts.py` is green, with its T16a tests unchanged.
-  - [ ] The script pins every download to a full revision, and downloads no file that its loaders do not check.
-  - [ ] `.venv/bin/python -m pytest -q` is green and `.venv/bin/ruff check .` is clean.
+  - [x] `bash -n colab/m2_bench.sh` passes, and `tests/test_colab_scripts.py` is green, with its T16a tests unchanged.
+  - [x] The script pins every download to a full revision, and downloads no file that its loaders do not check.
+  - [x] `.venv/bin/python -m pytest -q` is green and `.venv/bin/ruff check .` is clean.
   - [ ] The CI run of the pushed tip is `success` for `tests (3.11)` and `tests (3.13)`, and `gh run view <run id>` lists no `Node.js 20 is deprecated` annotation.
 - **Test command:** `.venv/bin/python -m pytest -q tests/test_colab_scripts.py`
 - **Gate:** none
