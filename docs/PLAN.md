@@ -616,6 +616,7 @@ Effort is implementation time. For GPU tasks it is the runner's work; the wall-c
 
 ## T14. Calibration and routing metrics
 
+- **Status:** done, in commit `ce9e800`. Re-checked on 2026-11-28 on the local machine: `.venv/bin/python -m pytest -q tests/test_decision_metrics.py` (26 passed), `.venv/bin/python -m pytest -q` (198 passed), `.venv/bin/ruff check .` (clean). The hand example gives ECE 0.15 at 2 bins, 0.30 at 15 bins, macro-F1 2/3 and accuracy 0.75. The calibrated synthetic fixture (20,000 rows) gives ECE 0.0111 and predicts all five intents. The overconfident fixture gives a fitted T of 3.587 and an ECE that falls from 0.1978 to 0.0217. On the calibrated fixture (5,000 rows) at a 0.95 target, `pick_threshold` returns 0.8768, which keeps 715 turns (14.3% coverage) at a precision of 0.951. No real logits and no model were scored: those numbers belong to the Colab run of T16, so the module's output on real data is `not run`.
 - **Goal:** the numbers B3 asks for, computed by tested code (B3).
 - **Files:**
   - `src/hybrid_voice_kit/decision/metrics.py` (new, numpy):
@@ -627,12 +628,12 @@ Effort is implementation time. For GPU tasks it is the runner's work; the wall-c
     - `route_stats(probs, labels, tau)`: share sent to the server, precision and coverage of the turns kept on the phone;
   - `tests/test_decision_metrics.py` (new).
 - **Acceptance:**
-  - [ ] A tiny example computed by hand gives the exact ECE and macro-F1.
-  - [ ] Perfectly calibrated synthetic data (n ≥ 10,000) gives ECE < 0.02.
-  - [ ] Overconfident logits give a fitted T > 1, and the ECE goes down after scaling.
-  - [ ] `pick_threshold` meets the target on its own data, and τ > 1 sends 100% to the server.
-  - [ ] A top intent of `other` always goes to the server.
-  - [ ] `.venv/bin/python -m pytest -q` is green.
+  - [x] A tiny example computed by hand gives the exact ECE and macro-F1.
+  - [x] Perfectly calibrated synthetic data (n ≥ 10,000) gives ECE < 0.02.
+  - [x] Overconfident logits give a fitted T > 1, and the ECE goes down after scaling.
+  - [x] `pick_threshold` meets the target on its own data, and τ > 1 sends 100% to the server.
+  - [x] A top intent of `other` always goes to the server.
+  - [x] `.venv/bin/python -m pytest -q` is green.
 - **Test command:** `.venv/bin/python -m pytest -q tests/test_decision_metrics.py`
 - **Gate:** none
 - **Depends on:** T12 (the label order and the index of `other`)
