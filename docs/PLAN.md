@@ -288,17 +288,18 @@ Effort is implementation time. For GPU tasks it is the runner's work; the wall-c
 
 ## T04. Run record and text metrics
 
+- **Status:** done, in commit `3fd0dc4`. Re-checked on 2026-11-28: `.venv/bin/python -m pytest -q` (22 passed), `.venv/bin/ruff check .` (clean), the WER cases (one substitution, one insertion, one deletion, an empty hypothesis) give their exact values, `normalize_ptbr("Olá, Mundo!  ")` returns `"olá mundo"`, `run_record` carries every field of principle 3 plus `git_dirty`, and a fake secret in an environment variable does not appear in `json.dumps(run_record(...))`.
 - **Goal:** one shared way to stamp results and to score text (B2, B3, B4).
 - **Files:**
   - `src/hybrid_voice_kit/runinfo.py` (new): `run_record(packages)` returns the fields of principle 3. It never reads or writes environment values.
   - `src/hybrid_voice_kit/metrics.py` (new): `normalize_ptbr(text)` (NFC, lowercase, no punctuation, single spaces, accents kept), corpus `wer(refs, hyps)` and `cer(refs, hyps)` (total edits ÷ total reference words or characters), `percentile(values, q)`. Pure Python.
   - `tests/test_runinfo.py`, `tests/test_metrics.py` (new).
 - **Acceptance:**
-  - [ ] Known cases give the exact WER: one substitution, one insertion, one deletion, and an empty hypothesis (WER 1.0).
-  - [ ] `normalize_ptbr("Olá, Mundo!  ")` returns `"olá mundo"`.
-  - [ ] `run_record` has every field of principle 3 and `git_dirty` (true or false).
-  - [ ] With a fake secret set in an environment variable, `json.dumps(run_record(...))` does not contain its value.
-  - [ ] `.venv/bin/python -m pytest -q` is green.
+  - [x] Known cases give the exact WER: one substitution, one insertion, one deletion, and an empty hypothesis (WER 1.0).
+  - [x] `normalize_ptbr("Olá, Mundo!  ")` returns `"olá mundo"`.
+  - [x] `run_record` has every field of principle 3 and `git_dirty` (true or false).
+  - [x] With a fake secret set in an environment variable, `json.dumps(run_record(...))` does not contain its value.
+  - [x] `.venv/bin/python -m pytest -q` is green.
 - **Test command:** `.venv/bin/python -m pytest -q tests/test_runinfo.py tests/test_metrics.py`
 - **Gate:** none
 - **Depends on:** T01
