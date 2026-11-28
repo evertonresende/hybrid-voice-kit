@@ -326,6 +326,7 @@ Effort is implementation time. For GPU tasks it is the runner's work; the wall-c
 
 ## T06. STT benchmark runner
 
+- **Status:** done, in commit `5e7e9a8`, with the fixes `bd119ee`, `5597392`, `6eb7d4a` and `9c63cb9`. Re-checked on 2026-11-28: `.venv/bin/python -m pytest -q` (70 passed), `.venv/bin/ruff check .` (clean), and `tests/test_bench_stt.py` (21 passed). A stub backend with a fake clock gives the exact expected WER, CER and RTF; the first utterance is written as `first_latency_s` and kept out of the RTF mean, p50 and p95, which are `None` when there is no warm utterance. A stub that fails on one utterance is counted in `failures` and the run goes on, and a `duration_s` at or below zero is a failure and no longer a `ZeroDivisionError` outside the block. The JSON has every summary field (`n`, `scored`, `failures`, `wer`, `cer`, `rtf_mean`, `rtf_p50`, `rtf_p95`, `first_latency_s`, `load_s`, `peak_rss_mb`, `threads`) and the run record. Importing `bench.stt` loads none of the 13 heavy modules checked. Both loaders check the pinned directory and its four files before loading, so neither silent Hub fallback nor a bare C++ error can happen, and a wav that is not mono 16-bit 16 kHz is rejected. The two real backends over the FLEURS audio were not run: no model files and no audio exist on the local machine, so the first real numbers are the Colab run of T08.
 - **Goal:** one command per STT backend gives WER, RTF and memory with a run record (B2).
 - **Files:**
   - `src/hybrid_voice_kit/bench/stt.py` (new):
@@ -337,11 +338,11 @@ Effort is implementation time. For GPU tasks it is the runner's work; the wall-c
   - `pyproject.toml`: extra `bench` with the libraries T03 confirmed.
   - `tests/test_bench_stt.py` (new).
 - **Acceptance:**
-  - [ ] With a stub backend and a fake clock, the summary has the exact expected WER, CER and RTF.
-  - [ ] A stub that fails on one utterance is counted in `failures`; the run goes on.
-  - [ ] The JSON has every summary field and the run record.
-  - [ ] Importing `bench.stt` loads no heavy library.
-  - [ ] `.venv/bin/python -m pytest -q` is green.
+  - [x] With a stub backend and a fake clock, the summary has the exact expected WER, CER and RTF.
+  - [x] A stub that fails on one utterance is counted in `failures`; the run goes on.
+  - [x] The JSON has every summary field and the run record.
+  - [x] Importing `bench.stt` loads no heavy library.
+  - [x] `.venv/bin/python -m pytest -q` is green.
 - **Test command:** `.venv/bin/python -m pytest -q tests/test_bench_stt.py`
 - **Gate:** none
 - **Depends on:** T03, T04, T05
