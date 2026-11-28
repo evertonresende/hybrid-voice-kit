@@ -111,7 +111,6 @@ flowchart TD
   T14 --> T15
   D1 --> T16
   T02 --> T16
-  T09 --> T16
   T13 --> T16
   T15 --> T16
   T16 --> T17
@@ -147,9 +146,9 @@ The "Depends on" column below is the source of truth; the graph is drawn from it
 | 2 | T02, T04, T05, T12 | yes |
 | 3 | T06, T07, T11, T13, T14, T18 | yes |
 | 4 | T08 (GPU), T15, T19 | yes |
-| 5 | T09 (GPU), T20 | yes |
-| 6 | T10, T16 (GPU), T21 | yes |
-| 7 | T17, T22 | yes |
+| 5 | T09 (GPU), then T16 (GPU); T20 beside them | yes, except the two GPU tasks |
+| 6 | T10, T17, T21 | yes |
+| 7 | T22 | no |
 | 8 | T23 (GPU) | no |
 | 9 | T24, then T25, then T26 | no |
 
@@ -157,7 +156,7 @@ GPU tasks run one at a time (one Colab runtime). Tasks in the same step touch di
 
 | Id | Title | Block | Gate | Depends on | Effort |
 |---|---|---|---|---|---|
-| D1 | Decide on the footer of the first commit | B6 | DONO | — | owner decision |
+| D1 | Decide on the footer of the first commit | — | DONO | — | owner decision |
 | D2 | Wake word model for the real pipeline run | B4 | DONO | — | owner decision |
 | T01 | Python project skeleton | B1 | none | — | 1 h |
 | T02 | Light test workflow in CI | B1 | none | T01 | 1 h |
@@ -174,7 +173,7 @@ GPU tasks run one at a time (one Colab runtime). Tasks in the same step touch di
 | T13 | Hand-written test set | B3 | none | T12 | 2 h |
 | T14 | Calibration and routing metrics | B3 | none | T12 | 2–3 h |
 | T15 | Decision model training code | B3 | none | T03, T04, T12, T14 | 3 h |
-| T16 | Train and score the decision model on Colab | B3 | GPU | D1, T02, T09, T13, T15 | 1 h of work; wall-clock not measured |
+| T16 | Train and score the decision model on Colab | B3 | GPU | D1, T02, T13, T15 | 1 h of work; wall-clock not measured |
 | T17 | `docs/DECISION_MODEL.md` from the results | B3 | none | T16 | 2 h |
 | T18 | Pipeline core with stub stages | B4 | none | T01, T12 | 3 h |
 | T19 | OpenAI-compatible text client and fake server | B4 | none | T18 | 2 h |
@@ -211,7 +210,7 @@ Effort is implementation time. For GPU tasks it is the runner's work; the wall-c
 - **Goal:** T23 knows which wake word model it runs, or knows it runs without one.
 - **Facts:**
   - The wake word stage needs an openWakeWord-format model: a trained head plus the shared feature models.
-  - The head trained by the M1 wake word trainer is not in any repo.
+  - The M1 wake word trainer keeps its trained heads out of git, so this repo cannot fetch one.
   - The M1 trainer's licence table marks the shared feature models as unclear for commercial use.
 - **Options:**
   1. The owner gives the runner the model files privately (never in git, never in docs) for a measuring-only run, and accepts the unclear status of the feature models for measuring, not for shipping.
@@ -528,7 +527,7 @@ Effort is implementation time. For GPU tasks it is the runner's work; the wall-c
   - [ ] `artifacts/decision_v0/` is under 100 KB.
 - **Test command:** `bash -n colab/m3_train.sh`, then the script on Colab.
 - **Gate:** GPU
-- **Depends on:** D1, T02, T09 (one Colab runtime at a time), T13, T15
+- **Depends on:** D1, T02, T13, T15
 
 ## T17. `docs/DECISION_MODEL.md` from the results
 
