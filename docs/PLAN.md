@@ -266,10 +266,10 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
 | Task | Arithmetic | Estimate | If A3–A7 double |
 |---|---|---|---|
 | T08b | install 6 min (A2) + downloads (621 + 1,532 MB) ÷ 50 MB/s ≈ 1 min + writing the sample ≈ 1 min + smoke, 3 ids × 5 rows ≈ 2.5 min + full, 2,510.4 s × (0.5 + 0.25 + 1.0) = 4,393 s ≈ 73 min | ≈ 84 min ≈ 1.4 h | ≈ 159 min ≈ 2.7 h |
-| T09b | same session, no install; downloads (480 + 3,087 MB) ÷ 50 MB/s ≈ 1.2 min + smoke ≈ 3 min + synthesis 1,273.1 s × (0.5 + 0.5 + 0.1 + 0.1) = 1,528 s ≈ 25.5 min + scoring 500 clips (4 voices × 100 + 100 floor clips) × 2 s ≈ 16.7 min + 4 ASR loads ≈ 4 min | ≈ 50 min ≈ 0.85 h | ≈ 96 min ≈ 1.6 h |
+| T09b | same session, no install; downloads (480 + 3,087 MB) ÷ 50 MB/s ≈ 1.2 min + smoke ≈ 3 min + synthesis 1,273.1 s × (0.5 + 0.5 + 0.1 + 0.1) = 1,528 s ≈ 25.5 min + scoring 800 clips (4 voices × (100 synth + 100 floor), since `score` transcribes the floor audio on every call) × 2 s ≈ 26.7 min + 4 ASR loads ≈ 4 min | ≈ 60 min ≈ 1.0 h | ≈ 120 min ≈ 2.0 h |
 | T16b | same session; download 988 MB ≈ 0.3 min + smoke (1 min load + 150 texts × 0.1 s) ≈ 1.3 min + full (1 min + 516 × 0.1 s) ≈ 1.9 min | ≈ 4 min ≈ 0.07 h (≈ 0.17 h in a session of its own) | ≈ 7 min |
 | T23b | new session: install 6 min + downloads ≤ (671 + 354 + 988 MB) ÷ 50 MB/s ≈ 0.7 min + the input turns ≈ 1 min + smoke, 1 process ≈ 0.5 min + full, 3 turns × 5 repetitions × 30 s = 7.5 min | ≈ 16 min ≈ 0.26 h | ≈ 25 min ≈ 0.4 h |
-| **Total** | session 1 (T08b + T09b + T16b) ≈ 138 min; session 2 (T23b) ≈ 16 min | **≈ 154 min ≈ 2.6 h** | **≈ 287 min ≈ 4.8 h** |
+| **Total** | session 1 (T08b + T09b + T16b) ≈ 148 min; session 2 (T23b) ≈ 16 min | **≈ 164 min ≈ 2.7 h** | **≈ 311 min ≈ 5.2 h** |
 
 ---
 
@@ -296,7 +296,7 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
 - **Files:** the history (T28).
 - **Acceptance:**
   - [x] The owner chose option 1 or 2, and the choice is written in the task report: option 2, on 2026-11-28.
-  - [ ] The Reviewer confirms the footer is gone from `git log origin/main --format=%B`, and every agent re-synced before pushing again (T28 acceptance).
+  - [ ] The Reviewer confirms the footer is gone from the rewritten `main` before the push (T28 step 7), and after the push `origin/main` matches that tip (T28 step 9).
 - **Test command:** `git log origin/main --format=%B`, and the checks of T28.
 - **Gate:** DONO. A force-push is the owner's call, never an agent's; the owner made it here, once, for T28.
 - **Depends on:** —
@@ -540,7 +540,7 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
 
 ## T28. Rewrite the history for D1
 
-- **Status:** local steps done, push pending. Steps 1–6 ran on 2026-11-28 on the local machine, at `55f873b`: `LEASE` `55f873b308def4f2f124ea1ab65e572752885831`, `REWRITTEN` `73cbdde4a77c9e362e4dcf1ee33147ade3b30482`, and the SHA commit `22079455bc249af013a706318047073ab5b78c39`; 95 commits before the rewrite, 94 after it, and 95 again at HEAD with the SHA commit. Step 1 gave `no-old-backup`, `both-set`, `9` and `1`; step 3 gave `same-tip-tree`; step 4 gave a 94-line map, seven `0` lines and `same-identities`; step 5 gave `only-shas`, and the SHA commit equals the output of `d1-plan-shas.py` byte for byte, while `git diff --stat refs/original/refs/heads/main main` lists only `docs/PLAN.md`. The Reviewer's APPROVED, the force-push, the CI run and the old-SHA call are pending.
+- **Status:** local steps done, push pending. Steps 1–6 ran on 2026-11-28 on the local machine from the local `main` at `6f9d7e2c58a3f864b49f909f68a367dc402a3201` (95 commits), with `origin/main` at `55f873b`: `LEASE` `55f873b308def4f2f124ea1ab65e572752885831` (94 commits, the tip the force-push leases), `REWRITTEN` `73cbdde4a77c9e362e4dcf1ee33147ade3b30482`, and the SHA commit `22079455bc249af013a706318047073ab5b78c39`; 95 commits before the rewrite, 94 after it, 95 at the SHA commit, 96 at the Status commit, and 97 at HEAD with this fix commit. Step 1 gave `no-old-backup`, `both-set`, `9` and `1`; step 3 gave `same-tip-tree`; step 4 gave a 94-line map, seven `0` lines and `same-identities`; step 5 gave `only-shas`, and the SHA commit equals the output of `d1-plan-shas.py` byte for byte, while `git diff --stat refs/original/refs/heads/main main` lists only `docs/PLAN.md`. The Reviewer's APPROVED, the force-push, the CI run and the old-SHA calls are pending.
 - **Goal:** the history of `main`, on GitHub too, holds neither the footer of the first commit (D1) nor the old example that `6716c19` replaced in `tests/test_llm.py` and that T20 replaced in the T20 text of this plan (B6). Everything else stays byte for byte: every tree apart from that example, and the author and committer lines (names, e-mails, dates) of every commit.
 - **Why now:** every Colab run records its SHA (principle 3), and every SHA changes here. So T28 runs before T08b, T09b, T16b and T23b. The SHAs of this section are the pre-rewrite ones, on purpose; step 5 does not map them.
 - **Facts.** Checked on the local machine on 2026-11-28, at `55f873b`: 94 commits, linear, no merge, no empty commit.
@@ -715,11 +715,12 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
      gh run list --workflow tests.yml --branch main -L 1 --json headSha,status,conclusion
      #   wait for status completed and conclusion success, with headSha equal to git rev-parse main
      gh repo view --json visibility -q .visibility                                          # PRIVATE (read only)
-     gh api "repos/{owner}/{repo}/commits/$(git rev-parse refs/original/refs/heads/main)" -q .sha
+     gh api "repos/{owner}/{repo}/commits/$LEASE" -q .sha
+     gh api "repos/{owner}/{repo}/commits/$ROOT" -q .sha                   # the old root, with the footer
      ```
 
-     The last command shows whether GitHub still serves the old tip by its SHA. It usually does for a while after a force-push, as an unreferenced object, until GitHub's own cleanup. Write in the Status exactly what it returned, and do not claim that the old history is gone from GitHub. Purging it is a request to GitHub Support, an owner item outside T28, and T25 notes it. After the CI success: `git update-ref -d refs/original/refs/heads/main`. The other local refs stay as they are.
-  10. Close: a commit `docs(plan): mark T28 as done after the force-push` with the CI run id, its conclusion and `headSha`, the `git ls-remote` line, and what the old-SHA call returned. It goes out with a normal push, on the orchestrator's order.
+     The last two commands show whether GitHub still serves the old tip and the old root by their SHA. `<old tip>` is `$LEASE` (`55f873b`), the tip `origin/main` had before the push, and `$ROOT` is `3846b42`; both were pushed, so both answered on GitHub before the push. The backup ref is not used here: `refs/original/refs/heads/main` is the old local `main` (`6f9d7e2`), which was never pushed, so GitHub answers HTTP 422 for it and the call would say nothing about the old history. GitHub usually serves a pushed commit for a while after a force-push, as an unreferenced object, until its own cleanup. Write in the Status exactly what each call returned, and do not claim that the old history is gone from GitHub. Purging it is a request to GitHub Support, an owner item outside T28, and T25 notes it. After the CI success: `git update-ref -d refs/original/refs/heads/main`. The other local refs stay as they are.
+  10. Close: a commit `docs(plan): mark T28 as done after the force-push` with the CI run id, its conclusion and `headSha`, the `git ls-remote` line, and what each old-SHA call (`$LEASE` and `$ROOT`) returned. It goes out with a normal push, on the orchestrator's order.
 - **Re-sync after the push:**
   - Every later child starts with `git fetch origin && git status -sb` and must see `## main...origin/main`, with nothing ahead or behind.
   - Any clone made before the push (another machine, another worktree) has diverged:
@@ -732,8 +733,8 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
   - [ ] The Reviewer reported APPROVED before the push.
   - [ ] The push used `--force-with-lease=main:<LEASE>`. Afterwards `git ls-remote origin` shows only `HEAD` and `refs/heads/main`, both at the new tip.
   - [ ] The CI run on the new tip is `success`, and its `headSha` equals `git rev-parse origin/main`.
-  - [ ] The T28 Status says what `gh api .../commits/<old tip>` returned.
-  - [ ] Before its next push, every child saw `## main...origin/main` in sync.
+  - [ ] The T28 Status says what each `gh api .../commits/<SHA>` call returned, for `<old tip>` = `$LEASE` and for `$ROOT`.
+  - [ ] After the push, `git fetch origin && git status -sb` shows `## main...origin/main` in sync on this checkout.
 - **Test command:** steps 4, 5 and 7 above, then `.venv/bin/python -m pytest -q`.
 - **Gate:** none for the local steps. The force-push is DONO, and the owner decided it in D1.
 - **Depends on:** D1
@@ -1155,6 +1156,10 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
   ```
 
 - **Hand-over:** `out/results/decision_v0.json`, `out/decision_v0/head.npz`, `out/decision_v0/config.json`, and the cell log, which includes any temperature-bound warning of `train.py`.
+- **Acceptance:**
+  - [ ] The smoke run wrote `out/smoke/decision_v0.json`, and the full run wrote `out/results/decision_v0.json`, both valid JSON with the run record.
+  - [ ] `out/decision_v0/head.npz` and `out/decision_v0/config.json` exist, and the hand-over has the three result files plus the log.
+  - [ ] The cell log holds the lines of the three commands and any temperature-bound warning.
 - **Gate:** GPU
 - **Depends on:** T02, T16a, T28
 
@@ -1164,7 +1169,8 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
 - **Reading the result** (notes from earlier children, given on 2026-11-28):
   - `tau == NO_THRESHOLD` (2.0 in `decision.metrics`) means no τ on validation met the precision target. It is read as "100% of the turns go to the server", not as a number to tune;
   - when the fitted temperature T sits at a bound of the search (0.05 or 20), `train.py` warns. The warning is written in the Status as it is, and the test set is not scored again with another range (principle 6);
-  - `reliability_bins`, `reliability_bins_before` and `worst_errors` are in the JSON for T17.
+  - `reliability_bins`, `reliability_bins_before` and `worst_errors` are in the JSON for T17;
+  - the `head` object of the JSON keeps the paths the run wrote it with: `colab/m3_train.sh full` passes `--out-dir out/decision_v0`, so `head.path` is `out/decision_v0/head.npz` and `head.config` is `out/decision_v0/config.json`, while the files are copied into `artifacts/decision_v0/`. Copy the JSON unchanged and do not rewrite those two strings (T17 reads the artifacts from `artifacts/decision_v0/`).
 - **Acceptance:**
   - [ ] The JSON has, on the test set: accuracy, macro-F1, ECE before and after temperature scaling, T, τ, share sent to the server, precision of the turns kept on the phone, the confusion matrix and the reliability bins.
   - [ ] The run record has `git_sha` equal to the T08b `<SHA>`, whose CI is green, `git_dirty` false, the GPU model and the date.
@@ -1366,6 +1372,10 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
   ```
 
 - **Hand-over:** `out/results/m4-run.json` and the cell log. No audio.
+- **Acceptance:**
+  - [ ] The smoke run wrote its JSON under `out/smoke/`, and the full run wrote `out/results/m4-run.json`, both valid JSON with the run record.
+  - [ ] The cell log holds the lines of the three commands.
+  - [ ] No audio file leaves the runtime.
 - **Gate:** GPU
 - **Depends on:** T23a
 
@@ -1395,7 +1405,7 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
   - `THIRD_PARTY.md`:
     - the openWakeWord and TFLite Runtime rows move to the "Runtimes and phonemizers" section (a note from earlier children, given on 2026-11-28);
     - the "Used for" cell of the ONNX Runtime row names every user it has by then: sherpa-onnx (`parakeet-v3-int8`, `whisper-small-int8`), kokoro-onnx, Piper, Silero VAD, and the openWakeWord ONNX path of the `wake` extra;
-    - the GPL rows say they serve only the measurement runs (T09, T23), never anything that ships (owner, 2026-11-28);
+    - the GPL rows say they serve only the measurement runs — the benchmark (T09; and T23 if the owner confirmed the T23 GPL reading) — never anything that ships (owner, 2026-11-28);
   - `tests/test_third_party.py` (new): every dependency in `pyproject.toml` (the `wake` extra too) and every backend id in the registries has a row in `THIRD_PARTY.md`.
 - **Acceptance:**
   - [ ] Every milestone has a state, and every "done" or "partial" links to a doc or a result JSON.
