@@ -1,0 +1,21 @@
+{
+  "model": "decision_v0",
+  "backbone_id": "qwen2.5-0.5b-instruct",
+  "model_id": "Qwen/Qwen2.5-0.5B-Instruct",
+  "revision": "7ae557604adf67be50417f59c2c2f167def9a775",
+  "pooling": "mean_last_hidden_state",
+  "prompt": "Classifique o pedido do usuário em uma destas intenções: {intents}.\nPedido: {text}\nIntenção:",
+  "labels": [
+    "set_timer",
+    "play_music",
+    "order_status",
+    "talk_to_support",
+    "other"
+  ],
+  "feature_size": 896,
+  "temperature": 0.6872012681908553,
+  "tau": 0.5505488204401526,
+  "target_precision": 0.95,
+  "l2": 0.0001,
+  "head": "head.npz"
+}

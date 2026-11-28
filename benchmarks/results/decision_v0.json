@@ -1,0 +1,364 @@
+{
+  "model": "decision_v0",
+  "backbone": {
+    "id": "qwen2.5-0.5b-instruct",
+    "model_id": "Qwen/Qwen2.5-0.5B-Instruct",
+    "revision": "7ae557604adf67be50417f59c2c2f167def9a775",
+    "pooling": "mean_last_hidden_state",
+    "prompt": "Classifique o pedido do usuário em uma destas intenções: {intents}.\nPedido: {text}\nIntenção:"
+  },
+  "labels": [
+    "set_timer",
+    "play_music",
+    "order_status",
+    "talk_to_support",
+    "other"
+  ],
+  "feature_size": 896,
+  "head": {
+    "l2": 0.0001,
+    "path": "out/decision_v0/head.npz",
+    "config": "out/decision_v0/config.json"
+  },
+  "splits": {
+    "train": 271,
+    "valid": 66,
+    "test": 179
+  },
+  "temperature": {
+    "value": 0.6872012681908553,
+    "bounds": [
+      0.05,
+      20.0
+    ],
+    "hit": null
+  },
+  "routing": {
+    "tau": 0.5505488204401526,
+    "target_precision": 0.95,
+    "no_threshold": false,
+    "n": 179,
+    "kept": 102,
+    "coverage": 0.5698324022346368,
+    "server_share": 0.4301675977653632,
+    "precision": 0.9215686274509803
+  },
+  "test": {
+    "n": 179,
+    "accuracy": 0.8100558659217877,
+    "macro_f1": 0.7872542068443941,
+    "ece_before": 0.1383143853326616,
+    "ece_after": 0.16414337797416678,
+    "confusion": [
+      [
+        31,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        1,
+        25,
+        0,
+        0,
+        5
+      ],
+      [
+        0,
+        2,
+        8,
+        2,
+        19
+      ],
+      [
+        0,
+        0,
+        0,
+        31,
+        0
+      ],
+      [
+        1,
+        2,
+        2,
+        0,
+        50
+      ]
+    ],
+    "reliability_bins": [
+      {
+        "bin": 6,
+        "lower": 0.4,
+        "upper": 0.4666666666666667,
+        "count": 2,
+        "share": 0.0111731843575419,
+        "mean_confidence": 0.4383528351490992,
+        "accuracy": 0.0,
+        "gap": 0.4383528351490992
+      },
+      {
+        "bin": 7,
+        "lower": 0.4666666666666667,
+        "upper": 0.5333333333333333,
+        "count": 1,
+        "share": 0.00558659217877095,
+        "mean_confidence": 0.5106073816975322,
+        "accuracy": 1.0,
+        "gap": 0.48939261830246783
+      },
+      {
+        "bin": 8,
+        "lower": 0.5333333333333333,
+        "upper": 0.6,
+        "count": 5,
+        "share": 0.027932960893854747,
+        "mean_confidence": 0.5795444769417817,
+        "accuracy": 0.4,
+        "gap": 0.17954447694178166
+      },
+      {
+        "bin": 9,
+        "lower": 0.6,
+        "upper": 0.6666666666666666,
+        "count": 2,
+        "share": 0.0111731843575419,
+        "mean_confidence": 0.6355284428073567,
+        "accuracy": 1.0,
+        "gap": 0.36447155719264335
+      },
+      {
+        "bin": 10,
+        "lower": 0.6666666666666666,
+        "upper": 0.7333333333333333,
+        "count": 4,
+        "share": 0.0223463687150838,
+        "mean_confidence": 0.72153495678747,
+        "accuracy": 0.5,
+        "gap": 0.22153495678747004
+      },
+      {
+        "bin": 11,
+        "lower": 0.7333333333333333,
+        "upper": 0.8,
+        "count": 4,
+        "share": 0.0223463687150838,
+        "mean_confidence": 0.7793200596667154,
+        "accuracy": 0.5,
+        "gap": 0.27932005966671536
+      },
+      {
+        "bin": 12,
+        "lower": 0.8,
+        "upper": 0.8666666666666667,
+        "count": 3,
+        "share": 0.01675977653631285,
+        "mean_confidence": 0.8498492814965931,
+        "accuracy": 0.6666666666666666,
+        "gap": 0.18318261482992648
+      },
+      {
+        "bin": 13,
+        "lower": 0.8666666666666667,
+        "upper": 0.9333333333333333,
+        "count": 5,
+        "share": 0.027932960893854747,
+        "mean_confidence": 0.8918194079908751,
+        "accuracy": 1.0,
+        "gap": 0.10818059200912489
+      },
+      {
+        "bin": 14,
+        "lower": 0.9333333333333333,
+        "upper": 1.0,
+        "count": 153,
+        "share": 0.8547486033519553,
+        "mean_confidence": 0.9953923529367898,
+        "accuracy": 0.8431372549019608,
+        "gap": 0.15225509803482906
+      }
+    ],
+    "reliability_bins_before": [
+      {
+        "bin": 5,
+        "lower": 0.3333333333333333,
+        "upper": 0.4,
+        "count": 2,
+        "share": 0.0111731843575419,
+        "mean_confidence": 0.38811276124248584,
+        "accuracy": 0.0,
+        "gap": 0.38811276124248584
+      },
+      {
+        "bin": 7,
+        "lower": 0.4666666666666667,
+        "upper": 0.5333333333333333,
+        "count": 4,
+        "share": 0.0223463687150838,
+        "mean_confidence": 0.5002219438221708,
+        "accuracy": 0.5,
+        "gap": 0.00022194382217077813
+      },
+      {
+        "bin": 8,
+        "lower": 0.5333333333333333,
+        "upper": 0.6,
+        "count": 5,
+        "share": 0.027932960893854747,
+        "mean_confidence": 0.5698028385090674,
+        "accuracy": 0.6,
+        "gap": 0.030197161490932545
+      },
+      {
+        "bin": 9,
+        "lower": 0.6,
+        "upper": 0.6666666666666666,
+        "count": 3,
+        "share": 0.01675977653631285,
+        "mean_confidence": 0.6274980262487316,
+        "accuracy": 0.6666666666666666,
+        "gap": 0.039168640417935
+      },
+      {
+        "bin": 10,
+        "lower": 0.6666666666666666,
+        "upper": 0.7333333333333333,
+        "count": 5,
+        "share": 0.027932960893854747,
+        "mean_confidence": 0.6939844975918008,
+        "accuracy": 0.6,
+        "gap": 0.09398449759180083
+      },
+      {
+        "bin": 11,
+        "lower": 0.7333333333333333,
+        "upper": 0.8,
+        "count": 5,
+        "share": 0.027932960893854747,
+        "mean_confidence": 0.7528060495547928,
+        "accuracy": 0.8,
+        "gap": 0.047193950445207244
+      },
+      {
+        "bin": 12,
+        "lower": 0.8,
+        "upper": 0.8666666666666667,
+        "count": 5,
+        "share": 0.027932960893854747,
+        "mean_confidence": 0.8348503674396586,
+        "accuracy": 1.0,
+        "gap": 0.16514963256034143
+      },
+      {
+        "bin": 13,
+        "lower": 0.8666666666666667,
+        "upper": 0.9333333333333333,
+        "count": 12,
+        "share": 0.0670391061452514,
+        "mean_confidence": 0.8984035814990893,
+        "accuracy": 0.6666666666666666,
+        "gap": 0.23173691483242265
+      },
+      {
+        "bin": 14,
+        "lower": 0.9333333333333333,
+        "upper": 1.0,
+        "count": 138,
+        "share": 0.770949720670391,
+        "mean_confidence": 0.9956535258484673,
+        "accuracy": 0.855072463768116,
+        "gap": 0.14058106208035137
+      }
+    ],
+    "worst_errors": [
+      {
+        "text": "em que pé está a entrega",
+        "intent": "order_status",
+        "predicted": "other",
+        "confidence": 0.9999377068590456,
+        "loss": 16.545748132271715
+      },
+      {
+        "text": "quanto tempo até meu pacote chegar",
+        "intent": "order_status",
+        "predicted": "other",
+        "confidence": 0.9999998223263376,
+        "loss": 16.317076361224284
+      },
+      {
+        "text": "me diz se a minha compra já saiu",
+        "intent": "order_status",
+        "predicted": "other",
+        "confidence": 0.9999996694275848,
+        "loss": 16.03218265577539
+      },
+      {
+        "text": "queria acompanhar a entrega",
+        "intent": "order_status",
+        "predicted": "play_music",
+        "confidence": 0.9827687140589426,
+        "loss": 15.226734478711062
+      },
+      {
+        "text": "alguém sabe se meu pedido atrasou",
+        "intent": "order_status",
+        "predicted": "other",
+        "confidence": 0.9999970094280553,
+        "loss": 14.528516053648854
+      },
+      {
+        "text": "onde anda o pacote que eu comprei",
+        "intent": "order_status",
+        "predicted": "other",
+        "confidence": 0.9999977619101064,
+        "loss": 13.041081699258363
+      },
+      {
+        "text": "segue do ponto onde pausou",
+        "intent": "play_music",
+        "predicted": "other",
+        "confidence": 0.9999918865194328,
+        "loss": 12.991124281194322
+      },
+      {
+        "text": "o que houve com a minha encomenda",
+        "intent": "order_status",
+        "predicted": "other",
+        "confidence": 0.9999814951956587,
+        "loss": 12.686884505179565
+      },
+      {
+        "text": "qual a previsão de chegada da minha compra",
+        "intent": "order_status",
+        "predicted": "other",
+        "confidence": 0.999971096132241,
+        "loss": 12.594020884278303
+      },
+      {
+        "text": "quando sai a entrega do meu pedido",
+        "intent": "order_status",
+        "predicted": "other",
+        "confidence": 0.9997106407193015,
+        "loss": 11.687661391195373
+      }
+    ]
+  },
+  "warnings": [],
+  "run": {
+    "utc": "2026-11-28T13:19:31Z",
+    "command": "-m hybrid_voice_kit.decision.train --backbone qwen2.5-0.5b-instruct --data data/decision_v0 --out-dir out/decision_v0 --result out/results/decision_v0.json",
+    "git_sha": "e26c06fc992bf88e4fb1660bb67a57eb72cae9b5",
+    "git_dirty": false,
+    "python": "3.13.16",
+    "platform": "Linux-6.6.159+-x86_64-with-glibc2.39",
+    "cpu": "Intel(R) Xeon(R) CPU @ 2.00GHz",
+    "cores": 2,
+    "ram_mb": 12975,
+    "gpu": "Tesla T4",
+    "packages": {
+      "numpy": "2.4.6",
+      "torch": "2.15.0",
+      "transformers": "5.24.1"
+    }
+  }
+}
