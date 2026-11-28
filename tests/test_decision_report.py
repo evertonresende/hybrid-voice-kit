@@ -287,6 +287,23 @@ def test_a_text_with_a_pipe_and_a_newline_does_not_break_the_table(fixture_docum
         assert _cells(line) == 5
 
 
+def test_a_literal_backslash_before_a_pipe_survives_the_cell(fixture_document):
+    backslash = "\\"
+    rows = fixture_document["test"]["worst_errors"]
+    rows[0]["text"] = "antes " + backslash + "| depois"
+    rows[1]["text"] = "so uma " + backslash + " barra"
+    rows[2]["text"] = backslash + backslash + " duas barras | e um pipe"
+
+    table = report.worst_errors_table(fixture_document)
+    lines = table.splitlines()
+
+    assert "| antes " + backslash * 3 + "| depois |" in lines[2]
+    assert "| so uma " + backslash * 2 + " barra |" in lines[3]
+    assert "| " + backslash * 4 + " duas barras \\| e um pipe |" in lines[4]
+    for line in lines[2:]:
+        assert _cells(line) == 5
+
+
 def test_the_report_needs_no_result_beyond_the_json(tmp_path):
     path = tmp_path / "decision_v0.json"
     path.write_text(json.dumps(report.load_result(RESULT_PATH)), encoding="utf-8")

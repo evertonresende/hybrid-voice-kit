@@ -284,8 +284,18 @@ def _num(value):
 
 
 def _cell(text):
-    """Return ``text`` as one markdown table cell: one line, with its pipes escaped."""
-    return " ".join(str(text).splitlines()).replace("|", "\\|")
+    """Return ``text`` as one markdown table cell: one line, with its pipes escaped.
+
+    Every backslash is doubled before the pipes are escaped, because cmark-gfm
+    reads ``\\|`` as a literal backslash followed by an unescaped cell divider.
+    A literal backslash before a pipe must reach the page as ``\\\\\\|``: the
+    doubled backslash and then the one that escapes the pipe.
+    """
+    return (
+        " ".join(str(text).splitlines())
+        .replace("\\", "\\\\")
+        .replace("|", "\\|")
+    )
 
 
 def _pct(value):
