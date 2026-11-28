@@ -96,7 +96,8 @@ def reliability_bins(probs, labels, bins=15):
 
     The table is the same data the scalar reads, exposed for the result JSON
     and the report of T16 and T17, so the two can never use a different
-    boundary rule.
+    boundary rule. The report of T17 writes the last interval as ``[a, 1.0]``,
+    because that is what this boundary rule does with a confidence of 1.0.
     """
     probs = _as_probs(probs)
     labels = _as_labels(labels, probs.shape[0])

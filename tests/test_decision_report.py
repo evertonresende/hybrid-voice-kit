@@ -248,6 +248,25 @@ def test_the_reliability_tables_keep_the_reading_of_the_json(document):
     assert len(after.splitlines()) == len(document["test"]["reliability_bins"]) + 2
 
 
+def test_the_last_reliability_bin_is_closed_on_the_right(document):
+    for key in ("reliability_bins_before", "reliability_bins"):
+        rows = document["test"][key]
+        table = report.reliability_table(document, key)
+        lower, upper = rows[-1]["lower"], rows[-1]["upper"]
+
+        assert upper == 1.0
+        assert f"| [{lower:.4f}, {upper:.4f}] " in table
+
+
+def test_a_reliability_bin_below_one_keeps_the_open_interval(document):
+    rows = document["test"]["reliability_bins"]
+    table = report.reliability_table(document, "reliability_bins")
+    lower, upper = rows[-2]["lower"], rows[-2]["upper"]
+
+    assert upper < 1.0
+    assert f"| [{lower:.4f}, {upper:.4f}) " in table
+
+
 def test_the_report_needs_no_result_beyond_the_json(tmp_path):
     path = tmp_path / "decision_v0.json"
     path.write_text(json.dumps(report.load_result(RESULT_PATH)), encoding="utf-8")

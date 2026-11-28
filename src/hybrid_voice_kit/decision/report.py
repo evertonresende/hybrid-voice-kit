@@ -199,9 +199,10 @@ def reliability_table(document, key):
         "|---|---|---|---|---|---|---|",
     ]
     for row in document["test"][key]:
+        close = "]" if row["upper"] == 1.0 else ")"
         lines.append(
             f"| {row['bin']} "
-            f"| [{_num(row['lower'])}, {_num(row['upper'])}) "
+            f"| [{_num(row['lower'])}, {_num(row['upper'])}{close} "
             f"| {row['count']} "
             f"| {_pct(row['share'])} "
             f"| {_num(row['mean_confidence'])} "
