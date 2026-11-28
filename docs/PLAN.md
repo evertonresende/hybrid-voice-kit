@@ -1564,7 +1564,12 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
 
 ## F-02. Tokenizer config of the reference ASR
 
-- **Status:** not started.
+- **Status:** done, in commit `e74faef`, with the plan pasted in `aa14c66`. Ran on 2026-11-28 on the local machine (Linux x86_64, 8 CPUs):
+  - `.venv/bin/python -m pytest -q tests/test_bench_tts.py::test_the_asr_files_include_the_tokenizer_config`: red before the `tts.py` change (`AssertionError`, `ASR_FILES` held five files), green after it.
+  - `.venv/bin/python -m pytest -q tests/test_colab_scripts.py::test_m2_bench_setup_downloads_exactly_the_files_the_loaders_check`: red after the `tts.py` change alone (the extra item is `models/asr/whisper-large-v3/tokenizer_config.json`), green after the script change.
+  - `.venv/bin/python -m pytest -q tests/test_bench_tts.py tests/test_colab_scripts.py`: 115 passed; `.venv/bin/python -m pytest -q`: 549 passed; `.venv/bin/ruff check .`: clean; `bash -n colab/m2_bench.sh`: passed.
+  - `ASR_FILES` and the reference-ASR loop of `setup` name the same six files, and no other file of `openai/whisper-large-v3` is downloaded.
+  - The real load of the reference ASR, its tokenizer and its `generate` are `not run`: this machine has no `transformers` (principle 2). The proof on Colab is the `asr tokenizer:` line of the T08b block, which is `not run` until the M2 session.
 - **Goal:** the reference ASR of the T09b `score` phase loads the tokenizer that `openai/whisper-large-v3` publishes, so that no Whisper special token can land in a hypothesis and inflate the round-trip or floor WER (B2). This closes the gap that the T08a implementer raised and the T08a review confirmed, before the M2 session.
 - **Facts.**
   - `bench.tts.ASR_FILES` (T07) has five files: `config.json`, `generation_config.json`, `model.safetensors`, `preprocessor_config.json` and `tokenizer.json`. `load_asr` checks them, then calls `AutoProcessor.from_pretrained(<dir>, local_files_only=True)`. `colab/m2_bench.sh setup` downloads exactly those five (T08a).
@@ -1609,11 +1614,11 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
   - **Not run yet.** The model load, `generate` and the whole pipeline stay `not run` until that session.
 - **Not in scope:** the other five small files; any change to `load_asr`, `score` or the pipeline call; a Colab run.
 - **Acceptance:**
-  - [ ] `test_the_asr_files_include_the_tokenizer_config` fails before the `tts.py` change and passes after it. `test_m2_bench_setup_downloads_exactly_the_files_the_loaders_check` fails after the `tts.py` change alone and passes after the script change.
-  - [ ] `bash -n colab/m2_bench.sh` passes, `.venv/bin/python -m pytest -q` is green and `.venv/bin/ruff check .` is clean.
-  - [ ] `ASR_FILES` and the `setup` loop name the same six files, and no other file of `openai/whisper-large-v3` is downloaded.
+  - [x] `test_the_asr_files_include_the_tokenizer_config` fails before the `tts.py` change and passes after it. `test_m2_bench_setup_downloads_exactly_the_files_the_loaders_check` fails after the `tts.py` change alone and passes after the script change.
+  - [x] `bash -n colab/m2_bench.sh` passes, `.venv/bin/python -m pytest -q` is green and `.venv/bin/ruff check .` is clean.
+  - [x] `ASR_FILES` and the `setup` loop name the same six files, and no other file of `openai/whisper-large-v3` is downloaded.
   - [ ] The CI run of the pushed tip is `success` for `tests (3.11)` and `tests (3.13)`.
-  - [ ] The F-02 Status says the real load on Colab is `not run` until the M2 session.
+  - [x] The F-02 Status says the real load on Colab is `not run` until the M2 session.
 - **Test command:** `.venv/bin/python -m pytest -q tests/test_bench_tts.py tests/test_colab_scripts.py`
 - **Gate:** none
 - **Depends on:** T07, T08a, F-01 (pushed)
