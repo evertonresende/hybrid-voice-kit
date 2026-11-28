@@ -64,7 +64,10 @@ def build_parser():
         "--tau",
         type=float,
         default=DEFAULT_TAU,
-        help=f"routing threshold in [0, 1] (default {DEFAULT_TAU})",
+        help=(
+            "routing threshold, zero or more; above 1 sends every turn to the "
+            f"server (default {DEFAULT_TAU})"
+        ),
     )
     parser.add_argument(
         "--backends",
