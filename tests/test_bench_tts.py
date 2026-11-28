@@ -734,7 +734,7 @@ def test_the_reference_asr_loads_the_local_files_and_builds_the_pipeline(
 
 
 @pytest.mark.parametrize(
-    ("sample_rate", "n_samples", "long_form"),
+    ("sample_rate", "n_samples", "flagged"),
     [
         (16_000, 480_000, False),
         (16_000, 480_001, True),
@@ -742,10 +742,16 @@ def test_the_reference_asr_loads_the_local_files_and_builds_the_pipeline(
         (24_000, 720_001, True),
     ],
 )
-def test_a_clip_over_30_s_reaches_the_asr_in_long_form_mode(
-    tmp_path, monkeypatch, sample_rate, n_samples, long_form
+def test_a_clip_over_30_s_reaches_the_asr_with_the_timestamps_flag(
+    tmp_path, monkeypatch, sample_rate, n_samples, flagged
 ):
-    """Without the flag Whisper raises on a clip over 30 s, which is over 3000 mel frames."""
+    """The cut of the call is 480,000 samples: past it, ``generate`` needs the flag.
+
+    The flag is forwarded for the two cases that pass the cut, so the test proves
+    which calls carry it. It proves nothing about the decoding mode: the pinned
+    extractor only leaves short-form at 480,160 samples, so a clip of 480,001 to
+    480,159 samples is flagged and still decodes as short-form.
+    """
     import numpy
 
     seen = {}
@@ -784,7 +790,7 @@ def test_a_clip_over_30_s_reaches_the_asr_in_long_form_mode(
 
     assert transcribe(tmp_path / "a.wav") == "bom dia"
     expected = {"generate_kwargs": {"language": "portuguese", "task": "transcribe"}}
-    if long_form:
+    if flagged:
         expected["return_timestamps"] = True
     assert seen["kwargs"] == expected
-    assert seen["size"] == (480_001 if long_form else 480_000)
+    assert seen["size"] == (480_001 if flagged else 480_000)

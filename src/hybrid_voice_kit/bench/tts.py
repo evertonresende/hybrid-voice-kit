@@ -42,10 +42,14 @@ Measurements:
 - a score record whose transcription fails is counted in ``failures`` too, and
   the round-trip and floor WER use the same rows, so the two numbers stay
   comparable;
-- a clip whose 16 kHz array has more than ``ASR_SHORT_FORM_SAMPLES`` (30 s) is
-  decoded with ``return_timestamps=True``, Whisper's long-form mode, because the
-  pipeline sends a longer input untruncated and ``generate`` raises without it;
-  a shorter clip, the floor included, keeps the plain call.
+- a clip whose 16 kHz array is longer than ``ASR_SHORT_FORM_SAMPLES`` (30 s,
+  480,000 samples) goes in with ``return_timestamps=True``, because the
+  pipeline sends a longer input untruncated and ``generate`` raises without the
+  flag; a shorter clip, the floor included, keeps the plain call. That is the
+  boundary of the call, not of the decoding: ``transformers`` still takes the
+  short-form path until the mel frames pass 3,000, which the pinned extractor
+  reaches at 480,160 samples, so a clip of 480,001 to 480,159 samples gets the
+  flag and still decodes as short-form.
 """
 
 import argparse
@@ -85,6 +89,8 @@ ASR_FILES = (
 )
 ASR_SAMPLE_RATE = 16_000
 # n_samples is 480000 in the pinned config; a longer input needs return_timestamps=True.
+# The flag is the boundary of the call: the short-form decoding ends at 3001 mel
+# frames, which is 480160 samples at the pinned hop_length of 160.
 ASR_SHORT_FORM_SAMPLES = 30 * ASR_SAMPLE_RATE
 
 
@@ -252,8 +258,12 @@ def load_asr(model_dir=None, *, device=-1):
     ``AutoConfig.from_pretrained`` next to ``model_kwargs``, which duplicates
     the argument, and a top-level flag leaks into the ``generate`` kwargs.
 
-    A clip over 30 s goes in with ``return_timestamps=True``, Whisper's
-    long-form mode; a shorter one keeps the plain call.
+    A clip whose 16 kHz array is longer than 30 s (480,000 samples) goes in with
+    ``return_timestamps=True``; a shorter one keeps the plain call. That is the
+    boundary of the call, not of the decoding: the flag is what ``generate``
+    needs past 3,000 mel frames, and the pinned extractor only reaches 3,001 of
+    them at 480,160 samples, so a clip between 480,001 and 480,159 samples gets
+    the flag and still decodes as short-form.
     """
     model_dir = Path(model_dir) if model_dir is not None else DEFAULT_ASR_MODEL_ROOT
     _check_model_files(model_dir, ASR_FILES)
