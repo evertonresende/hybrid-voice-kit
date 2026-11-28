@@ -224,13 +224,13 @@ def test_a_missing_transcript_file_is_reported_and_exits_two(tmp_path):
     assert not out_path.exists()
 
 
-def test_backends_real_is_refused_by_name_until_t22(tmp_path):
+def test_backends_real_names_the_flag_it_is_missing(tmp_path):
     completed, out_path = _run_cli(
         tmp_path, OPEN_QUESTION, server_url="http://127.0.0.1:1/v1", extra=["--backends", "real"]
     )
 
     assert completed.returncode == 2
-    assert "T22" in completed.stderr
+    assert "--stt, --tts" in completed.stderr
     assert not out_path.exists()
 
 

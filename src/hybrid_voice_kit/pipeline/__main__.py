@@ -12,22 +12,29 @@ latency of each stage.
 ``--backends stub`` (the default) wires the stand-ins of
 :mod:`hybrid_voice_kit.pipeline.stubs`, so the whole loop runs with no model,
 no download and no audio of a person: the transcript comes from a ``.txt``
-file beside the input. ``--backends real`` is the wiring of T22 and is not
-available yet.
+file beside the input. ``--backends real`` wires the stages of
+:mod:`hybrid_voice_kit.pipeline.real`: the STT and the voice of the benchmarks
+(``--stt``, ``--tts``), the trained decision head (``--decision-dir``) and the
+real wake word and VAD (``--wake real``, the default there) or their stubs
+(``--wake stub``). On that path ``--tau`` defaults to the tau the training chose
+and stored in the head's config, the scale its probabilities were calibrated on;
+on the stub path it defaults to :data:`DEFAULT_TAU`.
 
 The exit status is 0 when the turn ran, including a turn whose server stage
 failed: that turn speaks the fallback reply and logs ``route=server_error``.
 A bad argument, an unreadable input or an unusable output is exit status 2
-with one line on stderr. The API key comes only from ``HVK_LLM_API_KEY``, read
-by :mod:`hybrid_voice_kit.pipeline.llm` at request time, and never reaches the
+with one line on stderr, and it is reported before the turn runs. The API key
+comes only from ``HVK_LLM_API_KEY``, read by
+:mod:`hybrid_voice_kit.pipeline.llm` at request time, and never reaches the
 log.
 """
 
 import argparse
 import logging
 import sys
+from pathlib import Path
 
-from hybrid_voice_kit.pipeline import audio_io, core, stubs
+from hybrid_voice_kit.pipeline import audio_io, core, real, stubs
 from hybrid_voice_kit.pipeline.llm import server_stage
 
 PROG = "python -m hybrid_voice_kit.pipeline"
@@ -36,12 +43,16 @@ STUB_BACKENDS = "stub"
 REAL_BACKENDS = "real"
 BACKENDS = (STUB_BACKENDS, REAL_BACKENDS)
 
-DEFAULT_TAU = 0.5
-"""The routing threshold when ``--tau`` is not given.
+WAKE_REAL = real.WAKE_REAL
+WAKE_STUB = real.WAKE_STUB
+WAKE_CHOICES = (WAKE_REAL, WAKE_STUB)
 
-The trained head of T16 writes its own tau into ``artifacts/decision_v0``; this
-default is the stub-run value, chosen so the keyword decider's match stays on
-the phone.
+DEFAULT_TAU = 0.5
+"""The routing threshold of ``--backends stub`` when ``--tau`` is not given.
+
+The trained head of T16 writes its own tau into ``artifacts/decision_v0``, and
+``--backends real`` reads it from there; this default is the stub-run value,
+chosen so the keyword decider's match stays on the phone.
 """
 
 LOG_FORMAT = "%(levelname)s %(message)s"
@@ -63,32 +74,83 @@ def build_parser():
     parser.add_argument(
         "--tau",
         type=float,
-        default=DEFAULT_TAU,
+        default=None,
         help=(
             "routing threshold, zero or more; above 1 sends every turn to the "
-            f"server (default {DEFAULT_TAU})"
+            f"server (default {DEFAULT_TAU} for stub backends, the trained "
+            "tau of --decision-dir for real backends)"
         ),
     )
     parser.add_argument(
         "--backends",
         choices=BACKENDS,
         default=STUB_BACKENDS,
-        help="stub stages, or the real backends of T22",
+        help="stub stages, or the real stages of T22",
+    )
+    parser.add_argument("--stt", default=None, help="STT backend id of the real backends")
+    parser.add_argument("--tts", default=None, help="voice id of the real backends")
+    parser.add_argument(
+        "--decision-dir",
+        default=None,
+        help="directory with the trained head and its config (real backends)",
+    )
+    parser.add_argument(
+        "--wake",
+        dest="wake_backend",
+        choices=WAKE_CHOICES,
+        default=WAKE_REAL,
+        help="real wake word and VAD, or their stubs (real backends only)",
+    )
+    parser.add_argument("--wake-head", default=None, help="openWakeWord-format head file")
+    parser.add_argument(
+        "--wake-melspec-model", default=None, help="openWakeWord melspec model file"
+    )
+    parser.add_argument(
+        "--wake-embedding-model", default=None, help="openWakeWord embedding model file"
+    )
+    parser.add_argument(
+        "--threads",
+        type=int,
+        default=1,
+        help="CPU threads for the real backends (default 1, plan principle 4)",
     )
     return parser
 
 
-def build_stages(*, in_path, server_url, server_model, backends=STUB_BACKENDS):
+def build_stages(
+    *,
+    in_path,
+    server_url,
+    server_model,
+    backends=STUB_BACKENDS,
+    stt=None,
+    tts=None,
+    decision_dir=None,
+    wake=None,
+    threads=None,
+    wake_head=None,
+    wake_melspec_model=None,
+    wake_embedding_model=None,
+):
     """Return the :class:`core.Stages` the flags name, or raise ``ValueError``.
 
-    ``real`` is a flag of the plan's command line that T22 fills in: until
-    then it is refused by name instead of quietly running the stubs, which
-    would make a real run look like it ran.
+    ``real`` comes from :mod:`hybrid_voice_kit.pipeline.real`, whose own imports
+    are all light; the heavy libraries stay inside its loaders. Its flags are
+    passed through unchanged: they are checked on that path, and a stub run that
+    names one does not read it.
     """
     if backends == REAL_BACKENDS:
-        raise ValueError(
-            "--backends real is the wiring of T22 and is not available yet; "
-            f"use --backends {STUB_BACKENDS}"
+        return real.build_stages(
+            server_url=server_url,
+            server_model=server_model,
+            stt=stt,
+            tts=tts,
+            decision_dir=decision_dir,
+            wake=wake,
+            threads=threads,
+            wake_head=wake_head,
+            wake_melspec_model=wake_melspec_model,
+            wake_embedding_model=wake_embedding_model,
         )
     if backends != STUB_BACKENDS:
         raise ValueError(f"unknown backends {backends!r}; known: {list(BACKENDS)}")
@@ -102,22 +164,73 @@ def build_stages(*, in_path, server_url, server_model, backends=STUB_BACKENDS):
     )
 
 
-def run(in_path, out_path, *, server_url, server_model, tau=DEFAULT_TAU, backends=STUB_BACKENDS):
+def run(
+    in_path,
+    out_path,
+    *,
+    server_url,
+    server_model,
+    tau=None,
+    backends=STUB_BACKENDS,
+    stt=None,
+    tts=None,
+    decision_dir=None,
+    wake=None,
+    threads=None,
+    wake_head=None,
+    wake_melspec_model=None,
+    wake_embedding_model=None,
+):
     """Run one turn end to end, write the reply wav and return the ``TurnResult``.
 
     The output file is written only when the turn produced audio: a stopped
     turn writes nothing, and a missing ``--out`` is not created empty.
+
+    A ``--out`` that cannot be written is refused here, before the stages are
+    built and the turn runs: otherwise a long turn, including a request to the
+    text server, would finish before the write failed.
+
+    ``tau`` defaults to :data:`DEFAULT_TAU` on the stub path and to the tau the
+    training stored in the real head's config, because that is the threshold
+    the calibrated probabilities were picked against.
     """
+    _check_output(out_path)
+    if backends == REAL_BACKENDS and tau is None:
+        real.check_flags(stt, tts)
+        tau = real.trained_tau(real.read_config(decision_dir or real.DEFAULT_DECISION_DIR))
+    if tau is None:
+        tau = DEFAULT_TAU
     if not 0.0 <= tau:
         raise ValueError(f"tau must be zero or more, got {tau}")
     stages = build_stages(
-        in_path=in_path, server_url=server_url, server_model=server_model, backends=backends
+        in_path=in_path,
+        server_url=server_url,
+        server_model=server_model,
+        backends=backends,
+        stt=stt,
+        tts=tts,
+        decision_dir=decision_dir,
+        wake=wake,
+        threads=threads,
+        wake_head=wake_head,
+        wake_melspec_model=wake_melspec_model,
+        wake_embedding_model=wake_embedding_model,
     )
     audio, _rate = audio_io.read_wav(in_path)
     result = core.run_turn(audio, stages, tau)
     if result.audio is not None:
         audio_io.write_wav(out_path, result.audio)
     return result
+
+
+def _check_output(out_path):
+    """Refuse an output path the turn could not write, before the turn runs."""
+    path = Path(out_path)
+    if path.is_dir():
+        raise ValueError(f"--out: {path} is a directory, not a wav path")
+    parent = path.parent
+    if not parent.is_dir():
+        raise ValueError(f"--out: {parent} is not a directory")
 
 
 def main(argv=None):
@@ -132,6 +245,14 @@ def main(argv=None):
             server_model=args.server_model,
             tau=args.tau,
             backends=args.backends,
+            stt=args.stt,
+            tts=args.tts,
+            decision_dir=args.decision_dir,
+            wake=args.wake_backend,
+            threads=args.threads,
+            wake_head=args.wake_head,
+            wake_melspec_model=args.wake_melspec_model,
+            wake_embedding_model=args.wake_embedding_model,
         )
     except (OSError, ValueError) as error:
         print(f"{PROG}: {error}", file=sys.stderr)
