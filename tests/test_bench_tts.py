@@ -540,6 +540,11 @@ def test_the_asr_files_include_the_generation_config():
     assert "generation_config.json" in tts.ASR_FILES
 
 
+def test_the_asr_files_include_the_tokenizer_config():
+    """Without tokenizer_config.json the tokenizer has one special id, so a language or task token decodes as text."""
+    assert "tokenizer_config.json" in tts.ASR_FILES
+
+
 def test_a_re_run_drops_the_score_fields_of_the_earlier_run(tmp_path):
     rows = [_row("1", "bom dia")]
     document = _synth_document(tmp_path, rows)

@@ -77,6 +77,7 @@ ASR_FILES = (
     "model.safetensors",
     "preprocessor_config.json",
     "tokenizer.json",
+    "tokenizer_config.json",
 )
 ASR_SAMPLE_RATE = 16_000
 

@@ -106,7 +106,7 @@ setup() {
 
   echo "colab/m2_bench.sh: downloading the reference ASR"
   for name in config.json generation_config.json model.safetensors \
-    preprocessor_config.json tokenizer.json; do
+    preprocessor_config.json tokenizer.json tokenizer_config.json; do
     download_hf "$ASR_REPO" "$ASR_REV" "$name" "models/asr/whisper-large-v3/$name"
   done
 
