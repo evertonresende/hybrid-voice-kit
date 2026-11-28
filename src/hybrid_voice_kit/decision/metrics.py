@@ -83,14 +83,20 @@ def fit_temperature(logits, labels):
     return float(min(max(fitted, TEMPERATURE_BOUNDS[0]), TEMPERATURE_BOUNDS[1]))
 
 
-def ece(probs, labels, bins=15):
-    """Return the expected calibration error, on equal-width confidence bins.
+def reliability_bins(probs, labels, bins=15):
+    """Return the non-empty confidence bins behind :func:`ece`, lowest first.
 
-    Each row contributes its top probability as the confidence and whether its
-    top intent is the right one as the accuracy. The bins are equal-width over
-    ``[0, 1]``; the error is the sum over the non-empty bins of the bin's share
-    of the rows times the absolute gap between its mean confidence and its
-    accuracy.
+    A row falls in bin ``b`` when its top probability is in
+    ``[b / bins, (b + 1) / bins)``, except the last bin, which is closed on the
+    right so a confidence of 1.0 sits in it. Each row is one dict with the bin
+    index, its interval, the row count and share, the mean confidence, the
+    accuracy (share of those rows whose top intent is the right one) and the
+    absolute gap between the last two. Empty bins are left out, because they
+    contribute nothing to :func:`ece`.
+
+    The table is the same data the scalar reads, exposed for the result JSON
+    and the report of T16 and T17, so the two can never use a different
+    boundary rule.
     """
     probs = _as_probs(probs)
     labels = _as_labels(labels, probs.shape[0])
@@ -99,15 +105,41 @@ def ece(probs, labels, bins=15):
     confidence = probs.max(axis=1)
     correct = (probs.argmax(axis=1) == labels).astype(np.float64)
     index = np.minimum((confidence * bins).astype(np.int64), bins - 1)
-    total = 0.0
+    rows = []
     for b in range(bins):
         in_bin = index == b
         count = int(in_bin.sum())
         if count == 0:
             continue
-        gap = abs(correct[in_bin].mean() - confidence[in_bin].mean())
-        total += count / labels.shape[0] * gap
-    return float(total)
+        mean_confidence = float(confidence[in_bin].mean())
+        accuracy_of_bin = float(correct[in_bin].mean())
+        rows.append(
+            {
+                "bin": b,
+                "lower": b / bins,
+                "upper": (b + 1) / bins,
+                "count": count,
+                "share": count / labels.shape[0],
+                "mean_confidence": mean_confidence,
+                "accuracy": accuracy_of_bin,
+                "gap": abs(accuracy_of_bin - mean_confidence),
+            }
+        )
+    return rows
+
+
+def ece(probs, labels, bins=15):
+    """Return the expected calibration error, on equal-width confidence bins.
+
+    Each row contributes its top probability as the confidence and whether its
+    top intent is the right one as the accuracy. The bins are equal-width over
+    ``[0, 1]``; the error is the sum over the non-empty bins of the bin's share
+    of the rows times the absolute gap between its mean confidence and its
+    accuracy. It is the weighted sum of :func:`reliability_bins` on the same
+    bins, so the scalar and the table share one boundary rule.
+    """
+    rows = reliability_bins(probs, labels, bins)
+    return float(sum(row["share"] * row["gap"] for row in rows))
 
 
 def accuracy(probs, labels):

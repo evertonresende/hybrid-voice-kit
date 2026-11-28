@@ -11,6 +11,7 @@ from hybrid_voice_kit.decision.metrics import (
     fit_temperature,
     macro_f1,
     pick_threshold,
+    reliability_bins,
     route_stats,
     softmax,
 )
@@ -96,6 +97,35 @@ def test_perfectly_calibrated_data_has_a_low_ece():
 
     assert labels.shape[0] >= 10_000
     assert ece(probs, labels) < 0.02
+
+
+def test_the_reliability_bins_add_up_to_the_ece_of_the_same_bins():
+    probs, labels = _calibrated_probs(2_000, seed=7)
+
+    rows = reliability_bins(probs, labels, bins=15)
+
+    assert sum(row["share"] * row["gap"] for row in rows) == pytest.approx(
+        ece(probs, labels, bins=15)
+    )
+    assert all(0.0 <= row["lower"] < row["upper"] <= 1.0 for row in rows)
+    assert all(row["count"] > 0 for row in rows)
+
+
+def test_the_reliability_bins_keep_the_ece_boundary_convention():
+    probs = np.zeros((3, len(INTENT_IDS)))
+    probs[0, 0] = 1.0
+    probs[1, 0] = 1.0
+    probs[2, 0] = 0.4
+    probs[2, 1] = 0.3
+    probs[2, 2] = 0.3
+
+    rows = reliability_bins(probs, [0, 0, 0], bins=2)
+
+    assert [row["bin"] for row in rows] == [0, 1]
+    assert rows[0]["count"] == 1
+    assert rows[1]["count"] == 2
+    assert rows[1]["lower"] == pytest.approx(0.5)
+    assert rows[1]["upper"] == 1.0
 
 
 def test_overconfident_logits_get_a_temperature_above_one():
