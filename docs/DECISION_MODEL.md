@@ -247,8 +247,8 @@ time. The number in the table is that τ, not a value touched by the test set.
 
 ## 6. Reading the results
 
-**The ECE rose.** `ece_after` is above `ece_before`, so on this test the
-temperature fitted on validation does not hold. T is below 1, and a T below 1
+**The ECE rose.** `ece_after` is above `ece_before`: on this test the
+temperature fitted on validation raised the ECE. T is below 1, and a T below 1
 sharpens the probabilities rather than softening them; the note above gives the
 mean top probability on both sides of the scaling against the accuracy. This
 page does not say that the scaling improved calibration, because on this test
@@ -290,8 +290,8 @@ set, and that is out of round 1.
   of this task.
 - **Validation and test come from different writers.** T and τ were fitted on
   held-out templates of the same generator as train, while the test set is
-  hand-written. On this test the parameters chosen on validation do not hold:
-  the ECE rose and the phone precision is below the target.
+  hand-written. On this test, the ECE rose after temperature scaling, and the
+  phone precision is below the target.
 - **One run, one machine.** All of it is one Colab T4 run. There is no second
   seed, no second backbone and no repeat measure to state a margin from.
 

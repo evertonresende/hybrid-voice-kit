@@ -22,7 +22,11 @@ Print the page block with::
 
     python -m hybrid_voice_kit.decision.report
 
-A run with no threshold, no bound and no precision gap renders no note at all.
+The routing rule and the confusion note are always rendered, the routing rule
+as the fallback alone when τ is :data:`~hybrid_voice_kit.decision.metrics.NO_THRESHOLD`.
+The temperature, ECE and precision notes are each rendered only when their own
+condition holds, independently of one another, and the precision note also
+needs a τ other than that sentinel.
 """
 
 import argparse
