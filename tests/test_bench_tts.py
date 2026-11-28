@@ -670,16 +670,43 @@ def test_both_voices_load_on_the_cpu_with_the_fixed_thread_count(tmp_path, monke
     assert loaded["config"] == {"audio": {"sample_rate": 22050}}
 
 
-def test_the_reference_asr_pins_the_model_to_the_local_files(tmp_path, monkeypatch):
-    captured = {}
+def test_the_reference_asr_loads_the_local_files_and_builds_the_pipeline(
+    tmp_path, monkeypatch
+):
+    """The model and the processor load offline, and the pipeline gets them loaded.
 
-    def fake_pipeline(task, *, model, device, model_kwargs):
-        captured.update(
-            task=task, model=model, device=device, model_kwargs=model_kwargs
+    Passing ``local_files_only`` to ``pipeline`` instead would make
+    ``transformers`` pass it to ``AutoConfig.from_pretrained`` next to its own
+    copy and raise ``TypeError``, so the flag must stay on the two loads.
+    """
+    calls = {}
+    loaded = {}
+
+    def fake_model_loader(path, *, local_files_only):
+        calls["model"] = (path, local_files_only)
+        loaded["model"] = types.SimpleNamespace(name="model")
+        return loaded["model"]
+
+    def fake_processor_loader(path, *, local_files_only):
+        calls["processor"] = (path, local_files_only)
+        tokenizer = types.SimpleNamespace(name="tokenizer")
+        feature_extractor = types.SimpleNamespace(name="feature_extractor")
+        loaded["processor"] = types.SimpleNamespace(
+            tokenizer=tokenizer, feature_extractor=feature_extractor
         )
+        return loaded["processor"]
+
+    def fake_pipeline(task, **kwargs):
+        calls["pipeline"] = (task, kwargs)
         return lambda audio, generate_kwargs: {"text": " bom dia "}
 
     transformers = types.ModuleType("transformers")
+    transformers.AutoModelForSpeechSeq2Seq = types.SimpleNamespace(
+        from_pretrained=fake_model_loader
+    )
+    transformers.AutoProcessor = types.SimpleNamespace(
+        from_pretrained=fake_processor_loader
+    )
     transformers.pipeline = fake_pipeline
     monkeypatch.setitem(sys.modules, "transformers", transformers)
 
@@ -689,6 +716,13 @@ def test_the_reference_asr_pins_the_model_to_the_local_files(tmp_path, monkeypat
 
     transcribe = tts.load_asr(tmp_path)
 
-    assert captured["task"] == "automatic-speech-recognition"
-    assert captured["model_kwargs"] == {"local_files_only": True}
+    assert calls["model"] == (str(tmp_path), True)
+    assert calls["processor"] == (str(tmp_path), True)
+    task, kwargs = calls["pipeline"]
+    assert task == "automatic-speech-recognition"
+    assert kwargs["model"] is loaded["model"]
+    assert kwargs["tokenizer"] is loaded["processor"].tokenizer
+    assert kwargs["feature_extractor"] is loaded["processor"].feature_extractor
+    assert "local_files_only" not in kwargs
+    assert "model_kwargs" not in kwargs
     assert transcribe(tmp_path / "a.wav") == "bom dia"

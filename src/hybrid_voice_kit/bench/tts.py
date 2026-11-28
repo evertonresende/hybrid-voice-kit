@@ -39,9 +39,9 @@ Measurements:
 - the synthesized audio is written at the voice's own rate (24 kHz for Kokoro,
   22.05 kHz for Piper) and resampled to 16 kHz with numpy before the reference
   ASR sees it, which ``transformers`` would otherwise need ``torchaudio`` for;
-- the first score record whose transcription fails is counted in ``failures``
-  too, and the round-trip and floor WER use the same rows, so the two numbers
-  stay comparable.
+- a score record whose transcription fails is counted in ``failures`` too, and
+  the round-trip and floor WER use the same rows, so the two numbers stay
+  comparable.
 """
 
 import argparse
@@ -238,20 +238,28 @@ def load_asr(model_dir=None, *, device=-1):
     ``device`` is the torch device index: ``-1`` is the CPU and ``0`` the first
     GPU. Only the score phase uses the GPU (plan principle 4).
 
-    ``local_files_only`` goes through ``model_kwargs`` so it reaches the model
-    and the processor loaders without becoming a ``generate`` kwarg, which is
-    where a top-level copy of it would end up.
+    The model and the processor are loaded here with ``local_files_only``, and
+    the pipeline receives the loaded objects, so the pinned files are the only
+    ones it can use. Passing a path and the flag to ``pipeline`` instead would
+    fail: ``transformers`` always forwards its own ``local_files_only`` to
+    ``AutoConfig.from_pretrained`` next to ``model_kwargs``, which duplicates
+    the argument, and a top-level flag leaks into the ``generate`` kwargs.
     """
     model_dir = Path(model_dir) if model_dir is not None else DEFAULT_ASR_MODEL_ROOT
     _check_model_files(model_dir, ASR_FILES)
 
-    from transformers import pipeline
+    from transformers import AutoModelForSpeechSeq2Seq, AutoProcessor, pipeline
 
+    model = AutoModelForSpeechSeq2Seq.from_pretrained(
+        str(model_dir), local_files_only=True
+    )
+    processor = AutoProcessor.from_pretrained(str(model_dir), local_files_only=True)
     recognizer = pipeline(
         "automatic-speech-recognition",
-        model=str(model_dir),
+        model=model,
+        tokenizer=processor.tokenizer,
+        feature_extractor=processor.feature_extractor,
         device=device,
-        model_kwargs={"local_files_only": True},
     )
 
     def transcribe(path):
@@ -573,9 +581,10 @@ def _resample_to_16k(samples, sample_rate):
     only when ``torchaudio`` is importable, so a resample that runs here keeps
     the score phase working from the pinned dependencies alone.
 
-    This is linear interpolation: the benchmark scores intelligibility, where a
-    half-band low-pass before the decimation would not change the ranking of
-    the voices, and it avoids a dependency whose ABI breaks when a pinned
+    This is linear interpolation, a known simplification: it has no anti-alias
+    low-pass before the decimation, so content above the new Nyquist folds back
+    into the band instead of being filtered out. The effect on the scores is not
+    measured here, and it avoids a dependency whose ABI breaks when a pinned
     ``torch`` replaces the one of a Colab runtime.
     """
     import numpy
