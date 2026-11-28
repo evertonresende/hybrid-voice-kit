@@ -805,16 +805,17 @@ Effort is implementation time. For GPU tasks it is the runner's work; the wall-c
 
 ## T22. Real STT, decision and TTS backends in the CLI
 
+- **Status:** done, in commit `6ae7201`, with the review fixes of `8817fd3` (the decision backbone on the CPU with `--threads`, `--wake stub` keeping the real Silero VAD, the CLI flag-mapping tests, an input read before any model load, finite temperature/tau checks, and one read of `config.json`). Re-checked on 2026-11-28 on the local machine (Linux x86_64, 8 CPUs, Python 3.12.3): `.venv/bin/python -m pytest -q` gave 472 passed, `.venv/bin/ruff check .` was clean, and `.venv/bin/python -m pytest -q tests/test_pipeline_real.py` gave 63 passed. No model ran: every STT and TTS loader was replaced by a recorder, the decision path was driven by a temporary `head.npz` and `config.json` written by the test, and the wake word and VAD were stubs, fake modules (a fake `torch` that records its thread count) or fake loaders over synthetic arrays, so `--backends real` against the real models is `not run` (T23). The extras `pipeline`, `bench` and `train` were not installed or resolved locally. No path of a machine is written by the module: the STT and TTS loaders read the repo-relative directories of their own registries, and the one temporary file of a turn lives under the system temp directory and is removed with the call.
 - **Goal:** `--backends real` runs the same models as the benchmarks and the trained decision head (B4).
 - **Files:**
   - `src/hybrid_voice_kit/pipeline/real.py` (new): reuses the loaders of `bench.stt` and `bench.tts` (no copies) and the head of `decision.train`; wires them and `wake_vad` into the CLI with `--stt <id>`, `--tts <id>`, `--decision-dir artifacts/decision_v0`;
   - `src/hybrid_voice_kit/pipeline/__main__.py`;
   - `tests/test_pipeline_real.py` (new).
 - **Acceptance:**
-  - [ ] With the loaders replaced by stubs, `--backends real` maps each flag to the right loader.
-  - [ ] An unknown `--stt` or `--tts` id gives an error that lists the valid ids.
-  - [ ] Importing `pipeline.real` loads no heavy library.
-  - [ ] `.venv/bin/python -m pytest -q` is green.
+  - [x] With the loaders replaced by stubs, `--backends real` maps each flag to the right loader.
+  - [x] An unknown `--stt` or `--tts` id gives an error that lists the valid ids.
+  - [x] Importing `pipeline.real` loads no heavy library.
+  - [x] `.venv/bin/python -m pytest -q` is green.
 - **Test command:** `.venv/bin/python -m pytest -q tests/test_pipeline_real.py`
 - **Gate:** none
 - **Depends on:** T06, T07, T15, T21
