@@ -1130,6 +1130,10 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
 
 ### T16a. M3 Colab script
 
+- **Status:** done. Ran on 2026-11-28 on the local machine (Linux x86_64, 8 CPUs):
+  - `bash -n colab/m3_train.sh`: passed; `.venv/bin/python -m pytest -q tests/test_colab_scripts.py`: 7 passed; `.venv/bin/python -m pytest -q`: 479 passed; `.venv/bin/ruff check .`: clean.
+  - `bash colab/m3_train.sh` with no argument printed the usage of the three subcommands and exited 2.
+  - Nothing heavy ran: the script was not executed past its syntax check on this machine, so `pip install -e '.[train]'`, the dataset generation and the training are `not run` (T16b, Colab). The `train` extra was not installed or resolved.
 - **Files:**
   - `colab/m3_train.sh` (new), run from the root of a clone at the SHA under test, with the same rules as `colab/m2_bench.sh` (no clone, no commit, no token, relative paths, outputs only under `out/` and `data/`, `set -euo pipefail`):
     - `bash colab/m3_train.sh setup`: `pip install -e '.[train]'`, then `python -m hybrid_voice_kit.decision.dataset --out data/decision_v0 --seed 0`;
@@ -1138,8 +1142,8 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
   - `tests/test_colab_scripts.py`: `colab/m3_train.sh` names a backbone id of `decision.train.BACKBONES`;
   - `docs/PLAN.md`: only the T16a Status line and boxes.
 - **Acceptance:**
-  - [ ] `bash -n colab/m3_train.sh` passes, and `tests/test_colab_scripts.py` is green.
-  - [ ] `.venv/bin/python -m pytest -q` is green and `.venv/bin/ruff check .` is clean.
+  - [x] `bash -n colab/m3_train.sh` passes, and `tests/test_colab_scripts.py` is green.
+  - [x] `.venv/bin/python -m pytest -q` is green and `.venv/bin/ruff check .` is clean.
 - **Test command:** `.venv/bin/python -m pytest -q tests/test_colab_scripts.py`
 - **Gate:** none
 - **Depends on:** T13, T15
