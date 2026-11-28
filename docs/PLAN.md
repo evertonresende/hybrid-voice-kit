@@ -741,6 +741,7 @@ Effort is implementation time. For GPU tasks it is the runner's work; the wall-c
 
 ## T19. OpenAI-compatible text client and fake server
 
+- **Status:** done, in commit `4ce94d1`. Re-checked on 2026-11-28 on the local machine (Linux x86_64, 8 CPUs): `.venv/bin/python -m pytest -q` gave 304 passed, `.venv/bin/ruff check .` was clean, and `.venv/bin/python -m pytest -q tests/test_llm.py` gave 15 passed. No real text server was called: every test request went to the loopback fake of `tests/fake_llm.py` on `127.0.0.1`, and no external endpoint was reached, so the client against a real server is `not run`.
 - **Goal:** the server stage speaks the OpenAI chat completions format, and the tests have a fake server (B4).
 - **Files:**
   - `src/hybrid_voice_kit/pipeline/llm.py` (new, stdlib `urllib`):
@@ -751,12 +752,12 @@ Effort is implementation time. For GPU tasks it is the runner's work; the wall-c
   - `tests/fake_llm.py` (new): `http.server` on `127.0.0.1`, port 0, in a thread; it records the requests and answers as scripted (ok, 500, slow, bad JSON);
   - `tests/test_llm.py` (new).
 - **Acceptance:**
-  - [ ] The fake server sees the right path, model and messages.
-  - [ ] The auth header is there when the key is set, and absent when it is not.
-  - [ ] The key value is never in the logs or in the text of any error.
-  - [ ] 500, timeout and bad JSON each raise `LlmError`.
-  - [ ] A base URL with or without a trailing `/` works.
-  - [ ] `.venv/bin/python -m pytest -q` is green.
+  - [x] The fake server sees the right path, model and messages.
+  - [x] The auth header is there when the key is set, and absent when it is not.
+  - [x] The key value is never in the logs or in the text of any error.
+  - [x] 500, timeout and bad JSON each raise `LlmError`.
+  - [x] A base URL with or without a trailing `/` works.
+  - [x] `.venv/bin/python -m pytest -q` is green.
 - **Test command:** `.venv/bin/python -m pytest -q tests/test_llm.py`
 - **Gate:** none
 - **Depends on:** T18 (same package, and the server stage contract)
