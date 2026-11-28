@@ -511,16 +511,102 @@ Effort is implementation time. For GPU tasks it is the runner's work; the wall-c
 
 ## T13. Hand-written test set
 
-- **Status:** done, in commit `1adbd60`, with the echo fixes of the review round in the commits that follow it. Re-checked on 2026-11-28 on the local machine: `.venv/bin/python -m pytest -q` (173 passed), `.venv/bin/ruff check .` (clean), and `.venv/bin/python -m pytest -q tests/test_eval_set.py` (15 passed). The file has 179 lines: 31 for each of the four known intents and 55 for `other`, 27 of which name a timer, a cronômetro, an alarm, a despertador, a lembrete, music, a playlist, an order, a delivery, an entregador, an atendente, an atendimento or support without asking for the action. No line equals the generator output after `normalize_ptbr` for seeds 0, 1 and 2 (the test) or for seeds 0–9 (an extra check). No line copies a template that has no slot, and no line fills the skeleton of a template with slots, both checked after `drop_accents` and also against the line with its first word removed, because the generator emits accent-dropped forms and a one-word prefix is still a copy. An extra sweep over all 121 templates, counting the literal words each one shares with a line, finds no line that contains a template's whole literal run. The file is 12,510 bytes. No real person, brand or place is in it.
+- **Status:** reopened for round 4, the last one. Rounds 1–3 wrote the set in commit `1adbd60` and removed template echoes in the commits after it. The round-3 review approved the four acceptance boxes, the labels of all 179 lines, the absence of real names, the tests and the leak sweep. It sent back one false sentence in the old Status line, which claimed a literal-run sweep over all 121 templates (see "Accepted limits"). R1–R4 close the task.
 - **Goal:** a test set that the generator did not make, so the score is not a template echo (B3).
 - **Files:**
-  - `eval/decision_v0_test.jsonl` (new): at least 30 utterances per known intent and at least 50 `other`, of which at least 20 are near-misses. STT style: lowercase, no punctuation. Generic only: no real people, brands or places;
-  - `tests/test_eval_set.py` (new).
+  - `eval/decision_v0_test.jsonl`: at least 30 utterances per known intent and at least 50 `other`, of which at least 20 are near-misses. STT style: lowercase, no punctuation. Generic only: no real people, brands or places. Round 4 changes only line 54 (R2);
+  - `tests/test_eval_set.py`: round 4 only deletes one test (R3);
+  - `docs/PLAN.md`: round 4 changes only this Status line and the boxes of this section (R4).
+- **Not in scope:**
+  - notes 4 and 5 of the round-3 review: `is_near_miss` keeps accents (the review found this does not change today's set), and the wording of lines 62 and 143 (the review approved their labels);
+  - any new test, and any line of the eval file other than line 54;
+  - the accepted limits below.
+- **Accepted limits:** the skeleton test matches the whole line, and the line without its first word, against the skeleton of each template. So a template that sits after two or more extra words, or whose words come in another order, can pass it. The round-3 review found two `other` lines of that kind. They stay, because neither is a cheap copy and both keep the label of the template they touch:
+  - line 165, `traduz a palavra obrigado`, holds the one-word template `other_26` (`obrigado`);
+  - line 173, `hoje é que dia da semana`, holds the four words of `other_36` (`que dia é hoje`) in another order.
+
+  Line 54 was a third case and R2 replaces it. The Status line makes no claim about this class.
+- **Round 4 fix list.** Do R1 first, then R2–R4, and nothing else.
+  - [ ] **R1. Correct the message of the fix commit.** The local commit `fix(eval): remove the template echoes the review found in the test set` says "Restoring the six lines shows the strengthened test fails on them" and "thirty-five changed lines". Both are false. Put back into the file, the old text of its 36 changed lines fails the new skeleton test on old lines 46 and 150 only. `git diff --numstat` of the commit gives 36 changed lines in the eval file. The commit is not pushed, so reword it in place, with no new commit and no force-push. R1 changes the SHA of that commit and of every commit above it, so it goes first. `1adbd60` and the commit after it keep their SHAs.
+
+    ```bash
+    git status --porcelain --untracked-files=no   # must print nothing
+    old=$(git rev-parse HEAD)
+    n=$(git rev-list --count origin/main..main)   # 5: the four T13 commits and this plan's commit
+    target=$(git log -F --grep='fix(eval): remove the template echoes' --format=%H origin/main..main)
+    echo "$target"                                # must be exactly one SHA
+    export MSG=<absolute path of a new file outside the repo>
+    # the first ```text block of this section, without its 4 leading spaces:
+    awk '/^    ```text$/ && !n++ {f=1; next} f && /^    ```$/ {exit} f {sub(/^    /, ""); print}' docs/PLAN.md > "$MSG"
+    head -1 "$MSG"                                # the title line
+    grep -q '^ ' "$MSG" && echo INDENTED || echo no-indent   # must print no-indent
+    FILTER_BRANCH_SQUELCH_WARNING=1 TARGET="$target" \
+      git filter-branch --msg-filter 'if [ "$GIT_COMMIT" = "$TARGET" ]; then cat "$MSG"; else cat; fi' -- origin/main..main
+    git diff --quiet "$old" HEAD && echo same-tree   # must print same-tree
+    [ "$(git rev-list --count origin/main..main)" = "$n" ] && echo same-count
+    new=$(git log -F --grep='fix(eval): remove the template echoes' --format=%H origin/main..main)
+    git cat-file commit "$new" | sed '1,/^$/d' | diff - "$MSG" && echo same-message
+    git update-ref -d refs/original/refs/heads/main
+    ```
+
+    The new message, word for word:
+
+    ```text
+    fix(eval): remove the template echoes the review found in the test set
+
+    The review named six lines of eval/decision_v0_test.jsonl (14, 46, 106,
+    132, 146 and 160) that read as copies of a T12 template. A re-read of the
+    file against the templates found more lines of the same kind, so the
+    commit rewrites 36 lines in all as fresh phrasing and keeps the intent of
+    each one.
+
+    The skeleton test missed two ways a line can copy a template. It
+    normalised with normalize_ptbr, which keeps accents, while the generator
+    also emits the drop_accents form, and it used fullmatch on the line alone,
+    so a one-word prefix hid a copy. The test now drops accents on both sides
+    and also tries the line without its first word, and the slotless check
+    uses the same key. Run on the old text of the 36 lines, the new test
+    fails on two of them (old line 46 against play_music_02 and old line 150
+    against talk_to_support_03). The other echoes were found by reading, not
+    by the test.
+    ```
+
+  - [ ] **R2. Replace line 54 of `eval/decision_v0_test.jsonl`.** It is `abre o player e toca rock`, which ends with `toca rock`, a fill of `play_music_01` (`toca {genre}`, genre `rock`). Replace it with exactly this line, intent unchanged, and change no other line:
+
+    ```json
+    {"text": "abre o player e solta um rock", "intent": "play_music"}
+    ```
+
+    Commit: `fix(eval): replace the test line that ends in a template fill`.
+  - [ ] **R3. Delete `test_no_text_copies_a_template_without_slots`** from `tests/test_eval_set.py`, and change nothing else in the file. It is redundant: for a template with no slot, `template_skeleton` is the escaped `eval_key` of the whole text, so `test_no_text_matches_a_template_skeleton` fails on every line the deleted test would catch. Commit: `test(eval): drop the slotless check the skeleton test covers`.
+  - [ ] **R4. Write the Status line and tick the boxes.** On the final tree, run:
+
+    ```bash
+    .venv/bin/python -m pytest -q
+    .venv/bin/ruff check .
+    .venv/bin/python -m pytest -q tests/test_eval_set.py
+    .venv/bin/python -c 'import collections,sys; sys.path.insert(0,"tests"); import test_eval_set as t; r=t.read_eval_set(); print(len(r), dict(collections.Counter(x["intent"] for x in r)), sum(t.is_near_miss(x) for x in r if x["intent"]=="other"))'
+    wc -c eval/decision_v0_test.jsonl
+    ```
+
+    Replace the Status line with this text, the `<...>` filled from that run and nothing else added:
+
+    ```text
+    - **Status:** done, in commit `1adbd60`, with the review fixes in the commits after it. Re-checked on <date> on the local machine:
+      - `.venv/bin/python -m pytest -q`: <n> passed; `.venv/bin/ruff check .`: clean; `.venv/bin/python -m pytest -q tests/test_eval_set.py`: <n> passed.
+      - The count one-liner of R4: <lines> lines, <n> for each known intent and <n> `other`, <n> of them near-misses by `is_near_miss`.
+      - `wc -c`: <n> bytes.
+    ```
+
+    Then tick R1–R4 and the acceptance boxes that the run shows. Commit: `docs(plan): mark T13 as done after round 4`.
 - **Acceptance:**
-  - [x] Every line has `text` and `intent`, and every intent is in the closed list.
-  - [x] The counts above hold.
-  - [x] No duplicates, and no line equals generator output for seeds 0, 1 and 2 after `normalize_ptbr`.
-  - [x] `.venv/bin/python -m pytest -q` is green.
+  - [ ] Every line has `text` and `intent`, and every intent is in the closed list.
+  - [ ] The counts above hold.
+  - [ ] No duplicates, and no line equals generator output for seeds 0, 1 and 2 after `normalize_ptbr`.
+  - [ ] R1–R4 are applied as written.
+  - [ ] `git diff --stat "$(git log -F --grep='docs(plan): replan T13 as one final round' --format=%H)"..HEAD` lists only the three files above, with the changes their bullets allow.
+  - [ ] `.venv/bin/python -m pytest -q` is green, and `.venv/bin/ruff check .` is clean.
+- **Review rule:** round 4 is the last round. A blocking finding must name an unmet box above, or a false statement in what round 4 changed: the reworded commit message, line 54, the test file diff, the new Status line, or the messages of the round-4 commits. Anything else goes to the orchestrator as a note. It can become a new task, and it does not reopen T13.
 - **Test command:** `.venv/bin/python -m pytest -q tests/test_eval_set.py`
 - **Gate:** none
 - **Depends on:** T12
