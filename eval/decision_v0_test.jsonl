@@ -51,7 +51,7 @@
 {"text": "deixa tocando umas faixas de pop", "intent": "play_music"}
 {"text": "me põe no clima da eletrônica", "intent": "play_music"}
 {"text": "coloca um som acústico", "intent": "play_music"}
-{"text": "abre o player e toca rock", "intent": "play_music"}
+{"text": "abre o player e solta um rock", "intent": "play_music"}
 {"text": "deixa o jazz tocando de fundo", "intent": "play_music"}
 {"text": "roda aí um sertanejo", "intent": "play_music"}
 {"text": "coloca um pagode na caixa", "intent": "play_music"}
