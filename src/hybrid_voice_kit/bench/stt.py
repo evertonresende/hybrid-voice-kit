@@ -42,12 +42,45 @@ BACKEND_PACKAGES = {
     "whisper-small-ct2": ("faster-whisper", "ctranslate2"),
 }
 
+BACKEND_FILES = {
+    "parakeet-v3-int8": (
+        "encoder.int8.onnx",
+        "decoder.int8.onnx",
+        "joiner.int8.onnx",
+        "tokens.txt",
+    ),
+    "whisper-small-ct2": ("config.json", "model.bin", "tokenizer.json", "vocabulary.txt"),
+}
+
+
+def _check_model_files(model_dir, names):
+    """Fail clearly when the pinned model directory or one of its files is absent.
+
+    Both runtimes fall back to a Hub download (or to a C++ error) when a file
+    is missing, so the check runs before the model is instantiated and keeps the
+    benchmark on the pinned files of ``THIRD_PARTY.md``.
+    """
+    model_dir = Path(model_dir)
+    if not model_dir.is_dir():
+        raise FileNotFoundError(f"model directory not found: {model_dir}")
+    missing = [name for name in names if not (model_dir / name).is_file()]
+    if missing:
+        raise FileNotFoundError(
+            f"{model_dir}: missing model file(s): {', '.join(missing)}"
+        )
+
 
 def _load_whisper_small(model_dir, threads):
+    _check_model_files(model_dir, BACKEND_FILES["whisper-small-ct2"])
+
     from faster_whisper import WhisperModel
 
     model = WhisperModel(
-        str(model_dir), device="cpu", compute_type="int8", cpu_threads=threads
+        str(model_dir),
+        device="cpu",
+        compute_type="int8",
+        cpu_threads=threads,
+        local_files_only=True,
     )
 
     def transcribe(path):
@@ -58,6 +91,8 @@ def _load_whisper_small(model_dir, threads):
 
 
 def _load_parakeet_v3(model_dir, threads):
+    _check_model_files(model_dir, BACKEND_FILES["parakeet-v3-int8"])
+
     import sherpa_onnx
 
     recognizer = sherpa_onnx.OfflineRecognizer.from_transducer(
@@ -67,6 +102,7 @@ def _load_parakeet_v3(model_dir, threads):
         tokens=str(model_dir / "tokens.txt"),
         num_threads=threads,
         model_type="nemo_transducer",
+        provider="cpu",
     )
 
     def transcribe(path):

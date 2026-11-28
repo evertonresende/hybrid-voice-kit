@@ -316,6 +316,22 @@ def test_read_wav_float32_rejects_audio_outside_the_contract(tmp_path, channels,
         stt._read_wav_float32(path)
 
 
+@pytest.mark.parametrize("backend_id", sorted(stt.BACKEND_FILES))
+def test_the_loaders_reject_a_missing_model_dir(tmp_path, backend_id):
+    with pytest.raises(FileNotFoundError, match="model directory not found"):
+        stt.load_backend(backend_id, model_dir=tmp_path / "absent")
+
+
+@pytest.mark.parametrize("backend_id", sorted(stt.BACKEND_FILES))
+def test_the_loaders_reject_a_missing_model_file(tmp_path, backend_id):
+    for name in stt.BACKEND_FILES[backend_id][1:]:
+        (tmp_path / name).write_bytes(b"")
+    missing = stt.BACKEND_FILES[backend_id][0]
+
+    with pytest.raises(FileNotFoundError, match=missing):
+        stt.load_backend(backend_id, model_dir=tmp_path)
+
+
 def test_main_writes_the_result_through_the_cli(monkeypatch, tmp_path, capsys):
     def loader(model_dir, threads):
         assert isinstance(model_dir, Path)
