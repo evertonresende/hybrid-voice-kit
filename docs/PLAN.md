@@ -422,7 +422,7 @@ Effort is implementation time. For GPU tasks it is the runner's work; the wall-c
 
 ## T11. `docs/PHONE_PROTOCOL.md`
 
-- **Status:** reopened for round 4, which is the last one. Rounds 1–3 are commits `ddf2d37`, `85786ac`, `cdaba93` and `57fdd96` (the protocol) and `e776199`, `babebff`, `1a0654b` and `abd629f` (this plan). Each commit message says what it fixed. The round-3 review returned CHANGES. R1–R7 below are its three findings and four notes. R8–R9 are two more defects of the same kind, found while replanning.
+- **Status:** done, in commit `dc4483c`, which applies the round-4 fix list R1–R9. Rounds 1–3 are commits `ddf2d37`, `85786ac`, `cdaba93` and `57fdd96` (the protocol) and `e776199`, `babebff`, `1a0654b` and `abd629f` (the plan). Re-checked on 2026-11-28: the `grep -nE` line and both `MISSING` checks of the test command print nothing, and `.venv/bin/python -m pytest -q` gives 108 passed. Each upstream fact the new text states was checked against `v2.0.3` through the GitHub API by the literal string its R item names, before the text was written; the seven iOS sample directories were listed from that tag and each row of the §3.2 table read from the `.swift` file it names. No phone was built or run: every phone cell stays `not run`, and no model or binary was downloaded locally.
 - **Goal:** the owner can measure the same models on 2 phones and get numbers that sit next to the Colab ones (B2).
 - **Files:**
   - `docs/PHONE_PROTOCOL.md`: change only what R1–R9 name. The content list, kept from rounds 1–3:
@@ -465,12 +465,12 @@ Effort is implementation time. For GPU tasks it is the runner's work; the wall-c
   - **R8. What `cold` means (found while replanning).** §6 step 3 (l. 311–315) calls `cold` "a freshly started tool", but every process of the §3.1 loop is freshly started. Define `cold` as a label only: the first of the four passes of that model on that phone, reported apart from `1`–`3`. Claim no cause for a difference. Whether it differs from `1`–`3` is a result of the run, which is `not run` today.
   - **R9. Leftovers in §3.3 (found while replanning).** Rule 1 (l. 210–212): replace "the tag or the APK version" with the tag and which build ran (an own build from the tag, or the release's Termux tarball, as in §3.1). Rule 2 (l. 213–215): replace "whether the input was a wav file or the microphone" with "the `input` value of §7".
 - **Acceptance:**
-  - [ ] R1–R9 are applied as written. Each upstream fact the new text states is found at `v2.0.3` by the literal string its R item names.
-  - [ ] The `grep -nE` line of the test command prints nothing.
-  - [ ] The two `MISSING` checks of the test command print nothing.
-  - [ ] Kept from rounds 1–3: every item of the content list is in the document, every tool it names has a row in `THIRD_PARTY.md`, and the document has no measured number.
-  - [ ] `git diff --stat <this plan's commit>..HEAD` lists only `docs/PHONE_PROTOCOL.md`, `THIRD_PARTY.md` and `docs/PLAN.md`, and the `docs/PLAN.md` change is only the T11 Status line and its acceptance boxes.
-  - [ ] `.venv/bin/python -m pytest -q` is green.
+  - [x] R1–R9 are applied as written. Each upstream fact the new text states is found at `v2.0.3` by the literal string its R item names.
+  - [x] The `grep -nE` line of the test command prints nothing.
+  - [x] The two `MISSING` checks of the test command print nothing.
+  - [x] Kept from rounds 1–3: every item of the content list is in the document, every tool it names has a row in `THIRD_PARTY.md`, and the document has no measured number.
+  - [x] `git diff --stat <this plan's commit>..HEAD` lists only `docs/PHONE_PROTOCOL.md`, `THIRD_PARTY.md` and `docs/PLAN.md`, and the `docs/PLAN.md` change is only the T11 Status line and its acceptance boxes.
+  - [x] `.venv/bin/python -m pytest -q` is green.
 - **Review rule:** round 4 is the last round. A blocking finding must name an unmet box above, or a false statement in a line the round-4 diff changed. Anything else goes to the orchestrator as a note. It can become a new task, and it does not reopen T11.
 - **Test command:**
 
