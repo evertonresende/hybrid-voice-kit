@@ -547,13 +547,13 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
   - `docs/BENCHMARKS.md`:
     - a candidates row: the exact files, 375,485,327 B (358.1 MiB), sherpa-onnx 2.0.3, and ONNX Runtime `1.28.2` — the version the sherpa-onnx 2.0.3 wheel carries and requires, read from `readelf -V` on the wheel, not the `1.32.0` the `bench` extra pins for the `onnxruntime` package; the paragraph under the table says which runtime uses which (`docs/BENCHMARKS.md`);
     - a Results row of `not run`;
-    - one line under Limits on the 29.5 s cut.
+    - one line under Limits on the 29.5 s cut, scoped to the recognizer input, not to the scoring;
   - `docs/PHONE_PROTOCOL.md`:
     - §3 table, a `whisper-small-int8` row. **Android:** the `sherpa-onnx-offline` CLI, one process per wav as in §3.1, with `--whisper-encoder`, `--whisper-decoder`, `--tokens`, `--whisper-language=pt`, `--whisper-task=transcribe` and `--num-threads`. **iOS:** `not run`, for the same reason as `parakeet-v3-int8`. The flag names come from `sherpa-onnx/csrc/offline-whisper-model-config.cc` at `v2.0.3` (`Register("whisper-encoder"`, `Register("whisper-decoder"`, `"whisper-language"`, `Register("whisper-task"`);
     - §3.1, the package bullet of the new id (the three files);
     - the last sentence of the `whisper-small-ct2` row ("A sherpa-onnx ONNX export ... would need its own row") points to the new row;
     - the Kokoro and Piper rows stay `not run` (D3-B);
-    - the 29.5 s cut, next to the phone material.
+    - the 29.5 s cut, next to the phone material, with the cut scoped to the recognizer input and the timing columns stated to use the whole wav.
   - `colab/m2_bench.sh`, only if T08a is already in `main`: add `whisper-small-int8` to `STT_IDS` (otherwise `stt` never runs the new backend), and add the download of the three files above at the full revision into `models/stt/whisper-small-int8/`, as T08a does for the other ids. Until both are there, `tests/test_colab_scripts.py` fails, because it checks that the script names and runs every id of `BACKENDS`.
   - `docs/PLAN.md`: only the T27 Status line and the boxes below.
 - **Not in scope:** downloading or running the model. T27 has no Colab run; the first real numbers of `whisper-small-int8` come from T08b, which runs every id of `BACKENDS`. Also out: the phone build, and any change to `whisper-small-ct2`.

@@ -308,8 +308,13 @@ on it: the sherpa-onnx runtime cuts a wav with `num_frames >= 2950` frames of
 supported" (`max_num_frames` 3000 in `offline-recognizer-whisper-impl.h` at
 `v2.0.3`). The 200-utterance sample has 1 utterance at or over 29.5 s and the
 longest is 29.64 s, while the first 30 ids, the phone material, have none. So
-no phone row of this sample loses audio to the cut, and a longer wav would be
-scored on its first 29.5 s. The other two STT ids have no such cut.
+no phone row of this sample loses audio to the cut. The cut is on the **input of
+the recognizer**, and it changes no column of this protocol: `audio_s` is the sum
+of the wav headers, `decode_s` is the tool's own timing for the whole file and
+`rtf` is `decode_s` ÷ `audio_s`, so all three use the whole wav even when the
+recognizer heard only its first 29.5 s (§7). This protocol scores no transcript,
+so nothing here is trimmed to 29.5 s either. The other two STT ids have no such
+cut.
 
 ### Why the Piper voices are `not run` on the phone
 
@@ -446,6 +451,13 @@ nor safe on the older phone.
 | Battery while the tool loops | `battery_pct_per_hour` | battery level before and after the fixed window, divided by the window in hours | `not run` |
 | Battery level | `battery_start_pct`, `battery_end_pct` | `adb shell dumpsys battery \| grep level`, or the iOS settings screen | `not run` |
 | Surface temperature at start and end | `start_temp_c`, `end_temp_c` | a contact or IR thermometer on the back of the phone, next to the SoC, taken at the same spot both times. `temp_source` says which sensor it was | `not run` if the owner has no thermal probe |
+
+The whole file is used by every column above, for every backend. For
+`whisper-small-int8` the runtime cuts the recognizer's **input** to its first
+2950 frames of 10 ms (§4), while `Elapsed seconds` times the call over the whole
+wav and the wav header gives the whole `audio_s`; so `decode_s` and `rtf` cover
+the whole file even when the model heard only its first 29.5 s. No cell is
+trimmed to the cut.
 
 On temperature and the battery sensor:
 

@@ -82,6 +82,14 @@ not run. The reference pipeline is built in T18 to T23.
 - No phone measurement exists yet.
 - `whisper-small-int8` decodes at most 29.5 s of a wav: the sherpa-onnx build
   cuts a longer wav to its first 2950 frames of 10 ms (`max_num_frames` 3000 in
-  `offline-recognizer-whisper-impl.h` at `v2.0.3`). Any utterance that long is
-  scored on its first 29.5 s, on Colab and on the phone alike.
+  `offline-recognizer-whisper-impl.h` at `v2.0.3`). The cut applies to the
+  **input of the recognizer**, not to the scoring. On Colab the transcript is
+  scored against the whole reference text of the utterance, and the RTF divides
+  `decode_s` by the whole `audio_s`, both taken from the manifest row
+  (`duration_s`, from the `num_samples` column of the pinned FLEURS `test.tsv`);
+  neither is trimmed to 29.5 s. So an utterance that long has its tail dropped
+  from the audio the model heard, and the words of that tail then count as
+  deletions against the full reference. On the phone the cut is the same, and
+  `audio_s`, `decode_s` and `rtf` also use the whole file (§7). A 29.5 s cap on
+  the recognizer input is thus not a 29.5 s cap on the measurement.
 - A failed backend is reported as it is; results are not tuned away.
