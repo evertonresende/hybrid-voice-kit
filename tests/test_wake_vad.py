@@ -1,13 +1,15 @@
 """Tests of the real wake word and VAD stages, with stubs and no model (T21).
 
 Nothing here loads a model: the wake rule and the VAD slice run over plain
-callables, and the loaders are reached far enough to reject their arguments. The
-audio is synthetic, a constant or a ramp, never a recording.
+callables, and the two loaders are exercised against fake ``openwakeword``,
+``torch`` and ``silero_vad`` modules placed in ``sys.modules``. The audio is
+synthetic, a constant or a ramp, never a recording.
 """
 
 import inspect
 import subprocess
 import sys
+import types
 
 import numpy as np
 import pytest
@@ -298,27 +300,212 @@ def test_a_bad_vad_setting_is_rejected_before_any_model_is_loaded(name, value):
         wake_vad.silero_segmenter(**{name: value})
 
 
+def _install_fake_openwakeword(monkeypatch, *, scores=None):
+    """Put fake ``openwakeword`` modules in ``sys.modules``; return what was used."""
+    record = {"kwargs": None, "instances": [], "scores": scores or {"a": 0.2, "b": 0.8}}
+
+    class FakeModel:
+        def __init__(self, **kwargs):
+            record["kwargs"] = kwargs
+            self.resets = 0
+            self.seen = []
+            record["instances"].append(self)
+
+        def reset(self):
+            self.resets += 1
+
+        def predict(self, pcm):
+            self.seen.append(pcm)
+            return record["scores"]
+
+    package = types.ModuleType("openwakeword")
+    model_module = types.ModuleType("openwakeword.model")
+    model_module.Model = FakeModel
+    package.model = model_module
+    monkeypatch.setitem(sys.modules, "openwakeword", package)
+    monkeypatch.setitem(sys.modules, "openwakeword.model", model_module)
+    return record
+
+
+def _wake_files(tmp_path):
+    paths = {name: tmp_path / f"{name}.onnx" for name in ("head", "melspec", "embedding")}
+    for path in paths.values():
+        path.write_bytes(b"")
+    return paths
+
+
+def _scorer(tmp_path, monkeypatch, **fake):
+    record = _install_fake_openwakeword(monkeypatch, **fake)
+    paths = _wake_files(tmp_path)
+    score = wake_vad.openwakeword_scorer(
+        paths["head"], paths["melspec"], paths["embedding"]
+    )
+    return score, record
+
+
+def test_the_scorer_builds_the_model_from_the_three_paths_and_the_threads(
+    tmp_path, monkeypatch
+):
+    record = _install_fake_openwakeword(monkeypatch)
+    paths = _wake_files(tmp_path)
+
+    wake_vad.openwakeword_scorer(
+        paths["head"], paths["melspec"], paths["embedding"], threads=3
+    )
+
+    kwargs = record["kwargs"]
+    assert kwargs["wakeword_models"] == [str(paths["head"])]
+    assert kwargs["inference_framework"] == "onnx"
+    assert kwargs["melspec_model_path"] == str(paths["melspec"])
+    assert kwargs["embedding_model_path"] == str(paths["embedding"])
+    assert kwargs["ncpu"] == 3
+
+
+@pytest.mark.parametrize("threads", [True, 1.5])
+def test_a_wake_thread_count_that_is_not_an_integer_is_rejected(
+    tmp_path, threads, monkeypatch
+):
+    _install_fake_openwakeword(monkeypatch)
+    paths = _wake_files(tmp_path)
+
+    with pytest.raises(ValueError, match="threads"):
+        wake_vad.openwakeword_scorer(
+            paths["head"], paths["melspec"], paths["embedding"], threads=threads
+        )
+
+
 @pytest.mark.parametrize(
     ("flag", "absent"),
     [
         (wake_vad.WAKE_HEAD_FLAG, "head"),
-        (wake_vad.WAKE_MELSPEC_FLAG, "melspec_model"),
-        (wake_vad.WAKE_EMBEDDING_FLAG, "embedding_model"),
+        (wake_vad.WAKE_MELSPEC_FLAG, "melspec"),
+        (wake_vad.WAKE_EMBEDDING_FLAG, "embedding"),
     ],
 )
 def test_a_wake_model_flag_left_unset_names_itself(tmp_path, flag, absent):
-    paths = {
-        name: None if name == absent else tmp_path / f"{name}.onnx"
-        for name in ("head", "melspec_model", "embedding_model")
-    }
+    paths = {name: None if name == absent else tmp_path / f"{name}.onnx" for name in
+             ("head", "melspec", "embedding")}
     for path in paths.values():
         if path is not None:
             path.write_bytes(b"")
 
     with pytest.raises(FileNotFoundError, match=flag):
         wake_vad.openwakeword_scorer(
-            paths["head"], paths["melspec_model"], paths["embedding_model"]
+            paths["head"], paths["melspec"], paths["embedding"]
         )
+
+
+def test_the_scorer_takes_the_highest_score_and_converts_to_int16_pcm(
+    tmp_path, monkeypatch
+):
+    score, record = _scorer(
+        tmp_path, monkeypatch, scores={"a": 0.25, "b": 0.75}
+    )
+
+    assert score(np.ones(wake_vad.BLOCK_SAMPLES, dtype=np.float32)) == 0.75
+
+    pcm = record["instances"][0].seen[-1]
+    assert pcm.dtype == np.int16
+    assert pcm[0] == 32767
+
+
+def test_the_scorer_converts_float_samples_and_clips_them_to_the_pcm_range(
+    tmp_path, monkeypatch
+):
+    score, record = _scorer(tmp_path, monkeypatch)
+
+    score(np.array([2.0, -2.0, 0.5, -0.5], dtype=np.float32))
+
+    pcm = record["instances"][0].seen[-1]
+    assert pcm.dtype == np.int16
+    assert pcm[0] == 32767
+    assert pcm[1] == -32767
+    assert pcm[2] == round(0.5 * 32767)
+    assert pcm[3] == round(-0.5 * 32767)
+
+
+def test_the_scorer_pads_a_short_block_with_silence(tmp_path, monkeypatch):
+    score, record = _scorer(tmp_path, monkeypatch)
+
+    score(np.ones(7, dtype=np.float32))
+
+    pcm = record["instances"][0].seen[-1]
+    assert pcm.size == wake_vad.BLOCK_SAMPLES
+    assert np.all(pcm[7:] == 0)
+
+
+def test_the_scorer_exposes_the_model_reset(tmp_path, monkeypatch):
+    score, record = _scorer(tmp_path, monkeypatch)
+
+    score.reset()
+
+    assert record["instances"][0].resets == 1
+
+
+class _FakeTensor:
+    def __init__(self, array):
+        self.array = array
+
+
+def _install_fake_silero(monkeypatch, *, stamps):
+    calls = {"load": [], "timestamps": []}
+
+    torch = types.ModuleType("torch")
+    torch.from_numpy = lambda array: _FakeTensor(array)
+    monkeypatch.setitem(sys.modules, "torch", torch)
+
+    silero = types.ModuleType("silero_vad")
+    silero.load_silero_vad = lambda **kwargs: calls["load"].append(kwargs) or object()
+
+    def get_speech_timestamps(tensor, model, **kwargs):
+        calls["timestamps"].append((tensor, model, kwargs))
+        return stamps
+
+    silero.get_speech_timestamps = get_speech_timestamps
+    monkeypatch.setitem(sys.modules, "silero_vad", silero)
+    return calls
+
+
+def test_the_segmenter_loads_the_onnx_model(monkeypatch):
+    calls = _install_fake_silero(monkeypatch, stamps=[])
+
+    wake_vad.silero_segmenter()
+
+    assert calls["load"] == [{"onnx": True}]
+
+
+def test_the_segmenter_slices_the_first_segment_by_sample(monkeypatch):
+    stamps = [{"start": 100, "end": 200}, {"start": 300, "end": 400}]
+    calls = _install_fake_silero(monkeypatch, stamps=stamps)
+    audio = _ramp(512)
+
+    segment = wake_vad.silero_segmenter(
+        threshold=0.6, min_silence_ms=250, speech_pad_ms=40
+    )(audio)
+
+    assert np.array_equal(segment, audio[100:200])
+    tensor, _model, kwargs = calls["timestamps"][0]
+    assert np.array_equal(tensor.array, audio)
+    assert tensor.array.dtype == np.float32
+    assert kwargs["threshold"] == 0.6
+    assert kwargs["sampling_rate"] == audio_io.SAMPLE_RATE
+    assert kwargs["min_silence_duration_ms"] == 250
+    assert kwargs["speech_pad_ms"] == 40
+
+
+def test_the_segmenter_returns_none_for_empty_audio_without_calling_the_model(
+    monkeypatch,
+):
+    calls = _install_fake_silero(monkeypatch, stamps=[{"start": 0, "end": 10}])
+
+    assert wake_vad.silero_segmenter()(_ramp(0)) is None
+    assert calls["timestamps"] == []
+
+
+def test_the_segmenter_returns_none_when_there_are_no_stamps(monkeypatch):
+    _install_fake_silero(monkeypatch, stamps=[])
+
+    assert wake_vad.silero_segmenter()(_ramp(512)) is None
 
 
 def test_the_vad_defaults_are_the_documented_ones():
