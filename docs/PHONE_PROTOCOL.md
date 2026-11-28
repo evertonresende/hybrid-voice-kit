@@ -106,7 +106,7 @@ Getting it onto the phone:
   record which one ran in `tool_version`.
 - `sherpa-onnx-version` is built and packaged next to it: run it and put the
   output in `tool_version`.
-- The four model files and `tokens.txt` of `parakeet-v3-int8` are
+- The `parakeet-v3-int8` package is three model files plus the vocabulary:
   `encoder.int8.onnx`, `decoder.int8.onnx`, `joiner.int8.onnx` and
   `tokens.txt`. The model is an offline transducer, so it needs
   `--model-type=nemo_transducer`; without that flag the runtime loads the model
@@ -127,7 +127,8 @@ LD_LIBRARY_PATH=<workdir>/lib <workdir>/bin/sherpa-onnx-offline \
 
 `<K>` is fixed before the first run and never changed between phones or models,
 because principle 4 of the plan compares CPU numbers at a fixed thread count.
-The shell sorts the glob, so the file order is the same on both phones.
+The shell sorts the glob, so the file order is fixed; an iOS runner must sort
+its `Bundle` listing the same way, so both phones decode the same sequence.
 
 `adb`, from the Android SDK Platform-Tools, moves the binary, the libraries,
 the model and the wavs. Record the `adb` version too.
