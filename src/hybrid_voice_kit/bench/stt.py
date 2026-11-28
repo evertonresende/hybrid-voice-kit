@@ -14,9 +14,11 @@ Measurements:
   ``resource.getrusage`` belongs to the whole process;
 - ``decode_s`` is measured around one ``transcribe`` call, and ``audio_s`` comes
   from the manifest ``duration_s``, so ``rtf = decode_s / audio_s``;
-- every scored utterance enters the RTF mean, p50 and p95, and the first
-  utterance's latency is also written on its own, because it carries the lazy
-  initialisation the later utterances do not;
+- the first scored utterance carries the lazy initialisation the later ones do
+  not, so its latency is written on its own as ``first_latency_s`` and it is
+  kept out of the RTF mean, p50 and p95 (those are ``None`` only when no warm
+  utterance exists);
+- WER and CER use every scored row, the first one included;
 - an utterance that raises is written with its error and counted in
   ``failures``; the run goes on, and WER and CER use only the scored rows.
 """
@@ -219,13 +221,17 @@ def _summarize(records, *, load_s, threads, peak_rss_mb):
     if scored:
         refs = [normalize_ptbr(record["reference"]) for record in scored]
         hyps = [normalize_ptbr(record["hypothesis"]) for record in scored]
-        rtf_values = [record["rtf"] for record in scored]
         word_error = wer(refs, hyps)
         char_error = cer(refs, hyps)
-        rtf_mean = _round(sum(rtf_values) / len(rtf_values))
-        rtf_p50 = _round(percentile(rtf_values, 50))
-        rtf_p95 = _round(percentile(rtf_values, 95))
         first_latency_s = scored[0]["decode_s"]
+        warm = scored[1:]
+        rtf_values = [record["rtf"] for record in warm]
+        if rtf_values:
+            rtf_mean = _round(sum(rtf_values) / len(rtf_values))
+            rtf_p50 = _round(percentile(rtf_values, 50))
+            rtf_p95 = _round(percentile(rtf_values, 95))
+        else:
+            rtf_mean = rtf_p50 = rtf_p95 = None
     else:
         word_error = char_error = None
         rtf_mean = rtf_p50 = rtf_p95 = first_latency_s = None

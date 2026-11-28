@@ -85,26 +85,35 @@ def _stub_loader(hypotheses):
 
 
 def test_summary_has_the_exact_wer_cer_and_rtf():
-    rows = [_row("1", "O gato subiu.", 2.0), _row("2", "Bom dia.", 0.5)]
+    rows = [
+        _row("1", "O gato subiu.", 2.0),
+        _row("2", "Bom dia.", 0.5),
+        _row("3", "Tudo bem.", 1.0),
+        _row("4", "Até logo hoje.", 2.0),
+    ]
     hypotheses = {
         "/data/audio/1.wav": "o gato subiu",
         "/data/audio/2.wav": "boa dia",
+        "/data/audio/3.wav": "tudo bem",
+        "/data/audio/4.wav": "até logo hoje",
     }
-    clock = FakeClock([0.0, 0.5, 10.0, 11.0, 20.0, 20.5])
+    clock = FakeClock(
+        [0.0, 0.5, 10.0, 12.0, 20.0, 20.1, 30.0, 30.4, 40.0, 40.6]
+    )
 
     result = stt.run("stub", rows, load=_stub_loader(hypotheses), clock=clock)
 
     summary = result["summary"]
     assert result["backend"] == "stub"
-    assert summary["n"] == 2
-    assert summary["scored"] == 2
+    assert summary["n"] == 4
+    assert summary["scored"] == 4
     assert summary["failures"] == 0
-    assert summary["wer"] == 0.2
-    assert summary["cer"] == pytest.approx(1 / 19)
-    assert summary["rtf_mean"] == 0.75
-    assert summary["rtf_p50"] == 0.75
-    assert summary["rtf_p95"] == 0.975
-    assert summary["first_latency_s"] == 1.0
+    assert summary["wer"] == 0.1
+    assert summary["cer"] == pytest.approx(0.025)
+    assert summary["rtf_mean"] == 0.3
+    assert summary["rtf_p50"] == 0.3
+    assert summary["rtf_p95"] == pytest.approx(0.39)
+    assert summary["first_latency_s"] == 2.0
     assert summary["load_s"] == 0.5
     assert summary["threads"] == 1
     assert summary["peak_rss_mb"] > 0
@@ -112,20 +121,80 @@ def test_summary_has_the_exact_wer_cer_and_rtf():
         {
             "id": "1",
             "audio_s": 2.0,
-            "decode_s": 1.0,
-            "rtf": 0.5,
+            "decode_s": 2.0,
+            "rtf": 1.0,
             "reference": "O gato subiu.",
             "hypothesis": "o gato subiu",
         },
         {
             "id": "2",
             "audio_s": 0.5,
-            "decode_s": 0.5,
-            "rtf": 1.0,
+            "decode_s": 0.1,
+            "rtf": 0.2,
             "reference": "Bom dia.",
             "hypothesis": "boa dia",
         },
+        {
+            "id": "3",
+            "audio_s": 1.0,
+            "decode_s": 0.4,
+            "rtf": 0.4,
+            "reference": "Tudo bem.",
+            "hypothesis": "tudo bem",
+        },
+        {
+            "id": "4",
+            "audio_s": 2.0,
+            "decode_s": 0.6,
+            "rtf": 0.3,
+            "reference": "Até logo hoje.",
+            "hypothesis": "até logo hoje",
+        },
     ]
+
+
+def test_the_first_utterance_is_kept_apart_from_the_rtf():
+    rows = [
+        _row("1", "O gato subiu.", 1.0),
+        _row("2", "Bom dia.", 1.0),
+        _row("3", "Tudo bem.", 1.0),
+    ]
+    hypotheses = {
+        "/data/audio/1.wav": "o gato subiu",
+        "/data/audio/2.wav": "bom dia",
+        "/data/audio/3.wav": "tudo bem",
+    }
+    clock = FakeClock([0.0, 1.0, 2.0, 12.0, 20.0, 20.2, 30.0, 30.4])
+
+    summary = stt.run(
+        "stub", rows, load=_stub_loader(hypotheses), clock=clock
+    )["summary"]
+
+    assert summary["scored"] == 3
+    assert summary["wer"] == 0.0
+    assert summary["first_latency_s"] == 10.0
+    assert summary["rtf_mean"] == 0.3
+    assert summary["rtf_p50"] == 0.3
+    assert summary["rtf_p95"] == pytest.approx(0.39)
+
+
+def test_a_single_utterance_has_a_first_latency_and_no_rtf():
+    rows = [_row("1", "O gato subiu.", 2.0)]
+    clock = FakeClock([0.0, 0.5, 10.0, 11.0])
+
+    summary = stt.run(
+        "stub",
+        rows,
+        load=_stub_loader({"/data/audio/1.wav": "o gato subiu"}),
+        clock=clock,
+    )["summary"]
+
+    assert summary["scored"] == 1
+    assert summary["wer"] == 0.0
+    assert summary["first_latency_s"] == 1.0
+    assert summary["rtf_mean"] is None
+    assert summary["rtf_p50"] is None
+    assert summary["rtf_p95"] is None
 
 
 def test_a_failed_utterance_is_counted_and_the_run_goes_on():
