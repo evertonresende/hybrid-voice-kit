@@ -511,15 +511,16 @@ Effort is implementation time. For GPU tasks it is the runner's work; the wall-c
 
 ## T13. Hand-written test set
 
+- **Status:** done, in commit `1adbd60`. Re-checked on 2026-11-28 on the local machine: `.venv/bin/python -m pytest -q` (173 passed), `.venv/bin/ruff check .` (clean), and `.venv/bin/python -m pytest -q tests/test_eval_set.py` (15 passed). The file has 179 lines: 31 for each of the four known intents and 55 for `other`, 27 of which name a timer, a cronômetro, an alarm, a despertador, a lembrete, music, a playlist, an order, a delivery, an entregador, an atendente, an atendimento or support without asking for the action. No line equals the generator output after `normalize_ptbr` for seeds 0, 1 and 2 (the test) or for seeds 0–9 (an extra check), no line copies a template that has no slot, and no line fills the skeleton of a template with slots. The file is 12,419 bytes. No real person, brand or place is in it.
 - **Goal:** a test set that the generator did not make, so the score is not a template echo (B3).
 - **Files:**
   - `eval/decision_v0_test.jsonl` (new): at least 30 utterances per known intent and at least 50 `other`, of which at least 20 are near-misses. STT style: lowercase, no punctuation. Generic only: no real people, brands or places;
   - `tests/test_eval_set.py` (new).
 - **Acceptance:**
-  - [ ] Every line has `text` and `intent`, and every intent is in the closed list.
-  - [ ] The counts above hold.
-  - [ ] No duplicates, and no line equals generator output for seeds 0, 1 and 2 after `normalize_ptbr`.
-  - [ ] `.venv/bin/python -m pytest -q` is green.
+  - [x] Every line has `text` and `intent`, and every intent is in the closed list.
+  - [x] The counts above hold.
+  - [x] No duplicates, and no line equals generator output for seeds 0, 1 and 2 after `normalize_ptbr`.
+  - [x] `.venv/bin/python -m pytest -q` is green.
 - **Test command:** `.venv/bin/python -m pytest -q tests/test_eval_set.py`
 - **Gate:** none
 - **Depends on:** T12
