@@ -98,6 +98,7 @@ flowchart TD
   T26["T26 Final check of B1–B6<br/>none"]
   F01["F-01 Colab setup without stale torch extensions<br/>none"]
   F02["F-02 Tokenizer config of the reference ASR<br/>none"]
+  F03["F-03 Reference ASR on clips over 30 s<br/>none"]
   T01 --> T02
   T01 --> T04
   T01 --> T05
@@ -172,7 +173,9 @@ flowchart TD
   T07 --> F02
   T08a --> F02
   F01 --> F02
-  F02 --> T08b
+  T07 --> F03
+  F02 --> F03
+  F03 --> T08b
 ```
 
 The "Depends on" column below is the source of truth; the graph is drawn from it. The order in which the open tasks run is in "Execution order" below the table.
@@ -192,7 +195,7 @@ The "Depends on" column below is the source of truth; the graph is drawn from it
 | T27 | Whisper small int8 for sherpa-onnx | B2 | none; waits for DONO licence confirmation | D3, T06, T11 | 2 h |
 | T28 | History rewrite of D1 | B6 | none; the force-push is DONO (decided in D1) | D1 | 1 h, plus the review |
 | T08a | M2 Colab script | B2 | none | T05, T06, T07 | 2–3 h |
-| T08b | STT run on Colab | B2 | GPU | T02, T08a, T27, T28, F-01, F-02 | see the estimate |
+| T08b | STT run on Colab | B2 | GPU | T02, T08a, T27, T28, F-01, F-02, F-03 | see the estimate |
 | T08c | STT results into the repo | B2 | none | T08b | 0.5 h |
 | T09b | TTS run on Colab | B2 | GPU | T08b (same runtime session and script) | see the estimate |
 | T09c | TTS results into the repo | B2 | none | T09b | 0.5 h |
@@ -219,6 +222,7 @@ The "Depends on" column below is the source of truth; the graph is drawn from it
 | T26 | Final check of B1–B6 | all | none | T25 | 1 h |
 | F-01 | Colab setup without stale torch extensions | B2, B3 | none | T08a, T16a | 1 h |
 | F-02 | Tokenizer config of the reference ASR | B2 | none | T07, T08a, F-01 | 0.5 h |
+| F-03 | Reference ASR on clips over 30 s | B2 | none | T07, F-02 | 0.5 h |
 
 Effort is implementation time. The GPU parts are in hours of a connected Colab runtime, in the estimate below; none of them has been measured.
 
@@ -235,22 +239,23 @@ Done: T01–T07, T11–T15, T18–T22, T28 and T16a. The first T16b attempt (at 
 |---|---|---|---|
 | 1 | editing child | T08a, review, push | green CI |
 | 2 | editing child | F-01, review, push. It edits the script of order 1, so it starts after that push | green CI on a tip that holds T08a and F-01 |
-| 3 | editing child | F-02, review, push. It edits the files of order 2, so it starts after that push. It may run while order 4 runs, because the GPU executor edits nothing | green CI on a tip that holds F-01 and F-02 |
-| 4 | GPU executor | T16b, second attempt, in a runtime session of its own, at the tip of order 2 (T16b "Before the session") | the hand-over files and the cell log |
-| 5 | editing child | T16c, review, push | green CI |
-| 6 | editing child | T17, review, push | green CI |
-| 7 | editing child | T27 once the owner answers, review, push. On a no, the orchestrator drops `whisper-small-int8` from D3-A and T08 instead, and T08b measures the other two ids | green CI |
-| 8 | GPU executor | one runtime session at a green tip that holds orders 1, 2, 3 and 7: T08b, then T09b | the hand-over files and the cell log |
-| 9 | editing child | T08c and T09c, one commit each, review, push | green CI |
-| 10 | editing child | T10, review, push | green CI |
-| 11 | editing child | T23a, review, push; the GPL reading of T23 is confirmed first | green CI |
-| 12 | GPU executor | a runtime session of its own: T23b | the hand-over file and the cell log |
-| 13 | editing child | T23c, review, push | green CI |
-| 14 | editing child | T24, review, push | green CI |
-| 15 | Reviewer | T25 | the sweep report |
-| 16 | editing child | T26 | the final check |
+| 3 | editing child | F-02, review, push. It edits the files of order 2, so it starts after that push. It may run while order 5 runs, because the GPU executor edits nothing | green CI on a tip that holds F-01 and F-02 |
+| 4 | editing child | F-03, review, push. It edits `bench/tts.py` and `tests/test_bench_tts.py`, as order 3 does, so it starts after that push | green CI on a tip that holds F-02 and F-03 |
+| 5 | GPU executor | T16b, second attempt, in a runtime session of its own, at the tip of order 2 (T16b "Before the session") | the hand-over files and the cell log |
+| 6 | editing child | T16c, review, push | green CI |
+| 7 | editing child | T17, review, push | green CI |
+| 8 | editing child | T27 once the owner answers, review, push. On a no, the orchestrator drops `whisper-small-int8` from D3-A and T08 instead, and T08b measures the other two ids | green CI |
+| 9 | GPU executor | one runtime session at a green tip that holds orders 1, 2, 3, 4 and 8: T08b, then T09b | the hand-over files and the cell log |
+| 10 | editing child | T08c and T09c, one commit each, review, push | green CI |
+| 11 | editing child | T10, review, push | green CI |
+| 12 | editing child | T23a, review, push; the GPL reading of T23 is confirmed first | green CI |
+| 13 | GPU executor | a runtime session of its own: T23b | the hand-over file and the cell log |
+| 14 | editing child | T23c, review, push | green CI |
+| 15 | editing child | T24, review, push | green CI |
+| 16 | Reviewer | T25 | the sweep report |
+| 17 | editing child | T26 | the final check |
 
-Order 7 takes the next free editing slot as soon as the owner answers, so it may come before order 5 or 6. If it comes before order 3, F-02 builds on it, because both touch `colab/m2_bench.sh`. T16b left the M2 session on 2026-11-28 so that M3 does not wait for T27; this costs one more install, about 6 min (A2). A failure in a run becomes an `F-xx` task (principle 7) before the next run.
+Order 8 takes the next free editing slot as soon as the owner answers, so it may come before order 6 or 7. If it comes before order 3, F-02 builds on it, because both touch `colab/m2_bench.sh`. F-03 and T27 touch different files. T16b left the M2 session on 2026-11-28 so that M3 does not wait for T27; this costs one more install, about 6 min (A2). A failure in a run becomes an `F-xx` task (principle 7) before the next run.
 
 ## Colab runtime estimate
 
@@ -283,7 +288,7 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
 | T23b | new session: install 6 min + downloads ≤ (671 + 354 + 988 MB) ÷ 50 MB/s ≈ 0.7 min + the input turns ≈ 1 min + smoke, 1 process ≈ 0.5 min + full, 3 turns × 5 repetitions × 30 s = 7.5 min | ≈ 16 min ≈ 0.26 h | ≈ 25 min ≈ 0.4 h |
 | **Total** | the T16b session ≈ 10 min; the M2 session (T08b + T09b) ≈ 144 min; the T23b session ≈ 16 min | **≈ 170 min ≈ 2.8 h** | **≈ 317 min ≈ 5.3 h** |
 
-**Spent.** The first T16b attempt (2026-11-28, `3beea88`, Colab T4) used about 4.5 min ≈ 0.075 h by the executor's count. Its log's own timestamps give 204 s from the clone to the failure, `setup` included. The totals above leave it out. The rows also leave out the uninstall and the import and CUDA check that F-01 adds to each `setup`, whose time is not measured. F-02 moves the T09b smoke (≈ 3 min) into the T08b block, so the rows of T08b and T09b shift by that much, and the M2 session total does not change.
+**Spent.** The first T16b attempt (2026-11-28, `3beea88`, Colab T4) used about 4.5 min ≈ 0.075 h by the executor's count. Its log's own timestamps give 204 s from the clone to the failure, `setup` included. The totals above leave it out. The rows also leave out the uninstall and the import and CUDA check that F-01 adds to each `setup`, whose time is not measured. F-02 moves the T09b smoke (≈ 3 min) into the T08b block, so the rows of T08b and T09b shift by that much, and the M2 session total does not change. F-03 adds no step to the session. A clip over 30 s decodes in two 30 s windows instead of one. How many clips pass 30 s, and how long they take, is `not run`.
 
 ---
 
@@ -800,7 +805,7 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
 ### T08b. STT run on Colab
 
 - **Who:** a GPU executor. It edits nothing in the repo.
-- **Before the session, locally:** `gh run list --workflow tests.yml --commit <SHA> --json conclusion -q '.[0].conclusion'` prints `success`, where `<SHA>` is on `origin/main` and holds T08a, F-01, F-02 and T27, or T08a, F-01, F-02 and the owner's no to T27 (order 8 of "Execution order").
+- **Before the session, locally:** `gh run list --workflow tests.yml --commit <SHA> --json conclusion -q '.[0].conclusion'` prints `success`, where `<SHA>` is on `origin/main` and holds T08a, F-01, F-02, F-03 and T27, or T08a, F-01, F-02, F-03 and the owner's no to T27 (order 9 of "Execution order").
 - **Colab, GPU runtime.** Bring the code in as in T16b: a git bundle of `main`, with the same sha256 on both sides, so no GitHub token reaches the runtime. Then, from the clone root:
 
   ```bash
@@ -823,7 +828,7 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
   - [ ] The `asr tokenizer:` line prints `108 True` (F-02), before the STT smoke.
   - [ ] The runtime session stays open for T09b.
 - **Gate:** GPU
-- **Depends on:** T02, T08a, T27 (or the owner's no to it, order 7 of "Execution order"), T28, F-01, F-02
+- **Depends on:** T02, T08a, T27 (or the owner's no to it, order 8 of "Execution order"), T28, F-01, F-02, F-03
 
 ### T08c. STT results into the repo
 
@@ -868,6 +873,7 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
 - **Files:** `benchmarks/results/tts-<id>.json` (new, one per voice, copied unchanged), `docs/PLAN.md` (the T09 Status).
 - **Acceptance:**
   - [ ] Every confirmed voice has a JSON with 100 texts, or its failures are listed in it.
+  - [ ] The Status gives, per voice, the rows whose synth `audio_s` is over 30 s, and for each one whether it has a `hypothesis` or a `score_error` (F-03). With no such row, it says the long-form path of F-03 is `not run`.
   - [ ] Each JSON has the reference ASR floor on the original audio.
   - [ ] Each run record has `git_sha` equal to the T08b `<SHA>`, `git_dirty` false, the CPU and GPU models and the date.
   - [ ] No synthesized audio is committed.
@@ -893,6 +899,7 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
   - [ ] A test checks that the tables in `docs/BENCHMARKS.md` equal the output of `report.py` on the committed results.
   - [ ] Every model and voice from T03 and T27 is in the tables, with numbers or with `not run`.
   - [ ] The limits name the 29.5 s cut of `whisper-small-int8` and the number of sample rows it touched (T08c Status).
+  - [ ] The TTS limits give, per voice, the count of rows whose synth `audio_s` is over 30 s. The reference ASR decoded those in long-form mode, with timestamps, while their floor clip was decoded without them (F-03). `report.py` counts them from the JSON. With none, the limits say the long-form path is `not run`.
   - [ ] `.venv/bin/python -m pytest -q` is green.
 - **Test command:** `.venv/bin/python -m pytest -q tests/test_bench_report.py`
 - **Gate:** none
@@ -1226,13 +1233,16 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
   - `tau == NO_THRESHOLD` (2.0 in `decision.metrics`) means no τ on validation met the precision target. It is read as "100% of the turns go to the server", not as a number to tune;
   - when the fitted temperature T sits at a bound of the search (0.05 or 20), `train.py` adds a warning to the `warnings` list of the JSON (it prints none). The warning is copied into the Status as it is, from the committed JSON, and the test set is not scored again with another range (principle 6);
   - `reliability_bins`, `reliability_bins_before` and `worst_errors` are in the JSON for T17;
-  - the `head` object of the JSON keeps the paths the run wrote it with: `colab/m3_train.sh full` passes `--out-dir out/decision_v0`, so `head.path` is `out/decision_v0/head.npz` and `head.config` is `out/decision_v0/config.json`, while the files are copied into `artifacts/decision_v0/`. Copy the JSON unchanged and do not rewrite those two strings (T17 reads the artifacts from `artifacts/decision_v0/`).
+  - the `head` object of the JSON keeps the paths the run wrote it with: `colab/m3_train.sh full` passes `--out-dir out/decision_v0`, so `head.path` is `out/decision_v0/head.npz` and `head.config` is `out/decision_v0/config.json`, while the files are copied into `artifacts/decision_v0/`. Copy the JSON unchanged and do not rewrite those two strings (T17 reads the artifacts from `artifacts/decision_v0/`);
+  - ECE can rise after temperature scaling. T and τ come from validation (principle 6), and the test set is not scored again with another T or τ. When `ece_after > ece_before`, the Status says so, with both values and T as the JSON has them;
+  - the precision of the turns kept on the phone is a test number. The 0.95 target is met on validation by construction (`pick_threshold`), never promised on test. When `routing.precision < routing.target_precision`, the Status gives `kept`, the count of right turns (`kept` × `precision`, a whole number) and the target, and says "below the target on test", nothing more;
+  - the smoke JSON is not a result. `--limit 50` takes the first 50 rows of each split, and the first 50 train rows of `generate(0)` are all `set_timer` (the command of the T17 reading rules, run on the local machine on 2026-11-28 at `e26c06f`), so the smoke head sees one intent. The Status cites none of its numbers.
 - **Acceptance:**
   - [ ] The JSON has, on the test set: accuracy, macro-F1, ECE before and after temperature scaling, T, τ, share sent to the server, precision of the turns kept on the phone, the confusion matrix and the reliability bins.
   - [ ] The run record has `git_sha` equal to the T16b `<SHA>`, whose CI is green, `git_dirty` false, the GPU model and the date.
   - [ ] The `sha256sum` of each committed file equals the one in the T16b cell log.
   - [ ] `artifacts/decision_v0/` is under 100 KB.
-  - [ ] The Status reads τ and T by the rules above.
+  - [ ] The Status reads τ, T, the ECE change, the phone precision and the smoke by the rules above.
   - [ ] `.venv/bin/python -m pytest -q` is green.
 - **Test command:** `.venv/bin/python -m pytest -q`
 - **Gate:** none
@@ -1251,15 +1261,29 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
     - results: accuracy, macro-F1, ECE before and after scaling, τ and its rule, share sent to the server, precision of the turns kept on the phone;
     - the confusion matrix and the reliability table, from `reliability_bins` (after scaling) and `reliability_bins_before`;
     - the 10 worst test errors, from `worst_errors`;
-    - limits: synthetic training data, a test set written by an agent, no real STT errors, no phone export yet;
+    - limits: synthetic training data, a test set written by an agent, no real STT errors, no phone export yet. Validation is held-out templates of the same generator as train, while the test set is hand-written (T13). On this test, the T and τ fitted on validation do not hold: ECE rose, and the phone precision is below the target. The run records no validation metric;
   - `tests/test_decision_report.py` (new).
 - **Reading rules** (notes from earlier children, given on 2026-11-28):
   - `tau == NO_THRESHOLD` is rendered as "100% to the server", with the reason that no τ met the target on validation;
-  - a temperature at a bound of the search (0.05 or 20) is stated next to T, with the warning from the `warnings` list of the JSON.
+  - a temperature at a bound of the search (0.05 or 20) is stated next to T, with the warning from the `warnings` list of the JSON;
+  - when `ece_after > ece_before`, `report.py` renders a note next to the ECE: "ECE rose after temperature scaling. T = <T> was fitted on validation; T < 1 sharpens the probabilities (T > 1 softens them). On test, the mean top probability went from <a> to <b>, against an accuracy of <acc>." `<a>` and `<b>` are the count-weighted means of `mean_confidence` over `reliability_bins_before` and `reliability_bins`;
+  - when `routing.precision < routing.target_precision`, `report.py` renders: "<k> of <n> kept turns were right (<p>). The target <t> is met on validation, where τ was chosen; on test it is not." `<k>` is `round(kept × precision)`;
+  - the `order_status` rows predicted as `other` (the confusion matrix of the committed JSON) go to the server, so they cost accuracy and coverage, not phone precision. The phone precision comes from the wrong predictions that are not `other` and that pass τ;
+  - the doc may give facts about the data that a command shows, with the command, the date and the machine. On the local machine on 2026-11-28 at `e26c06f`, this command printed `17 17 53 53 15 31 ['set_timer']`: all 17 `order_status` templates and all 53 `order_status` train rows contain the word `pedido`, against 15 of the 31 `order_status` test rows, and the first 50 train rows are all `set_timer`. T17 runs it again and copies its own output:
+
+    ```bash
+    .venv/bin/python -c 'from hybrid_voice_kit.decision.dataset import TEMPLATES, generate; import json; tr, _ = generate(0); t = [x for x in TEMPLATES if x.intent == "order_status"]; r = [x for x in tr if x["intent"] == "order_status"]; e = [json.loads(l) for l in open("eval/decision_v0_test.jsonl")]; e = [x for x in e if x["intent"] == "order_status"]; print(sum("pedido" in x.text for x in t), len(t), sum("pedido" in x["text"] for x in r), len(r), sum("pedido" in x["text"] for x in e), len(e), sorted({x["intent"] for x in tr[:50]}))'
+    ```
+
+    It does not say that this word causes the errors, because no run measured what the head uses;
+  - the doc does not say that the scaling improved calibration, why validation chose T < 1 (no validation metric is recorded), that the phone precision on real traffic is 0.95, or that 0.92 against 0.95 is noise or is not noise;
+  - the doc says that principle 6 forbids fitting T or τ again, or changing the templates or the validation split, from these test errors. A v1 generator needs a new hand-written test set, which is out of round 1.
 - **Acceptance:**
   - [ ] A test checks that the tables in the doc equal the output of `report.py` on the committed JSON.
   - [ ] The doc has accuracy, ECE and the share sent to the server at the chosen τ.
   - [ ] With a fixture JSON whose τ is `NO_THRESHOLD`, `report.py` renders "100% to the server"; with a fixture whose T is at a bound, it renders the bound note.
+  - [ ] With a fixture whose `ece_after > ece_before`, `report.py` renders the ECE note with both mean top probabilities. With `ece_after <= ece_before`, it renders none.
+  - [ ] With a fixture whose `routing.precision` is below `target_precision`, `report.py` renders the precision note with `<k> of <n>`. With a precision at or above the target, or with τ at `NO_THRESHOLD`, it renders none.
   - [ ] `.venv/bin/python -m pytest -q` is green.
 - **Test command:** `.venv/bin/python -m pytest -q tests/test_decision_report.py`
 - **Gate:** none
@@ -1623,3 +1647,64 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
 - **Test command:** `.venv/bin/python -m pytest -q tests/test_bench_tts.py tests/test_colab_scripts.py`
 - **Gate:** none
 - **Depends on:** T07, T08a, F-01 (pushed)
+
+## F-03. Reference ASR on clips over 30 s
+
+- **Status:** not started.
+- **Goal:** a synthesized clip longer than 30 s gets a transcription from the reference ASR instead of a `score_error`, so every voice is scored on all its synthesized texts, the longest ones included (B2). Every clip of 30 s or less keeps the exact call of today.
+- **Facts.**
+  - **Read on the local machine on 2026-11-28 (Linux x86_64).** Source: the `transformers 5.24.1` wheel, sha256 `505b39d3e45a3715f3acb81b858eb245ce1a462373b7f99e26f0dcd41ed4cd0f` (the wheel of the F-01 static evidence), unzipped and read, never installed or imported.
+    - `pipelines/automatic_speech_recognition.py`, `preprocess`: when the input has more samples than `feature_extractor.n_samples`, the features are built with `truncation=False, padding="longest"` (lines 498–506), so a clip over 30 s gives more than 3000 mel frames.
+    - The same file, `_sanitize_parameters`: the `generate_kwargs={...}` dict of `transcribe` is unpacked into the forward parameters (lines 333–334), so `language` and `task` reach `generate`. A call-time `return_timestamps` goes to both `_forward` and `postprocess` (lines 375–376).
+    - The same file, `_forward`: `return_timestamps = return_timestamps or getattr(self.model.generation_config, "return_timestamps", False)` (line 555). It reaches `generate` only when it is true (lines 556–557).
+    - `models/whisper/generation_whisper.py`, `_set_return_timestamps` (lines 1400–1413): with no call-time value it reads the generation config. When the input is not short-form (`is_shortform`, line 661) and the value is `False`, it raises `ValueError: You have passed more than 3000 mel input features (> 30 seconds) ...`. With `True`, it runs the long-form decoding. That decoding needs `no_timestamps_token_id` (line 1415).
+    - `models/whisper/tokenization_whisper.py`, `_decode_asr` (line 911), which `postprocess` calls: an id in `all_special_ids` is never text (line 1003), and an id at or above `<|notimestamps|>` + 1 is a timestamp (line 1029), never text. The returned text is the join of the chunk texts (line 1141), and each chunk text decodes only the regular tokens.
+    - The pinned files of `openai/whisper-large-v3` at `06f233fe06e710322aca913c1bc4249a0d71fce1`, read from the copies of the F-02 local run: `preprocessor_config.json` has `n_samples` 480000 (`chunk_length` 30, `sampling_rate` 16000); `generation_config.json` has `return_timestamps: false` and `no_timestamps_token_id` 50364.
+  - **So, today:** `load_asr.transcribe` never passes `return_timestamps`. A clip over 30 s raises that `ValueError`. `score` catches it, and the row gets a `score_error` and leaves both the round trip and the floor. It is counted in `failures`, so it is not silent. But the rows it drops are the longest texts, and each voice drops its own rows, so the voices are no longer scored on the same texts.
+  - **How likely it is. Run on the local machine on 2026-11-28.** Inputs: `read_transcripts` and `pick_sample(ids, 200, 0)` of `bench.fleurs` at `e26c06f`, on a local copy of the FLEURS `pt_br` `test.tsv` of 563,257 B. No pinned hash exists for that file, but it gives back the three sample numbers of "Measured inputs": 2,510.4 s, longest 29.64 s, first 100 rows 1,273.1 s.
+    - The 100 TTS texts: the longest has 347 characters (FLEURS clip 26.4 s), then 325 (24.84 s) and 262 (22.56 s).
+    - A voice passes 30 s on the longest text when it speaks slower than 347 ÷ 30 ≈ 11.6 characters per second; on the second, slower than ≈ 10.8.
+    - The FLEURS readers of those 100 clips read at a median of 11.5 characters per second, silences included (p5 7.5, p95 13.4).
+    - The speed of the four voices is `not run`. So a clip over 30 s is possible, not shown.
+    - The 5 smoke texts have at most 151 characters, so the smoke does not reach this case.
+  - **The boundary.** For 16, 22.05 and 24 kHz, `audio_s > 30` in the synth record holds exactly when the 16 kHz array of `resample_to_16k` has more than 480,000 samples. This was checked on every sample count from 29.99 s to 30.01 s at each rate (run on the local machine on 2026-11-28): the first long-form counts are 480,001, 661,501 and 720,001. So a reader finds the long-form rows from `audio_s` alone.
+- **Decision:** pass `return_timestamps=True` to the pipeline call only when the 16 kHz array has more than `ASR_SHORT_FORM_SAMPLES = 30 * ASR_SAMPLE_RATE` (480,000) samples.
+  - This is what the error message asks for, and it is Whisper's sequential long-form mode: 30 s windows with timestamp tokens.
+  - A clip of 30 s or less gets the same call as today, so the floor (every FLEURS clip is at most 29.64 s) and every short clip do not change.
+  - Known limit: a long-form row decodes its round trip with timestamps and its floor without. T09c and T10 name the count of those rows.
+  - Rejected:
+    - **accept the counted failures:** no code, but it drops the longest texts, one set per voice. A fix after the session costs the whole M2 session again, because T09c needs the T08b SHA;
+    - **`return_timestamps=True` on every call:** it changes the decoding of every row and of the floor;
+    - **`chunk_length_s=30`:** chunked decoding with stride merging changes the path of every row;
+    - **setting `generation_config.return_timestamps = None` on the loaded model:** it reaches the same branch through a hidden change, and an explicit call argument is easier to test and to read;
+    - **a per-row `long_form` field:** `audio_s` already tells it exactly (Facts, the boundary).
+- **Files:**
+  - `src/hybrid_voice_kit/bench/tts.py`:
+    - after `ASR_SAMPLE_RATE`, add `ASR_SHORT_FORM_SAMPLES = 30 * ASR_SAMPLE_RATE`, with a one-line comment: the pinned `preprocessor_config.json` has `n_samples` 480000, and the pipeline sends a longer input untruncated, which Whisper decodes only with `return_timestamps=True`;
+    - in `load_asr`, `transcribe` resamples first. If the array has more than `ASR_SHORT_FORM_SAMPLES` samples, it adds `return_timestamps=True` to the `recognizer(...)` call; otherwise the call stays exactly as it is;
+    - one bullet in the "Measurements" list of the module docstring, and one sentence in the `load_asr` docstring, on the long-form rule;
+    - nothing else changes: not `score`, not `_summarize_score`, not the result JSON.
+  - `tests/test_bench_tts.py`: add `test_a_clip_over_30_s_reaches_the_asr_in_long_form_mode`, parametrized over `(sample_rate, n_samples, long_form)`: `(16_000, 480_000, False)`, `(16_000, 480_001, True)`, `(24_000, 720_000, False)`, `(24_000, 720_001, True)`.
+    - It builds its own fake `transformers` module, the same way as `test_the_reference_asr_loads_the_local_files_and_builds_the_pipeline`. That test stays unchanged.
+    - The fake recognizer is `def recognizer(audio, **kwargs)`. It records the array size and the kwargs.
+    - The test writes a wav of zeros with `tts._write_wav` at the rate, then calls `transcribe`.
+    - It asserts the kwargs: `{"generate_kwargs": {"language": "portuguese", "task": "transcribe"}}` when `long_form` is false, and the same plus `"return_timestamps": True` when it is true.
+    - The 24 kHz cases pin that the rule reads the 16 kHz array, not the raw one. The one-line docstring gives the reason: without the flag, Whisper raises on more than 3000 mel frames.
+  - `docs/PLAN.md`: the F-03 Status and boxes.
+  - No change to `colab/m2_bench.sh`, `pyproject.toml`, `THIRD_PARTY.md` or `tests/test_colab_scripts.py`.
+- **Proof before the GPU:**
+  - **The test** proves which calls get `return_timestamps=True`, and where the 30 s line sits after the resample. It proves nothing about `transformers`.
+  - **The source reading** (Facts) shows that `transformers 5.24.1` takes such a call into long-form decoding instead of raising, and that `_decode_asr` keeps timestamp tokens and special ids out of the text. This was read, not run. The implementer reads those lines again in its own copy of the wheel (`pip download transformers==5.24.1 --no-deps`, the same sha256, unzipped, never installed) and writes the line numbers into the Status.
+  - **On Colab**, no smoke reaches a clip over 30 s (Facts). The proof is the full T09b run: every row whose synth `audio_s` is over 30 s must have a `hypothesis` and no `score_error`. If no clip passes 30 s, the long-form path stays `not run`, and T09c and T10 say so.
+  - **No extra probe in the T08b block.** A long-form call that raises shows in the T09b JSON as a `score_error`, which is today's state for those rows. A long-form transcript that is wrong without raising would not show there. A probe on joined FLEURS clips could catch that, but it would cost a second load of the reference ASR in the session, and it would measure FLEURS audio, not the voices. T09c and T10 name the long-form rows of each voice, so a reader can weigh them.
+- **Not in scope:** a probe or a new step in `colab/m2_bench.sh`; any change to `score`, the floor or the JSON fields; a Colab run.
+- **Acceptance:**
+  - [ ] The two long-form cases of the new test fail before the `tts.py` change and pass after it. The two short cases pass before and after.
+  - [ ] `test_the_reference_asr_loads_the_local_files_and_builds_the_pipeline` is unchanged and green.
+  - [ ] `.venv/bin/python -m pytest -q` is green and `.venv/bin/ruff check .` is clean.
+  - [ ] No change to `colab/m2_bench.sh`, `pyproject.toml` or `THIRD_PARTY.md`, and no new dependency.
+  - [ ] The CI run of the pushed tip is `success` for `tests (3.11)` and `tests (3.13)`.
+  - [ ] The F-03 Status says the long-form decoding on the real model is `not run` until T09b, and stays `not run` if no synthesized clip passes 30 s.
+- **Test command:** `.venv/bin/python -m pytest -q tests/test_bench_tts.py`
+- **Gate:** none
+- **Depends on:** T07, F-02 (pushed; both edit `bench/tts.py` and `tests/test_bench_tts.py`)
