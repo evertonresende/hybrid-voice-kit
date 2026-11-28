@@ -19,9 +19,9 @@ stages in it:
   temperature the training chose, so the probability it hands the router is the
   calibrated one of T14, the scale tau was picked on;
 * the wake word and the VAD are the two stages of
-  :mod:`hybrid_voice_kit.pipeline.wake_vad`, or the stub pair with
-  ``--wake stub``, which is the path of T23 if D2 keeps the real wake word out
-  of round 1.
+  :mod:`hybrid_voice_kit.pipeline.wake_vad`; ``--wake stub`` replaces the wake
+  word alone and keeps the real Silero VAD, which is the path of T23 if the D2
+  option 2 leaves only the wake word out of round 1.
 
 Every heavy import stays inside the loaders of those three modules, so
 importing this module loads none of them. Nothing is downloaded here: the STT
@@ -36,6 +36,7 @@ Running this path needs the ``bench`` extra (STT and TTS), the ``train`` extra
 """
 
 import json
+import math
 import tempfile
 from pathlib import Path
 
@@ -50,7 +51,12 @@ from hybrid_voice_kit.pipeline.llm import server_stage
 WAKE_REAL = "real"
 WAKE_STUB = "stub"
 WAKE_BACKENDS = (WAKE_REAL, WAKE_STUB)
-"""The wake word choice: the openWakeWord stage, or the stub pair of T20."""
+"""The wake word choice: the openWakeWord stage, or the stub of T20.
+
+The VAD is the real Silero segmenter either way: D2 option 2 and T23 leave only
+the wake word out of round 1, and the VAD stage already reads from sample zero
+without a :class:`wake_vad.WakeSignal`.
+"""
 
 DEFAULT_THREADS = 1
 """The CPU thread count when ``--threads`` is not given (plan principle 4)."""
@@ -99,7 +105,15 @@ def _check_config(config, path):
     pooling decide the feature the head expects, and the temperature is the
     scale tau was picked on. A config that disagrees on any of them would still
     produce a probability, and it would be the probability of another model.
+
+    The numbers have to be finite as well: ``json`` reads ``Infinity`` and
+    ``NaN``, and an infinite temperature would divide every logit to zero
+    instead of failing, while a NaN tau is false against every probability.
     """
+    if not isinstance(config, dict):
+        raise ValueError(  # noqa: TRY004 - a bad file, not a bad call: main() maps it to exit 2
+            f"{path}: expected a JSON object, got {type(config).__name__}"
+        )
     if config.get("labels") != list(INTENT_IDS):
         raise ValueError(
             f"{path}: labels are {config.get('labels')!r}, expected {list(INTENT_IDS)!r}"
@@ -112,19 +126,25 @@ def _check_config(config, path):
     if (
         isinstance(temperature, bool)
         or not isinstance(temperature, (int, float))
+        or not math.isfinite(temperature)
         or not temperature > 0.0
     ):
         raise ValueError(
-            f"{path}: temperature must be a number more than zero, got {temperature!r}"
+            f"{path}: temperature must be a finite number more than zero, "
+            f"got {temperature!r}"
         )
     tau = config.get("tau")
     if (
         isinstance(tau, bool)
         or not isinstance(tau, (int, float))
+        or not math.isfinite(tau)
         or not tau >= 0.0
     ):
-        raise ValueError(f"{path}: tau must be a number of zero or more, got {tau!r}")
-    if not config.get("model_id"):
+        raise ValueError(
+            f"{path}: tau must be a finite number of zero or more, got {tau!r}"
+        )
+    model_id = config.get("model_id")
+    if not isinstance(model_id, str) or not model_id.strip():
         raise ValueError(f"{path}: no backbone model_id to load")
 
 
@@ -158,7 +178,38 @@ def check_flags(stt, tts):
     _check_id(tts, bench_tts.VOICES, "voice")
 
 
-def decision_stage(decision_dir=DEFAULT_DECISION_DIR, *, config=None):
+def _load_cpu_backbone(model_id, revision, threads):
+    """Load the pinned backbone on the CPU with ``threads`` torch threads.
+
+    The loop is measured with the CPU and a fixed thread count (plan principle
+    4), so the decision stage must not take the CUDA device
+    :func:`decision_train.load_backbone` would pick on a Colab runtime while
+    the other stages run on the CPU. Torch is imported here, inside the call,
+    because this module is imported without it.
+    """
+    import torch
+
+    torch.set_num_threads(threads)
+    return decision_train.load_backbone(model_id, revision, device="cpu")
+
+
+def _check_head(head, config):
+    """Fail when the head's shape disagrees with the label list or the feature size."""
+    weights = head["weights"]
+    if weights.ndim != 2 or weights.shape[1] != len(INTENT_IDS):
+        raise ValueError(
+            f"the head has {weights.shape} weights, expected one column per "
+            f"intent ({len(INTENT_IDS)})"
+        )
+    feature_size = config.get("feature_size")
+    if feature_size is not None and weights.shape[0] != feature_size:
+        raise ValueError(
+            f"the head has {weights.shape[0]} feature columns but the config says "
+            f"{feature_size}"
+        )
+
+
+def decision_stage(decision_dir=DEFAULT_DECISION_DIR, *, config=None, threads=DEFAULT_THREADS):
     """Return ``decide(transcript) -> (intent_id, probability)`` from a trained head.
 
     The head and its config are read from ``decision_dir``, and the backbone the
@@ -167,15 +218,21 @@ def decision_stage(decision_dir=DEFAULT_DECISION_DIR, *, config=None):
     number :func:`hybrid_voice_kit.decision.metrics.route_stats` measured on the
     test set, so the routing rule of the loop sees the scale its tau came from.
 
+    The backbone always runs on the CPU, with ``threads`` torch threads: the
+    turn is measured on the CPU, so the same count as the STT, the voice and the
+    wake word keeps the stages comparable and a machine with CUDA out of it.
+
     ``config`` is a document already read by :func:`read_config`, so the CLI
     that needs the trained tau does not read and validate the file twice.
     """
     if config is None:
         config = read_config(decision_dir)
+    threads = _positive_threads(threads)
     decision_dir = Path(decision_dir)
     head = decision_train.load_head(decision_dir / decision_train.HEAD_FILE)
+    _check_head(head, config)
     temperature = float(config["temperature"])
-    backbone = decision_train.load_backbone(config["model_id"], config.get("revision"))
+    backbone = _load_cpu_backbone(config["model_id"], config.get("revision"), threads)
 
     def decide(transcript):
         features = decision_train.embed([transcript], backbone)
@@ -216,7 +273,7 @@ def tts_stage(tts_id, *, threads=DEFAULT_THREADS, model_dir=None):
 
     def tts(text):
         samples, sample_rate = voice.synthesize(text)
-        return bench_tts._resample_to_16k(samples, sample_rate)
+        return bench_tts.resample_to_16k(samples, sample_rate)
 
     return tts
 
@@ -234,11 +291,15 @@ def wake_stages(
     ``WAKE_REAL`` builds the two stages of
     :mod:`hybrid_voice_kit.pipeline.wake_vad` from the three model files and
     shares one :class:`wake_vad.WakeSignal` between them, so the VAD slices from
-    the end of the block that fired. ``WAKE_STUB`` returns the stub pair of T20,
-    which is the path of T23 if D2 keeps the real wake word out of round 1.
+    the end of the block that fired.
+
+    ``WAKE_STUB`` replaces the wake word alone, with the stub of T20: the VAD
+    stays the real Silero segmenter, because D2 option 2 and T23 leave only the
+    wake word out of round 1. Without a signal the VAD reads from sample zero,
+    which is the plain ``vad(audio)`` contract, so the pair stays coherent.
     """
     if wake == WAKE_STUB:
-        return stubs.wake_stage(), stubs.energy_vad()
+        return stubs.wake_stage(), wake_vad.vad_stage(wake_vad.silero_segmenter())
     if wake != WAKE_REAL:
         raise ValueError(f"unknown wake backend {wake!r}; known: {list(WAKE_BACKENDS)}")
 
@@ -264,6 +325,7 @@ def build_stages(
     wake_head=None,
     wake_melspec_model=None,
     wake_embedding_model=None,
+    config=None,
 ):
     """Return the :class:`core.Stages` of ``--backends real``, or raise ``ValueError``.
 
@@ -271,6 +333,10 @@ def build_stages(
     or a missing head fails with one clear error instead of after a 600 MB
     model: the server URL, then the two ids, then the decision directory. The
     model files themselves are checked by the loaders that read them.
+
+    ``config`` is a document already read by :func:`read_config`, passed through
+    to :func:`decision_stage` so a caller that needed the trained tau does not
+    read and validate ``config.json`` a second time.
     """
     server = server_stage(server_url, server_model)
     check_flags(stt, tts)
@@ -278,7 +344,8 @@ def build_stages(
     threads = DEFAULT_THREADS if threads is None else _positive_threads(threads)
     decision_dir = DEFAULT_DECISION_DIR if decision_dir is None else decision_dir
     wake = WAKE_REAL if wake is None else wake
-    config = read_config(decision_dir)
+    if config is None:
+        config = read_config(decision_dir)
 
     wake_stage, vad_stage = wake_stages(
         wake=wake,
@@ -291,7 +358,7 @@ def build_stages(
         wake=wake_stage,
         vad=vad_stage,
         stt=stt_stage(stt, threads=threads),
-        decide=decision_stage(decision_dir, config=config),
+        decide=decision_stage(decision_dir, config=config, threads=threads),
         server=server,
         tts=tts_stage(tts, threads=threads),
     )

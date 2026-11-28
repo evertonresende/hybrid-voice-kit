@@ -495,7 +495,7 @@ def test_a_synthesized_wav_outside_16_khz_reaches_the_asr_at_16_khz(
         read, rate = tts._read_wav(path)
         assert rate == sample_rate
         seen.append((len(read), rate))
-        resampled = tts._resample_to_16k(read, rate)
+        resampled = tts.resample_to_16k(read, rate)
         assert len(resampled) == pytest.approx(
             len(read) * tts.ASR_SAMPLE_RATE / sample_rate, rel=1e-3
         )
@@ -515,7 +515,7 @@ def test_resample_to_16k_keeps_the_duration_and_the_signal_shape():
     sample_rate = 24_000
     tone = numpy.sin(2 * numpy.pi * 440 * numpy.arange(sample_rate) / sample_rate)
 
-    resampled = tts._resample_to_16k(tone.astype("float32"), sample_rate)
+    resampled = tts.resample_to_16k(tone.astype("float32"), sample_rate)
 
     assert resampled.dtype.name == "float32"
     assert resampled.size == tts.ASR_SAMPLE_RATE
@@ -525,14 +525,14 @@ def test_resample_to_16k_keeps_the_duration_and_the_signal_shape():
 def test_resample_to_16k_returns_the_samples_unchanged_at_16_khz():
     samples = [0.0, 0.5, -1.0]
 
-    resampled = tts._resample_to_16k(samples, 16_000)
+    resampled = tts.resample_to_16k(samples, 16_000)
 
     assert resampled.tolist() == samples
 
 
 def test_resample_to_16k_rejects_a_non_positive_rate():
     with pytest.raises(ValueError, match="sample_rate"):
-        tts._resample_to_16k([0.0, 0.5], 0)
+        tts.resample_to_16k([0.0, 0.5], 0)
 
 
 def test_the_asr_files_include_the_generation_config():

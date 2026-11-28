@@ -266,7 +266,7 @@ def load_asr(model_dir=None, *, device=-1):
         samples, sample_rate = _read_wav(path)
         result = recognizer(
             {
-                "array": _resample_to_16k(samples, sample_rate),
+                "array": resample_to_16k(samples, sample_rate),
                 "sampling_rate": ASR_SAMPLE_RATE,
             },
             generate_kwargs={"language": "portuguese", "task": "transcribe"},
@@ -573,7 +573,7 @@ def _read_wav(path):
     return samples, sample_rate
 
 
-def _resample_to_16k(samples, sample_rate):
+def resample_to_16k(samples, sample_rate):
     """Resample ``samples`` to :data:`ASR_SAMPLE_RATE` with numpy alone.
 
     Kokoro writes 24 kHz and the pinned Piper voices write 22.05 kHz, while the

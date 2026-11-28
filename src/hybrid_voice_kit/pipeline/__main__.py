@@ -15,10 +15,11 @@ no download and no audio of a person: the transcript comes from a ``.txt``
 file beside the input. ``--backends real`` wires the stages of
 :mod:`hybrid_voice_kit.pipeline.real`: the STT and the voice of the benchmarks
 (``--stt``, ``--tts``), the trained decision head (``--decision-dir``) and the
-real wake word and VAD (``--wake real``, the default there) or their stubs
-(``--wake stub``). On that path ``--tau`` defaults to the tau the training chose
-and stored in the head's config, the scale its probabilities were calibrated on;
-on the stub path it defaults to :data:`DEFAULT_TAU`.
+real wake word and VAD (``--wake real``, the default there) or the stub wake
+word with the real VAD (``--wake stub``). On that path ``--tau`` defaults to
+the tau the training chose and stored in the head's config, the scale its
+probabilities were calibrated on; on the stub path it defaults to
+:data:`DEFAULT_TAU`.
 
 The exit status is 0 when the turn ran, including a turn whose server stage
 failed: that turn speaks the fallback reply and logs ``route=server_error``.
@@ -31,6 +32,7 @@ log.
 
 import argparse
 import logging
+import math
 import sys
 from pathlib import Path
 
@@ -99,7 +101,7 @@ def build_parser():
         dest="wake_backend",
         choices=WAKE_CHOICES,
         default=WAKE_REAL,
-        help="real wake word and VAD, or their stubs (real backends only)",
+        help="real wake word and VAD, or the stub wake word with the real VAD",
     )
     parser.add_argument("--wake-head", default=None, help="openWakeWord-format head file")
     parser.add_argument(
@@ -131,6 +133,7 @@ def build_stages(
     wake_head=None,
     wake_melspec_model=None,
     wake_embedding_model=None,
+    config=None,
 ):
     """Return the :class:`core.Stages` the flags name, or raise ``ValueError``.
 
@@ -138,6 +141,9 @@ def build_stages(
     are all light; the heavy libraries stay inside its loaders. Its flags are
     passed through unchanged: they are checked on that path, and a stub run that
     names one does not read it.
+
+    ``config`` is the head config :func:`run` already read for its tau, handed
+    to the real path so the file is read and validated once.
     """
     if backends == REAL_BACKENDS:
         return real.build_stages(
@@ -151,6 +157,7 @@ def build_stages(
             wake_head=wake_head,
             wake_melspec_model=wake_melspec_model,
             wake_embedding_model=wake_embedding_model,
+            config=config,
         )
     if backends != STUB_BACKENDS:
         raise ValueError(f"unknown backends {backends!r}; known: {list(BACKENDS)}")
@@ -186,22 +193,29 @@ def run(
     The output file is written only when the turn produced audio: a stopped
     turn writes nothing, and a missing ``--out`` is not created empty.
 
-    A ``--out`` that cannot be written is refused here, before the stages are
-    built and the turn runs: otherwise a long turn, including a request to the
-    text server, would finish before the write failed.
+    A ``--out`` that cannot be written, and an ``--in`` that is missing or is not
+    a 16 kHz mono 16-bit wav, are refused here, before the stages are built and
+    the turn runs: otherwise a long turn, including a request to the text server
+    and the load of gigabytes of models, would finish before the write failed.
 
     ``tau`` defaults to :data:`DEFAULT_TAU` on the stub path and to the tau the
     training stored in the real head's config, because that is the threshold
-    the calibrated probabilities were picked against.
+    the calibrated probabilities were picked against. A NaN tau is refused: it
+    is false against every probability, so it would send every turn to the
+    server without saying so.
     """
     _check_output(out_path)
-    if backends == REAL_BACKENDS and tau is None:
+    audio, _rate = audio_io.read_wav(in_path)
+    config = None
+    if backends == REAL_BACKENDS:
         real.check_flags(stt, tts)
-        tau = real.trained_tau(real.read_config(decision_dir or real.DEFAULT_DECISION_DIR))
+        decision_dir = _resolve_decision_dir(decision_dir)
+        config = real.read_config(decision_dir)
+        if tau is None:
+            tau = real.trained_tau(config)
     if tau is None:
         tau = DEFAULT_TAU
-    if not 0.0 <= tau:
-        raise ValueError(f"tau must be zero or more, got {tau}")
+    _check_tau(tau)
     stages = build_stages(
         in_path=in_path,
         server_url=server_url,
@@ -215,12 +229,33 @@ def run(
         wake_head=wake_head,
         wake_melspec_model=wake_melspec_model,
         wake_embedding_model=wake_embedding_model,
+        config=config,
     )
-    audio, _rate = audio_io.read_wav(in_path)
     result = core.run_turn(audio, stages, tau)
     if result.audio is not None:
         audio_io.write_wav(out_path, result.audio)
     return result
+
+
+def _resolve_decision_dir(decision_dir):
+    """Return the decision directory both the CLI and ``real`` read.
+
+    ``None`` takes the default, and an empty string is the default too: the two
+    modules used to disagree here, so ``--decision-dir ""`` read the trained tau
+    from one directory and the head from another.
+    """
+    return real.DEFAULT_DECISION_DIR if not decision_dir else decision_dir
+
+
+def _check_tau(tau):
+    """Refuse a tau that is negative, NaN or infinite."""
+    if (
+        isinstance(tau, bool)
+        or not isinstance(tau, (int, float))
+        or not math.isfinite(tau)
+        or tau < 0.0
+    ):
+        raise ValueError(f"--tau must be a finite number of zero or more, got {tau!r}")
 
 
 def _check_output(out_path):

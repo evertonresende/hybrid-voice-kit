@@ -1,14 +1,18 @@
 """Tests of ``--backends real``, with every loader replaced by a stub (T22).
 
 Nothing here loads a model. The STT and TTS registries of the benchmark modules
-are swapped for recorders, and the decision path is driven by a temporary
-``head.npz`` and ``config.json`` written by the test. The audio is synthetic: a
-tone and silence, never a recording of a person.
+are swapped for recorders, the decision path is driven by a temporary
+``head.npz`` and ``config.json`` written by the test, and the two heavy pieces
+the decision and wake stages import are fake modules in ``sys.modules`` (or
+fake loaders): ``torch`` only records the thread count and the real wake word
+and VAD loaders are replaced by plain callables. The audio is synthetic: a tone
+and silence, never a recording of a person.
 """
 
 import json
 import subprocess
 import sys
+import types
 from pathlib import Path
 
 import numpy as np
@@ -18,8 +22,9 @@ from hybrid_voice_kit.bench import stt as bench_stt
 from hybrid_voice_kit.bench import tts as bench_tts
 from hybrid_voice_kit.decision import train as decision_train
 from hybrid_voice_kit.decision.intents import INTENT_IDS, OTHER
+from hybrid_voice_kit.decision.metrics import NO_THRESHOLD
 from hybrid_voice_kit.pipeline import __main__ as cli
-from hybrid_voice_kit.pipeline import audio_io, core, real, wake_vad
+from hybrid_voice_kit.pipeline import audio_io, core, real, stubs, wake_vad
 
 HEAVY_MODULES = (
     "ctranslate2",
@@ -46,7 +51,7 @@ WAKE_FILES = ("head", "melspec", "embedding")
 
 def _record_loaders(monkeypatch):
     """Swap both benchmark registries for recorders; return the call record."""
-    calls = {"stt": [], "tts": []}
+    calls = {"stt": [], "tts": [], "wake": [], "vad": []}
 
     def stt_loader(model_dir, threads):
         calls["stt"].append({"model_dir": model_dir, "threads": threads})
@@ -67,6 +72,31 @@ def _record_loaders(monkeypatch):
     for voice_id in bench_tts.VOICES:
         monkeypatch.setitem(bench_tts.VOICES, voice_id, tts_loader)
     return calls
+
+
+def _record_wake(monkeypatch, calls):
+    """Replace the two wake loaders with recorders, keeping the real stages."""
+
+    def scorer(head, melspec, embedding, *, threads=1):
+        calls["wake"].append(
+            {"head": head, "melspec": melspec, "embedding": embedding, "threads": threads}
+        )
+
+        def score(block):
+            return 1.0
+
+        return score
+
+    def segmenter():
+        calls["vad"].append(True)
+
+        def segment(samples):
+            return samples
+
+        return segment
+
+    monkeypatch.setattr(wake_vad, "openwakeword_scorer", scorer)
+    monkeypatch.setattr(wake_vad, "silero_segmenter", segmenter)
 
 
 def _write_head(directory, *, temperature=2.0, tau=0.4, target="play_music", **overrides):
@@ -99,10 +129,22 @@ def _write_head(directory, *, temperature=2.0, tau=0.4, target="play_music", **o
     return directory
 
 
-def _fake_backbone(monkeypatch, features=(1.0, 0.0, 0.0)):
-    """Replace the backbone load and the embedding with pure numpy stand-ins."""
+def _fake_backbone(monkeypatch, features=(1.0, 0.0, 0.0), calls=None):
+    """Replace the backbone load and the embedding with pure numpy stand-ins.
+
+    ``calls["backbone"]`` records the ``(model_id, revision, kwargs)`` of the
+    load, so a test can check the device and the thread count the stage asked
+    for, and ``calls["threads"]`` records what ``torch.set_num_threads`` got.
+    """
+    calls = {} if calls is None else calls
+    calls.setdefault("backbone", [])
+    calls.setdefault("threads", [])
+    fake_torch = types.ModuleType("torch")
+    fake_torch.set_num_threads = calls["threads"].append
+    monkeypatch.setitem(sys.modules, "torch", fake_torch)
 
     def load_backbone(model_id, revision=None, **kwargs):
+        calls["backbone"].append({"model_id": model_id, "revision": revision, **kwargs})
         return {"model_id": model_id, "revision": revision}
 
     def embed(texts, backbone, **kwargs):
@@ -110,6 +152,7 @@ def _fake_backbone(monkeypatch, features=(1.0, 0.0, 0.0)):
 
     monkeypatch.setattr(decision_train, "load_backbone", load_backbone)
     monkeypatch.setattr(decision_train, "embed", embed)
+    return calls
 
 
 def _wake_files(tmp_path):
@@ -138,6 +181,25 @@ def _real_flags(tmp_path, *, extra=()):
         str(paths["embedding"]),
         *extra,
     ]
+
+
+@pytest.fixture(autouse=True)
+def _no_heavy_loader(monkeypatch):
+    """Keep the two wake loaders light on every path, including ``--wake stub``.
+
+    ``--wake stub`` keeps the real Silero VAD, so a path that builds the wake
+    pair would import ``silero_vad``. The default here is the stub energy gate,
+    which has the same ``segmenter(samples) -> samples | None`` shape, so a test
+    that does not care about the VAD still gets a coherent pair and no heavy
+    import. The real wake word raises: a test that means it records the loader
+    with :func:`_record_wake`.
+    """
+
+    def refuse_scorer(*_args, **_kwargs):
+        raise AssertionError("the openWakeWord scorer was loaded; record it in the test")
+
+    monkeypatch.setattr(wake_vad, "silero_segmenter", stubs.energy_vad)
+    monkeypatch.setattr(wake_vad, "openwakeword_scorer", refuse_scorer)
 
 
 def test_build_stages_maps_each_flag_to_the_loader_it_names(tmp_path, monkeypatch):
@@ -223,11 +285,18 @@ def test_a_voice_already_at_16_khz_comes_back_unchanged(monkeypatch):
     assert np.array_equal(real.tts_stage(TTS_ID)("oi"), kept)
 
 
-def test_the_wake_stub_pair_is_the_stub_pair():
+def test_the_wake_stub_replaces_only_the_wake_word(monkeypatch):
+    """``--wake stub`` keeps the real Silero VAD, which reads from sample zero."""
+    calls = _record_loaders(monkeypatch)
+    _record_wake(monkeypatch, calls)
+    audio = np.linspace(-0.5, 0.5, audio_io.SAMPLE_RATE, dtype=np.float32)
+
     wake, vad = real.wake_stages(wake=real.WAKE_STUB)
 
-    assert wake(np.zeros(16, dtype=np.float32)) is True
-    assert vad(np.zeros(audio_io.SAMPLE_RATE, dtype=np.float32)) is None
+    assert wake(audio) is True
+    assert vad(audio) is not None
+    assert calls["wake"] == []
+    assert calls["vad"] == [True]
 
 
 def test_the_real_wake_pair_shares_one_signal(tmp_path, monkeypatch):
@@ -299,7 +368,7 @@ def test_build_stages_checks_the_ids_before_any_model(tmp_path, monkeypatch):
             wake=real.WAKE_STUB,
         )
 
-    assert calls == {"stt": [], "tts": []}
+    assert calls["stt"] == [] and calls["tts"] == []
 
 
 def test_a_decision_dir_without_a_head_names_the_missing_file(tmp_path):
@@ -323,9 +392,15 @@ def test_a_decision_dir_that_is_not_a_directory_names_the_flag(tmp_path):
         ({"pooling": "cls"}, "pooling"),
         ({"temperature": 0.0}, "temperature"),
         ({"temperature": "2"}, "temperature"),
+        ({"temperature": float("inf")}, "temperature"),
+        ({"temperature": float("nan")}, "temperature"),
         ({"tau": -1.0}, "tau"),
         ({"tau": None}, "tau"),
+        ({"tau": float("inf")}, "tau"),
+        ({"tau": float("nan")}, "tau"),
         ({"model_id": ""}, "model_id"),
+        ({"model_id": "   "}, "model_id"),
+        ({"model_id": 3}, "model_id"),
     ],
 )
 def test_a_config_this_build_cannot_read_is_refused(tmp_path, overrides, message):
@@ -333,6 +408,75 @@ def test_a_config_this_build_cannot_read_is_refused(tmp_path, overrides, message
 
     with pytest.raises(ValueError, match=message):
         real.read_config(directory)
+
+
+@pytest.mark.parametrize("document", [[], ["tau"], "config"])
+def test_a_config_that_is_not_an_object_is_refused(tmp_path, document):
+    directory = _write_head(tmp_path / "head")
+    (directory / decision_train.CONFIG_FILE).write_text(json.dumps(document), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="JSON object"):
+        real.read_config(directory)
+
+
+def test_a_bool_temperature_is_refused(tmp_path):
+    directory = _write_head(tmp_path / "head", temperature=True)
+
+    with pytest.raises(ValueError, match="temperature"):
+        real.read_config(directory)
+
+
+def test_the_decision_backbone_is_loaded_on_the_cpu_with_the_threads_of_the_flag(
+    tmp_path, monkeypatch
+):
+    """The loop is measured on the CPU, so the head must not take CUDA there."""
+    calls = _fake_backbone(monkeypatch, features=(1.0, 0.0, 0.0))
+    directory = _write_head(tmp_path / "head", revision="a-revision")
+
+    real.decision_stage(directory, threads=3)("toca minha playlist")
+
+    assert calls["backbone"] == [
+        {"model_id": "org/backbone", "revision": "a-revision", "device": "cpu"}
+    ]
+    assert calls["threads"] == [3]
+
+
+def test_the_decision_stage_defaults_to_one_cpu_thread(tmp_path, monkeypatch):
+    calls = _fake_backbone(monkeypatch, features=(1.0, 0.0, 0.0))
+
+    real.decision_stage(_write_head(tmp_path / "head"))("texto")
+
+    assert calls["threads"] == [real.DEFAULT_THREADS]
+    assert calls["backbone"][0]["device"] == "cpu"
+
+
+@pytest.mark.parametrize("threads", [0, -1, 1.5, True])
+def test_the_decision_stage_refuses_a_bad_thread_count(tmp_path, monkeypatch, threads):
+    _fake_backbone(monkeypatch)
+
+    with pytest.raises(ValueError, match="threads"):
+        real.decision_stage(_write_head(tmp_path / "head"), threads=threads)
+
+
+def test_a_head_with_one_column_per_wrong_label_count_is_refused(tmp_path, monkeypatch):
+    _fake_backbone(monkeypatch)
+    directory = _write_head(tmp_path / "head")
+    weights = np.zeros((3, len(INTENT_IDS) + 1), dtype=np.float64)
+    decision_train.save_head(
+        directory / decision_train.HEAD_FILE,
+        {"weights": weights, "bias": np.zeros(len(INTENT_IDS) + 1)},
+    )
+
+    with pytest.raises(ValueError, match="one column per intent"):
+        real.decision_stage(directory)
+
+
+def test_a_head_whose_feature_size_disagrees_with_the_config_is_refused(tmp_path, monkeypatch):
+    _fake_backbone(monkeypatch)
+    directory = _write_head(tmp_path / "head", feature_size=99)
+
+    with pytest.raises(ValueError, match="feature_size|feature columns"):
+        real.decision_stage(directory)
 
 
 def test_the_decision_stage_divides_the_logits_by_the_temperature(tmp_path, monkeypatch):
@@ -434,12 +578,241 @@ def test_an_explicit_tau_still_wins_on_the_real_path(tmp_path, monkeypatch):
 
 
 def test_a_decision_stage_that_labels_other_sends_the_turn_to_the_server(tmp_path, monkeypatch):
+    """The isolated stage labels ``other``, and the loop routes that to the server."""
+    _stub_models(monkeypatch, transcript="uma pergunta aberta")
+    monkeypatch.setattr(
+        real, "decision_stage", lambda *args, **kwargs: (lambda text: (OTHER, 0.5))
+    )
+    server_calls = []
+
+    def server(transcript):
+        server_calls.append(transcript)
+        return "resposta do servidor"
+
+    stages = real.build_stages(
+        server_url="http://127.0.0.1:1/v1",
+        server_model="modelo-de-teste",
+        stt=STT_ID,
+        tts=TTS_ID,
+        decision_dir=_write_head(tmp_path / "head"),
+        wake=real.WAKE_STUB,
+    )
+    stages = core.Stages(
+        wake=stages.wake,
+        vad=stages.vad,
+        stt=stages.stt,
+        decide=stages.decide,
+        server=server,
+        tts=stages.tts,
+    )
+
+    result = core.run_turn(np.ones(4800, np.float32), stages, 0.3)
+
+    assert result.intent == OTHER
+    assert result.route == core.SERVER_ROUTE
+    assert server_calls == ["uma pergunta aberta"]
+
+
+def test_no_threshold_sends_a_known_intent_to_the_server(tmp_path, monkeypatch):
+    """``NO_THRESHOLD`` is above every probability, so even a known intent leaves."""
+    _stub_models(monkeypatch, transcript="toca minha playlist")
+    server_calls = []
+
+    def server(transcript):
+        server_calls.append(transcript)
+        return "resposta do servidor"
+
+    stages = real.build_stages(
+        server_url="http://127.0.0.1:1/v1",
+        server_model="modelo-de-teste",
+        stt=STT_ID,
+        tts=TTS_ID,
+        decision_dir=_write_head(tmp_path / "head"),
+        wake=real.WAKE_STUB,
+    )
+    stages = core.Stages(
+        wake=stages.wake,
+        vad=stages.vad,
+        stt=stages.stt,
+        decide=stages.decide,
+        server=server,
+        tts=stages.tts,
+    )
+
+    result = core.run_turn(np.ones(4800, np.float32), stages, NO_THRESHOLD)
+
+    assert result.intent == "play_music"
+    assert result.route == core.SERVER_ROUTE
+    assert server_calls == ["toca minha playlist"]
+
+
+def _cli_run(tmp_path, monkeypatch, *, extra=()):
+    """Run ``cli.main`` on the real path with the flags of ``_real_flags``.
+
+    The input is a 16 kHz mono 16-bit wav the CLI reads before building the
+    stages, and every loader is the stub of the caller's monkeypatch. Returns
+    the exit status.
+    """
+    in_path = audio_io.write_wav(tmp_path / "entrada.wav", np.ones(4800, np.float32) * 0.2)
+    argv = [
+        "--in",
+        str(in_path),
+        "--out",
+        str(tmp_path / "saida.wav"),
+        "--server-url",
+        "http://127.0.0.1:1/v1",
+        "--server-model",
+        "modelo-de-teste",
+        *_real_flags(tmp_path, extra=extra),
+    ]
+    return cli.main(argv)
+
+
+def test_the_cli_maps_every_real_flag_to_the_loader_it_names(tmp_path, monkeypatch):
+    """Acceptance 1: ``--backends real`` maps each flag to the right loader."""
+    calls = _record_loaders(monkeypatch)
+    _record_wake(monkeypatch, calls)
+    seen = _fake_backbone(monkeypatch, features=(1.0, 0.0, 0.0))
+    seen["tau"] = None
+    original = core.run_turn
+
+    def recording(audio, stages, tau, **kwargs):
+        seen["tau"] = tau
+        return original(audio, stages, tau, **kwargs)
+
+    monkeypatch.setattr(cli.core, "run_turn", recording)
+    paths = _wake_files(tmp_path)
+    head = _write_head(tmp_path / "head", tau=0.42, revision="a-revision")
+
+    status = cli.main(
+        [
+            "--in",
+            str(audio_io.write_wav(tmp_path / "entrada.wav", np.ones(4800, np.float32) * 0.2)),
+            "--out",
+            str(tmp_path / "saida.wav"),
+            "--server-url",
+            "http://127.0.0.1:1/v1",
+            "--server-model",
+            "modelo-de-teste",
+            "--backends",
+            "real",
+            "--stt",
+            STT_ID,
+            "--tts",
+            TTS_ID,
+            "--decision-dir",
+            str(head),
+            "--wake",
+            real.WAKE_REAL,
+            "--wake-head",
+            str(paths["head"]),
+            "--wake-melspec-model",
+            str(paths["melspec"]),
+            "--wake-embedding-model",
+            str(paths["embedding"]),
+            "--threads",
+            "3",
+            "--tau",
+            "0.77",
+        ]
+    )
+
+    assert status == 0
+    assert calls["stt"] == [
+        {"model_dir": bench_stt.DEFAULT_MODEL_ROOT / STT_ID, "threads": 3}
+    ]
+    assert calls["tts"] == [
+        {"voice_id": TTS_ID, "model_dir": bench_tts.DEFAULT_MODEL_ROOT, "threads": 3}
+    ]
+    assert calls["vad"] == [True]
+    assert calls["wake"] == [
+        {
+            "head": str(paths["head"]),
+            "melspec": str(paths["melspec"]),
+            "embedding": str(paths["embedding"]),
+            "threads": 3,
+        }
+    ]
+    assert seen["backbone"] == [
+        {"model_id": "org/backbone", "revision": "a-revision", "device": "cpu"}
+    ]
+    assert seen["threads"] == [3]
+    assert seen["tau"] == pytest.approx(0.77)
+
+
+def test_the_cli_takes_the_trained_tau_when_no_tau_flag_is_given(tmp_path, monkeypatch):
+    calls = _record_loaders(monkeypatch)
+    _record_wake(monkeypatch, calls)
     _fake_backbone(monkeypatch, features=(1.0, 0.0, 0.0))
-    directory = _write_head(tmp_path / "head", target=OTHER)
+    seen = _record_run_tau(monkeypatch)
 
-    intent, _probability = real.decision_stage(directory)("uma pergunta aberta")
+    status = _cli_run(tmp_path, monkeypatch)
 
-    assert intent == OTHER
+    assert status == 0
+    assert seen["tau"] == pytest.approx(0.4)
+
+
+@pytest.mark.parametrize(("flag", "value", "expected"), [
+    ("--stt", "nao-existe", "whisper-small-ct2"),
+    ("--tts", "nao-existe", "piper-pt-faber"),
+])
+def test_the_cli_exits_two_listing_the_valid_ids(
+    tmp_path, monkeypatch, capsys, flag, value, expected
+):
+    """Acceptance 2 through the CLI: exit 2, and the valid ids on stderr."""
+    calls = _record_loaders(monkeypatch)
+    _record_wake(monkeypatch, calls)
+    _fake_backbone(monkeypatch)
+    extra = ("--stt", value) if flag == "--stt" else ("--tts", value)
+
+    status = _cli_run(tmp_path, monkeypatch, extra=extra)
+
+    assert status == 2
+    assert expected in capsys.readouterr().err
+    assert calls["stt"] == [] and calls["tts"] == []
+
+
+def test_the_cli_refuses_a_missing_input_before_loading_a_model(tmp_path, monkeypatch):
+    """A bad ``--in`` fails before gigabytes of models are loaded."""
+    calls = _record_loaders(monkeypatch)
+    _record_wake(monkeypatch, calls)
+    _fake_backbone(monkeypatch)
+    argv = [
+        "--in",
+        str(tmp_path / "nao-existe.wav"),
+        "--out",
+        str(tmp_path / "saida.wav"),
+        "--server-url",
+        "http://127.0.0.1:1/v1",
+        "--server-model",
+        "modelo-de-teste",
+        *_real_flags(tmp_path),
+    ]
+
+    status = cli.main(argv)
+
+    assert status == 2
+    assert calls["stt"] == [] and calls["tts"] == []
+
+
+@pytest.mark.parametrize("tau", ["nan", "inf", "-0.1"])
+def test_the_cli_refuses_a_bad_tau(tmp_path, monkeypatch, capsys, tau):
+    calls = _record_loaders(monkeypatch)
+    _record_wake(monkeypatch, calls)
+    _fake_backbone(monkeypatch)
+
+    status = _cli_run(tmp_path, monkeypatch, extra=("--tau", tau))
+
+    assert status == 2
+    assert "--tau" in capsys.readouterr().err
+    assert calls["stt"] == [] and calls["tts"] == []
+
+
+def test_an_empty_decision_dir_is_the_default_one(tmp_path, monkeypatch):
+    """``--decision-dir ""`` reads the same directory the other module does."""
+    assert cli._resolve_decision_dir("") == real.DEFAULT_DECISION_DIR
+    assert cli._resolve_decision_dir(None) == real.DEFAULT_DECISION_DIR
+    assert cli._resolve_decision_dir(tmp_path) == tmp_path
 
 
 def test_importing_the_module_loads_no_heavy_library():
