@@ -2,6 +2,7 @@ import os
 import re
 import shutil
 import subprocess
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -53,6 +54,27 @@ def _text(path):
 def _joined(path):
     """Return the script with its line continuations folded into one line."""
     return re.sub(r"\\\n\s*", " ", _text(path))
+
+
+def _is_import_check(call, *needles):
+    """Return True when the stub call is the one-line ``python -c`` check."""
+    name, args = call
+    return (
+        name == "python"
+        and len(args) == 2
+        and args[0] == "-c"
+        and all(needle in args[1] for needle in needles)
+    )
+
+
+def _extras_with_torch():
+    with open(ROOT / "pyproject.toml", "rb") as handle:
+        extras = tomllib.load(handle)["project"]["optional-dependencies"]
+    return {
+        name
+        for name, deps in extras.items()
+        if any(re.split(r"[<>=!~ ]", dep, maxsplit=1)[0] == "torch" for dep in deps)
+    }
 
 
 def _body(text, subcommand):
@@ -245,10 +267,22 @@ def test_m3_train_setup_installs_then_writes_the_dataset(fake_clone):
     repo, bin_dir = fake_clone
     result, calls = _run_script(repo, bin_dir, ["setup"])
     assert result.returncode == 0, result.stderr
-    assert calls == [
-        ("pip", ["install", "-e", ".[train]"]),
-        ("python", _dataset_argv()),
-    ]
+    assert calls[0] == ("pip", ["install", "-e", ".[train]"])
+    assert calls[1] == (
+        "pip",
+        ["uninstall", "-y", "torchaudio", "torchvision", "torchao"],
+    )
+    assert _is_import_check(calls[2], "transformers.models.qwen2.modeling_qwen2")
+    assert calls[3] == ("python", _dataset_argv())
+    assert len(calls) == 4
+
+
+@pytest.mark.skipif(BASH is None, reason="bash is not installed")
+def test_m3_train_setup_stops_when_the_import_check_fails(fake_clone):
+    repo, bin_dir = fake_clone
+    result, calls = _run_script(repo, bin_dir, ["setup"], python_exit=9)
+    assert result.returncode == 9
+    assert [name for name, _ in calls] == ["pip", "pip", "python"]
 
 
 @pytest.mark.skipif(BASH is None, reason="bash is not installed")
@@ -301,7 +335,12 @@ def test_m3_train_refuses_to_train_without_the_dataset(fake_clone, subcommand, m
 def test_the_dataset_argv_matches_the_real_parser(fake_clone, monkeypatch):
     repo, bin_dir = fake_clone
     _, calls = _run_script(repo, bin_dir, ["setup"])
-    argv = next(args[2:] for name, args in calls if name == "python")
+    argv = next(
+        args[2:]
+        for name, args in calls
+        if name == "python"
+        and args[:2] == ["-m", "hybrid_voice_kit.decision.dataset"]
+    )
     captured = {}
 
     def fake_write_dataset(out, seed=0):
@@ -466,6 +505,25 @@ def test_every_revision_in_the_colab_scripts_is_in_third_party():
             )
 
 
+def test_every_script_that_installs_torch_uninstalls_the_stale_extensions():
+    torch_extras = _extras_with_torch()
+    assert torch_extras, "no extra names torch; the test would prove nothing"
+    for script in SCRIPTS:
+        lines = _text(script).splitlines()
+        for index, line in enumerate(lines):
+            match = re.search(r"pip install -e '\.\[([^\]]+)\]'", line)
+            if not match:
+                continue
+            names = {name.strip() for name in match.group(1).split(",")}
+            if not names & torch_extras:
+                continue
+            later = lines[index + 1 :]
+            assert any(
+                "pip uninstall -y torchaudio torchvision torchao" in entry
+                for entry in later
+            ), f"{script.name} installs torch but keeps the stale torch extensions"
+
+
 def test_m2_bench_stops_on_error_and_never_clones_or_commits():
     text = _text(M2_SCRIPT)
     assert "set -euo pipefail" in text
@@ -510,9 +568,16 @@ def test_m2_bench_setup_installs_downloads_and_writes_the_sample(m2_clone):
     result, calls = _run_m2(repo, bin_dir, ["setup"])
     assert result.returncode == 0, result.stderr
     assert calls[0] == ("pip", ["install", "-e", ".[bench]"])
+    assert calls[1] == (
+        "pip",
+        ["uninstall", "-y", "torchaudio", "torchvision", "torchao"],
+    )
+    assert _is_import_check(
+        calls[2], "modeling_whisper", "processing_whisper", "transformers.pipelines"
+    )
     assert calls[-2] == ("python", FLEURS_ARGV)
     assert calls[-1] == ("nvidia-smi", ["-L"])
-    assert {name for name, _ in calls[1:-2]} == {"curl"}
+    assert {name for name, _ in calls[3:-2]} == {"curl"}
     assert "nproc 8" in result.stdout
 
 
@@ -580,8 +645,16 @@ def test_m2_bench_setup_stops_when_a_download_fails(m2_clone):
     repo, bin_dir = m2_clone
     result, calls = _run_m2(repo, bin_dir, ["setup"], curl_exit=6)
     assert result.returncode == 6
-    assert [name for name, _ in calls] == ["pip", "curl"]
-    assert "whisper-small-ct2" in calls[1][1][-2]
+    assert [name for name, _ in calls] == ["pip", "pip", "python", "curl"]
+    assert "whisper-small-ct2" in calls[3][1][-2]
+
+
+@pytest.mark.skipif(BASH is None, reason="bash is not installed")
+def test_m2_bench_setup_stops_when_the_import_check_fails(m2_clone):
+    repo, bin_dir = m2_clone
+    result, calls = _run_m2(repo, bin_dir, ["setup"], python_exit=9)
+    assert result.returncode == 9
+    assert [name for name, _ in calls] == ["pip", "pip", "python"]
 
 
 @pytest.mark.skipif(BASH is None, reason="bash is not installed")
@@ -753,7 +826,11 @@ def test_m2_bench_asks_for_the_manifest_before_running_any_backend(m2_clone, sub
 def test_the_fleurs_argv_matches_the_real_parser(m2_clone, monkeypatch):
     repo, bin_dir = m2_clone
     _, calls = _run_m2(repo, bin_dir, ["setup"])
-    argv = next(args[2:] for name, args in calls if name == "python")
+    argv = next(
+        args[2:]
+        for name, args in calls
+        if name == "python" and args[:2] == ["-m", "hybrid_voice_kit.bench.fleurs"]
+    )
     captured = {}
 
     def fake_download(out, n=200, seed=0, revision=None):

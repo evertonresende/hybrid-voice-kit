@@ -73,6 +73,12 @@ setup() {
   echo "colab/m2_bench.sh: installing the bench extra"
   pip install -e '.[bench]'
 
+  # The bench extra replaces the runtime's torch, and the runtime's own
+  # torchaudio, torchvision and torchao are built against the old one;
+  # transformers imports them when they are present, and no extra needs them.
+  pip uninstall -y torchaudio torchvision torchao
+  python -c 'import torch, transformers, transformers.models.whisper.modeling_whisper, transformers.models.whisper.processing_whisper, transformers.pipelines; print("import check: torch", torch.__version__, "cuda", torch.version.cuda, "transformers", transformers.__version__); print("cuda check:", torch.cuda.get_device_name(0), torch.ones(1, device="cuda").add(1).item())'
+
   echo "colab/m2_bench.sh: downloading the STT models"
   for name in config.json model.bin tokenizer.json vocabulary.txt; do
     download_hf "$WHISPER_SMALL_REPO" "$WHISPER_SMALL_REV" "$name" \

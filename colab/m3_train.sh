@@ -50,6 +50,11 @@ case "$1" in
   setup)
     echo "colab/m3_train.sh: installing the train extra"
     pip install -e '.[train]'
+    # The train extra replaces the runtime's torch, and the runtime's own
+    # torchaudio, torchvision and torchao are built against the old one;
+    # transformers imports them when they are present, and no extra needs them.
+    pip uninstall -y torchaudio torchvision torchao
+    python -c 'import torch, transformers, transformers.models.qwen2.modeling_qwen2; print("import check: torch", torch.__version__, "cuda", torch.version.cuda, "transformers", transformers.__version__); print("cuda check:", torch.cuda.get_device_name(0), torch.ones(1, device="cuda").add(1).item())'
     echo "colab/m3_train.sh: writing the training set to $DATA_DIR"
     python -m hybrid_voice_kit.decision.dataset --out "$DATA_DIR" --seed 0
     ;;
