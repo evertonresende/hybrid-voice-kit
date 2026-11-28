@@ -10,7 +10,7 @@ The confirmed candidates and their licences are in [THIRD_PARTY.md](../THIRD_PAR
 
 | Id | Exact files | Size on disk | Runtime |
 |---|---|---|---|
-| `whisper-small-ct2` | `Systran/faster-whisper-small` at `536b066`: `model.bin`, `tokenizer.json`, `vocabulary.txt` | 486,210,002 B (463.7 MiB) | faster-whisper 1.2.1, CTranslate2 4.9.1 |
+| `whisper-small-ct2` | `Systran/faster-whisper-small` at `536b066`: `config.json`, `model.bin`, `tokenizer.json`, `vocabulary.txt` | 486,212,372 B (463.7 MiB) | faster-whisper 1.2.1, CTranslate2 4.9.1 |
 | `parakeet-v3-int8` | `csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8` at `ed5d745`: `encoder.int8.onnx`, `decoder.int8.onnx`, `joiner.int8.onnx`, `tokens.txt` | 670,576,784 B (639.5 MiB) | sherpa-onnx 2.0.3, ONNX Runtime 1.32.0 |
 
 ### Results

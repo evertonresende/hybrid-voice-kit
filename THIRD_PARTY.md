@@ -6,8 +6,9 @@ was downloaded for this check: the sizes come from the repository file metadata.
 Rule: non-commercial, research-only or unclear is not used. Copyleft is marked
 ⚠️, with a note on whether it would ship on the phone.
 
-Legend: ✅ commercial use allowed · ⚠️ allowed with a copyleft or attribution
-condition · ❌ not used.
+Legend: ✅ commercial use allowed, with attribution where the licence requires
+it · ⚠️ copyleft, with a note on whether it would ship on the phone · ❌ not
+used.
 
 ## Backend ids
 
@@ -30,7 +31,7 @@ These are the short ids that T06, T07 and T22 use in their registries.
 | What | Used for | Licence | Commercial use | Source link | Exact version or revision | Date checked |
 |---|---|---|---|---|---|---|
 | Whisper small weights | STT `whisper-small-ct2` | MIT | ✅ | https://huggingface.co/Systran/faster-whisper-small | `536b0662742c02347bc0e980a01041f333bce120` | 2026-11-28 |
-| Whisper upstream code and weights | Provenance of the CTranslate2 build | MIT | ✅ | https://github.com/openai/whisper | `main` (MIT `LICENSE`) | 2026-11-28 |
+| Whisper upstream code and weights | Provenance of the CTranslate2 build | MIT | ✅ | https://github.com/openai/whisper | tag `v20250625` (`31243bad24cc746f07d4c8bfdd2d974872cb1803`), MIT `LICENSE` | 2026-11-28 |
 | Parakeet TDT 0.6B v3, sherpa-onnx int8 export | STT `parakeet-v3-int8` | CC BY 4.0 | ✅ attribution required | https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8 | `ed5d745623472f97cfc2e6c2916ee248798fc5a8` | 2026-11-28 |
 | Parakeet TDT 0.6B v3 upstream | Provenance of the int8 export | CC BY 4.0 | ✅ attribution required | https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3 | `541d1f99c6b0c3cd0b11a95167540bb8edefd82b` | 2026-11-28 |
 | Kokoro-82M v1.0 weights | TTS `kokoro-pt-pf_dora`, `kokoro-pt-pm_alex` | Apache-2.0 | ✅ | https://huggingface.co/hexgrad/Kokoro-82M | `f3ff3571791e39611d31c381e3a41a3af07b4987` | 2026-11-28 |
@@ -51,8 +52,9 @@ Training data, where the source states it:
   the CC BY audio it used: Koniwa `tnc` (CC BY 3.0) and SIWIS (CC BY 4.0).
 - The Piper `faber` voice is fine-tuned from a Hi-Fi TTS voice (CC BY 4.0). The
   `cadu` voice is fine-tuned from the `rdh` voice, whose dataset is CC0.
-- Parakeet v3 is trained on NVIDIA Granary and `nemo/asr-set-3.0`; the released
-  weights are marked CC BY 4.0.
+- Parakeet v3 is trained on NVIDIA Granary and `nemo/asr-set-3.0`; the card says
+  its Portuguese training audio is European Portuguese, and the released weights
+  are marked CC BY 4.0.
 - Whisper and Qwen publish the weights under permissive licences; the exact
   training-data licences are not restated on those cards.
 
@@ -61,16 +63,18 @@ Training data, where the source states it:
 | What | Used for | Licence | Commercial use | Source link | Exact version or revision | Date checked |
 |---|---|---|---|---|---|---|
 | sherpa-onnx | STT `parakeet-v3-int8`; on-device runtime | Apache-2.0 | ✅ | https://github.com/k2-fsa/sherpa-onnx | 2.0.3 (PyPI) | 2026-11-28 |
-| ONNX Runtime | sherpa-onnx, kokoro-onnx, Piper | MIT | ✅ | https://github.com/microsoft/onnxruntime | 1.32.0 (PyPI) | 2026-11-28 |
+| ONNX Runtime | sherpa-onnx, kokoro-onnx, Piper | MIT | ✅ | https://pypi.org/project/onnxruntime/1.32.0/ | 1.32.0 (PyPI) | 2026-11-28 |
 | CTranslate2 | STT `whisper-small-ct2` | MIT | ✅ | https://github.com/OpenNMT/CTranslate2 | 4.9.1 (PyPI) | 2026-11-28 |
 | faster-whisper | STT `whisper-small-ct2` | MIT | ✅ | https://github.com/SYSTRAN/faster-whisper | 1.2.1 (PyPI) | 2026-11-28 |
 | transformers | Decision backbone, reference ASR | Apache-2.0 | ✅ | https://github.com/huggingface/transformers | 5.24.1 (PyPI) | 2026-11-28 |
 | PyTorch | Decision backbone, reference ASR | BSD-3-Clause | ✅ | https://github.com/pytorch/pytorch | 2.15.0 (PyPI) | 2026-11-28 |
 | kokoro-onnx | TTS `kokoro-pt-pf_dora`, `kokoro-pt-pm_alex` | MIT | ✅ | https://github.com/thewh1teagle/kokoro-onnx | 0.6.1 (PyPI) | 2026-11-28 |
-| misaki | Kokoro G2P, with the espeak-ng fallback | Apache-2.0 | ✅ | https://github.com/hexgrad/misaki | 0.9.4 (PyPI) | 2026-11-28 |
+| misaki | Not used: Kokoro G2P alternative | Apache-2.0 | ✅ (not used: requires Python < 3.13) | https://github.com/hexgrad/misaki | 0.9.4 (PyPI) | 2026-11-28 |
 | kokoro | Kokoro PyTorch runtime | Apache-2.0 | ✅ (not used: requires Python < 3.13) | https://github.com/hexgrad/kokoro | 0.9.4 (PyPI) | 2026-11-28 |
 | piper-tts | TTS `piper-pt-faber`, `piper-pt-cadu` | GPL-3.0-or-later | ⚠️ copyleft | https://github.com/OHF-Voice/piper1-gpl | 1.8.0 (PyPI) | 2026-11-28 |
 | espeak-ng | Phonemizer for Kokoro and Piper | GPL-3.0 | ⚠️ copyleft | https://github.com/espeak-ng/espeak-ng | 1.52.0 | 2026-11-28 |
+| phonemizer | Kokoro G2P inside `kokoro-onnx` (Colab only) | GPL-3.0-or-later | ⚠️ copyleft | https://github.com/bootphon/phonemizer | 3.6.0 (PyPI) | 2026-11-28 |
+| espeakng-loader | espeak-ng library and data used by `phonemizer` (Colab only) | MIT wrapper, bundling espeak-ng (GPL-3.0) | ⚠️ copyleft via the bundled espeak-ng | https://github.com/thewh1teagle/espeakng-loader | 0.2.4 (PyPI) | 2026-11-28 |
 | numpy | Package dependency | BSD-3-Clause | ✅ | https://github.com/numpy/numpy | 2.5.5 (local `.venv`) | 2026-11-28 |
 | pytest | Tests | MIT | ✅ | https://github.com/pytest-dev/pytest | 9.2.0 (local `.venv`) | 2026-11-28 |
 | ruff | Lint | MIT | ✅ | https://github.com/astral-sh/ruff | 0.17.6 (local `.venv`) | 2026-11-28 |
@@ -78,23 +82,35 @@ Training data, where the source states it:
 
 ## Notes
 
-- **Phone shipping and copyleft.** `piper-tts` and `espeak-ng` are GPL. They are
-  used to produce benchmark audio and to phonemize on the Colab machine; they
-  are not linked into the phone app. A proprietary app must not bundle them. On
-  the phone, prefer sherpa-onnx (Apache-2.0) and a permissive pt-BR G2P, or
-  accept the GPL terms for the whole app.
+- **Phone shipping and copyleft.** `piper-tts`, `phonemizer` and `espeak-ng` are
+  GPL; `espeakng-loader` is MIT but bundles the espeak-ng library and data, so it
+  carries the same condition. They are used to produce benchmark audio and to
+  phonemize on the Colab machine; they are not linked into the phone app. A
+  proprietary app must not bundle them. On the phone, prefer sherpa-onnx
+  (Apache-2.0) and a permissive pt-BR G2P, or accept the GPL terms for the whole
+  app.
 - **Kokoro on the phone.** The sherpa-onnx Kokoro v1.0 page says that build only
   wires English and Chinese, so pt-BR phonemization there is not supported out
-  of the box. The Python benchmark uses `kokoro-onnx` with
-  `misaki.espeak.EspeakG2P(language="pt-br")` and `lang="pt-br"`. The ONNX
-  graph itself is a normal ONNX Runtime model, so the same file can run on a
-  phone CPU with an existing mobile runtime.
-- **`kokoro` vs `kokoro-onnx`.** The `kokoro` PyPI package declares
-  `requires-python < 3.13`; the Colab runtime uses 3.13. `kokoro-onnx` supports
-  3.10–3.13 and is the pinned benchmark runtime.
-- **Parakeet scope.** v3 is multilingual and lists `pt`, but its published
-  results are European Portuguese. pt-BR quality is not established here; T08
-  measures it and the result stands as measured.
+  of the box. The Python benchmark uses `kokoro-onnx` and its
+  `Tokenizer.phonemize(text, lang="pt-br")`, which calls `phonemizer.phonemize`
+  over the espeak-ng library bundled by `espeakng-loader`; `misaki` is not
+  involved. The ONNX graph itself is a normal ONNX Runtime model, so the same
+  file can run on a phone CPU with an existing mobile runtime; only the weights,
+  ONNX Runtime and a permissive G2P would ship there.
+- **`kokoro` vs `kokoro-onnx`.** Both `kokoro` 0.9.4 and `misaki` 0.9.4 declare
+  `requires-python < 3.13`; the Colab runtime uses 3.13, so neither is used.
+  `kokoro-onnx` supports 3.10–3.13 and is the pinned benchmark runtime. Its
+  mandatory dependencies are `phonemizer` and `espeakng-loader`, so the GPL
+  condition above applies to the benchmark machine.
+- **Parakeet scope.** v3 is multilingual and lists `pt`. The card's Portuguese
+  benchmark is FLEURS `pt_br` (4.76% WER), and its Note 2 says the training data
+  uses European Portuguese while most benchmarks use Brazilian Portuguese. The
+  published number is therefore Brazilian audio scored by a model trained on
+  European Portuguese, and int8 pt-BR quality on our sample is not established;
+  T08 measures it and the result stands as measured.
+- **ONNX Runtime source link.** The GitHub repository returned HTTP 404 on
+  2026-11-28, so the row links to the PyPI 1.32.0 page, which states the MIT
+  licence.
 - **Whisper large-v3 licence wording.** The plan said MIT; the Hugging Face
   model card says Apache-2.0, while the upstream repository is MIT. Both are
   permissive, so this does not change the decision.
