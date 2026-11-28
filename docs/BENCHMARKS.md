@@ -16,18 +16,19 @@ The confirmed candidates and their licences are in [THIRD_PARTY.md](../THIRD_PAR
 
 The ONNX Runtime of the two sherpa-onnx rows is `1.28.2`, not the `1.32.0` of
 the `bench` extra. `1.32.0` is the pin of the `onnxruntime` Python package
-(`pyproject.toml`), which `kokoro-onnx`, `piper-tts` and Silero VAD use; the
-sherpa-onnx wheels install their own `sherpa_onnx/lib/libonnxruntime.so` and the
-extension requires its `VERS_1.28.2`, which is also the version
-`cmake/onnxruntime-linux-x86_64.cmake` downloads at `v2.0.3`. The `1.28.2` here
-was read on 2026-11-28 on the local machine (Linux x86_64) with `readelf -V` on
-the `sherpa-onnx==2.0.3` cp313 Linux wheels: the extension
-(`_sherpa_onnx.cpython-313-x86_64-linux-gnu.so`, in `sherpa-onnx-2.0.3`) lists
-`libonnxruntime.so` with `VERS_1.28.2`, and `libonnxruntime.so` in
-`sherpa_onnx_core-2.0.3` carries the version string `1.28.2`. The wheels were
-downloaded with `pip download --no-deps` and were not installed or imported. The
-version a run actually used is read from `sherpa_onnx.onnxruntime_version` in
-T08b, so a wheel built differently cannot pass unnoticed.
+(`pyproject.toml`), which `kokoro-onnx`, `piper-tts` and Silero VAD use. The
+sherpa-onnx side carries its own build: the `sherpa-onnx-core` wheel ships
+`sherpa_onnx/lib/libonnxruntime.so`, the extension requires its `VERS_1.28.2`,
+and `cmake/onnxruntime-linux-x86_64.cmake` downloads the same `1.28.2` at
+`v2.0.3`. The `1.28.2` here was read on 2026-11-28 on the local machine (Linux
+x86_64) from the `sherpa-onnx==2.0.3` cp313 Linux wheels: `readelf -V` on the
+extension `_sherpa_onnx.cpython-313-x86_64-linux-gnu.so` (wheel
+`sherpa_onnx-2.0.3`) lists `libonnxruntime.so` at `VERS_1.28.2`, and `strings`
+on the `libonnxruntime.so` of `sherpa_onnx_core-2.0.3` (the only wheel that
+ships it) shows `1.28.2`. The wheels were downloaded with `pip download
+--no-deps` and were not installed or imported. The version a run actually used
+is read from `sherpa_onnx.onnxruntime_version` in T08b, so a wheel built
+differently cannot pass unnoticed.
 
 ### Results
 
