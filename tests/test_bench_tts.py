@@ -750,7 +750,8 @@ def test_a_clip_over_30_s_reaches_the_asr_with_the_timestamps_flag(
     The flag is forwarded for the two cases that pass the cut, so the test proves
     which calls carry it. It proves nothing about the decoding mode: the pinned
     extractor only leaves short-form at 480,160 samples, so a clip of 480,001 to
-    480,159 samples is flagged and still decodes as short-form.
+    480,159 samples carries the flag without needing it, and the flag still
+    changes the generation there. The transcript of that band is `not run`.
     """
     import numpy
 

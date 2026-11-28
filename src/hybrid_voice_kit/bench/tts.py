@@ -43,13 +43,15 @@ Measurements:
   the round-trip and floor WER use the same rows, so the two numbers stay
   comparable;
 - a clip whose 16 kHz array is longer than ``ASR_SHORT_FORM_SAMPLES`` (30 s,
-  480,000 samples) goes in with ``return_timestamps=True``, because the
+  480,000 samples) is sent with ``return_timestamps=True``, because the
   pipeline sends a longer input untruncated and ``generate`` raises without the
   flag; a shorter clip, the floor included, keeps the plain call. That is the
   boundary of the call, not of the decoding: ``transformers`` still takes the
   short-form path until the mel frames pass 3,000, which the pinned extractor
-  reaches at 480,160 samples, so a clip of 480,001 to 480,159 samples gets the
-  flag and still decodes as short-form.
+  reaches at 480,160 samples, so a clip of 480,001 to 480,159 samples carries
+  the flag without needing it. The flag is not neutral there: it removes the
+  ``<|notimestamps|>`` prompt token and adds a timestamp logits processor, so
+  whether that band transcribes as it would without the flag is `not run`.
 """
 
 import argparse
@@ -258,12 +260,15 @@ def load_asr(model_dir=None, *, device=-1):
     ``AutoConfig.from_pretrained`` next to ``model_kwargs``, which duplicates
     the argument, and a top-level flag leaks into the ``generate`` kwargs.
 
-    A clip whose 16 kHz array is longer than 30 s (480,000 samples) goes in with
-    ``return_timestamps=True``; a shorter one keeps the plain call. That is the
-    boundary of the call, not of the decoding: the flag is what ``generate``
+    A clip whose 16 kHz array is longer than 30 s (480,000 samples) is sent
+    with ``return_timestamps=True``; a shorter one keeps the plain call. That is
+    the boundary of the call, not of the decoding: the flag is what ``generate``
     needs past 3,000 mel frames, and the pinned extractor only reaches 3,001 of
-    them at 480,160 samples, so a clip between 480,001 and 480,159 samples gets
-    the flag and still decodes as short-form.
+    them at 480,160 samples, so a clip between 480,001 and 480,159 samples
+    carries the flag without needing it. There the flag still changes the
+    generation: it drops the ``<|notimestamps|>`` prompt token and adds
+    ``WhisperTimeStampLogitsProcessor``, so the transcript of that band is
+    `not run`, not assumed equal to the plain call.
     """
     model_dir = Path(model_dir) if model_dir is not None else DEFAULT_ASR_MODEL_ROOT
     _check_model_files(model_dir, ASR_FILES)
@@ -285,11 +290,11 @@ def load_asr(model_dir=None, *, device=-1):
     def transcribe(path):
         samples, sample_rate = _read_wav(path)
         audio = resample_to_16k(samples, sample_rate)
-        long_form = audio.size > ASR_SHORT_FORM_SAMPLES
+        return_timestamps = audio.size > ASR_SHORT_FORM_SAMPLES
         result = recognizer(
             {"array": audio, "sampling_rate": ASR_SAMPLE_RATE},
             generate_kwargs={"language": "portuguese", "task": "transcribe"},
-            **({"return_timestamps": True} if long_form else {}),
+            **({"return_timestamps": True} if return_timestamps else {}),
         )
         return result["text"].strip()
 
