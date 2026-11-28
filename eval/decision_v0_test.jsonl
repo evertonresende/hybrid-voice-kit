@@ -1,0 +1,179 @@
+{"text": "dispara uma contagem regressiva de sete minutos", "intent": "set_timer"}
+{"text": "queria um alarme pra tocar daqui a meia hora", "intent": "set_timer"}
+{"text": "deixa rodando uma contagem de dezoito minutos", "intent": "set_timer"}
+{"text": "me lembra de tirar o pão do forno em vinte e cinco minutos", "intent": "set_timer"}
+{"text": "preciso acordar daqui a duas horas", "intent": "set_timer"}
+{"text": "cronometra quinze minutos", "intent": "set_timer"}
+{"text": "preciso que você me avise em quarenta minutos", "intent": "set_timer"}
+{"text": "quero um lembrete pra trinta e cinco minutos", "intent": "set_timer"}
+{"text": "coloca o despertador pra tocar em nove horas", "intent": "set_timer"}
+{"text": "agenda um aviso pra depois de uma hora e meia", "intent": "set_timer"}
+{"text": "dá um jeito de me avisar daqui a sete minutos", "intent": "set_timer"}
+{"text": "bota dez minutos pra contar", "intent": "set_timer"}
+{"text": "pode programar um alarme pra doze minutos", "intent": "set_timer"}
+{"text": "quero ser lembrado em três horas", "intent": "set_timer"}
+{"text": "bota um despertador pra daqui a quarenta minutos", "intent": "set_timer"}
+{"text": "cria um alarme pra sete da noite", "intent": "set_timer"}
+{"text": "liga o cronômetro e para em dez minutos", "intent": "set_timer"}
+{"text": "quando passar vinte minutos dá um sinal", "intent": "set_timer"}
+{"text": "preciso de um alarme pra dezoito minutos", "intent": "set_timer"}
+{"text": "deixa um lembrete pra seis minutos", "intent": "set_timer"}
+{"text": "coloca um aviso pra tocar dali a dois minutos", "intent": "set_timer"}
+{"text": "marca o timer pra cinco da tarde", "intent": "set_timer"}
+{"text": "põe um cronômetro de doze minutos", "intent": "set_timer"}
+{"text": "faz a contagem de vinte e cinco minutos", "intent": "set_timer"}
+{"text": "me avisa quando der quarenta minutos", "intent": "set_timer"}
+{"text": "programa um despertador pra amanhã de manhã", "intent": "set_timer"}
+{"text": "quero um alarme que toque em quatro minutos", "intent": "set_timer"}
+{"text": "aciona o timer de trinta segundos", "intent": "set_timer"}
+{"text": "pode marcar trinta minutos pra mim", "intent": "set_timer"}
+{"text": "define um alarme pra tocar daqui a sete minutos", "intent": "set_timer"}
+{"text": "quero um timer pra uma hora e vinte minutos", "intent": "set_timer"}
+{"text": "pode tocar um pouco de samba", "intent": "play_music"}
+{"text": "queria ouvir um jazz agora", "intent": "play_music"}
+{"text": "quero um som animado agora", "intent": "play_music"}
+{"text": "roda aquela seleção que eu montei", "intent": "play_music"}
+{"text": "dá play na música de novo", "intent": "play_music"}
+{"text": "coloca algo de rock", "intent": "play_music"}
+{"text": "escolhe um forró pra animar a casa", "intent": "play_music"}
+{"text": "manda um pagode no som", "intent": "play_music"}
+{"text": "deixa uma música instrumental tocando", "intent": "play_music"}
+{"text": "pode iniciar a playlist de treino", "intent": "play_music"}
+{"text": "volta com a música", "intent": "play_music"}
+{"text": "me põe um blues agora", "intent": "play_music"}
+{"text": "liga o som numa música de reggae", "intent": "play_music"}
+{"text": "solta um axé aí", "intent": "play_music"}
+{"text": "me coloca uma música pra tocar", "intent": "play_music"}
+{"text": "liga o som no estilo que eu curto", "intent": "play_music"}
+{"text": "quero que toque bossa nova", "intent": "play_music"}
+{"text": "dá um play na playlist favorita", "intent": "play_music"}
+{"text": "bota um funk pra rodar", "intent": "play_music"}
+{"text": "deixa tocando umas faixas de pop", "intent": "play_music"}
+{"text": "quero música eletrônica agora", "intent": "play_music"}
+{"text": "coloca um som acústico", "intent": "play_music"}
+{"text": "abre o player e toca rock", "intent": "play_music"}
+{"text": "põe uma playlist de jazz pra tocar", "intent": "play_music"}
+{"text": "roda aí um sertanejo", "intent": "play_music"}
+{"text": "coloca um pagode na caixa", "intent": "play_music"}
+{"text": "repete aquela música de antes", "intent": "play_music"}
+{"text": "abre uma rádio de samba", "intent": "play_music"}
+{"text": "me põe um som de jazz", "intent": "play_music"}
+{"text": "liga uma playlist animada", "intent": "play_music"}
+{"text": "segue do ponto onde pausou", "intent": "play_music"}
+{"text": "queria saber onde parou meu pedido", "intent": "order_status"}
+{"text": "em qual transportadora está meu pedido", "intent": "order_status"}
+{"text": "tem como rastrear a encomenda", "intent": "order_status"}
+{"text": "o pedido número dois quatro sete nove já chegou", "intent": "order_status"}
+{"text": "quando é que meu pedido chega", "intent": "order_status"}
+{"text": "como anda a entrega do meu pedido", "intent": "order_status"}
+{"text": "quero ver o andamento do pedido", "intent": "order_status"}
+{"text": "o que houve com a minha encomenda", "intent": "order_status"}
+{"text": "me dá uma previsão do meu pedido", "intent": "order_status"}
+{"text": "onde anda o pacote que eu comprei", "intent": "order_status"}
+{"text": "consulta aí o status da minha compra", "intent": "order_status"}
+{"text": "quero saber se meu pedido já postou", "intent": "order_status"}
+{"text": "em que pé está a entrega", "intent": "order_status"}
+{"text": "cadê a encomenda que era pra chegar ontem", "intent": "order_status"}
+{"text": "me informa o rastreamento do pedido", "intent": "order_status"}
+{"text": "quanto tempo até meu pacote chegar", "intent": "order_status"}
+{"text": "acompanha pra mim o andamento da encomenda", "intent": "order_status"}
+{"text": "quero o código de rastreio do meu pedido", "intent": "order_status"}
+{"text": "me diz em que fase está o pedido", "intent": "order_status"}
+{"text": "tem notícia da minha entrega", "intent": "order_status"}
+{"text": "o que aconteceu com a minha compra", "intent": "order_status"}
+{"text": "como está a situação do meu pedido", "intent": "order_status"}
+{"text": "queria acompanhar a entrega", "intent": "order_status"}
+{"text": "alguém sabe se meu pedido atrasou", "intent": "order_status"}
+{"text": "sabe onde está minha encomenda", "intent": "order_status"}
+{"text": "quero saber a data de entrega do meu pedido", "intent": "order_status"}
+{"text": "verifica pra mim se o pedido já foi enviado", "intent": "order_status"}
+{"text": "me mostra o status da encomenda", "intent": "order_status"}
+{"text": "quando sai a entrega do meu pedido", "intent": "order_status"}
+{"text": "meu pedido está em qual etapa", "intent": "order_status"}
+{"text": "me atualiza do andamento da entrega", "intent": "order_status"}
+{"text": "pode me transferir pra alguém de verdade", "intent": "talk_to_support"}
+{"text": "quero conversar com uma pessoa", "intent": "talk_to_support"}
+{"text": "me atende por favor", "intent": "talk_to_support"}
+{"text": "preciso resolver um problema com alguém", "intent": "talk_to_support"}
+{"text": "queria falar com uma pessoa do time", "intent": "talk_to_support"}
+{"text": "tem alguém aí pra me ajudar", "intent": "talk_to_support"}
+{"text": "abre um atendimento pra mim", "intent": "talk_to_support"}
+{"text": "chama uma pessoa pra me atender", "intent": "talk_to_support"}
+{"text": "quero um atendente de verdade", "intent": "talk_to_support"}
+{"text": "pode chamar alguém pra conversar comigo", "intent": "talk_to_support"}
+{"text": "preciso de um humano do outro lado", "intent": "talk_to_support"}
+{"text": "me encaminha pra uma pessoa", "intent": "talk_to_support"}
+{"text": "quero reclamar com alguém", "intent": "talk_to_support"}
+{"text": "solicita um atendimento humano", "intent": "talk_to_support"}
+{"text": "liga pra um atendente", "intent": "talk_to_support"}
+{"text": "quero falar com o pessoal do atendimento", "intent": "talk_to_support"}
+{"text": "me transfere pra equipe de suporte", "intent": "talk_to_support"}
+{"text": "tem como me atender agora", "intent": "talk_to_support"}
+{"text": "quero resolver uma pendência com um atendente", "intent": "talk_to_support"}
+{"text": "me passa pra alguém que possa ajudar", "intent": "talk_to_support"}
+{"text": "chama o time de suporte", "intent": "talk_to_support"}
+{"text": "quero suporte agora", "intent": "talk_to_support"}
+{"text": "pode abrir um ticket de atendimento", "intent": "talk_to_support"}
+{"text": "me coloca em contato com uma pessoa", "intent": "talk_to_support"}
+{"text": "preciso falar com alguém sobre um problema", "intent": "talk_to_support"}
+{"text": "quero ser atendido por uma pessoa", "intent": "talk_to_support"}
+{"text": "chama uma pessoa do atendimento", "intent": "talk_to_support"}
+{"text": "quero a ajuda de um atendente", "intent": "talk_to_support"}
+{"text": "me conecta com alguém do suporte", "intent": "talk_to_support"}
+{"text": "pode me passar pra um atendimento humano", "intent": "talk_to_support"}
+{"text": "preciso de atendimento de uma pessoa real", "intent": "talk_to_support"}
+{"text": "passaram dez minutos e nenhum aviso apareceu", "intent": "other"}
+{"text": "meu alarme tocou duas horas antes", "intent": "other"}
+{"text": "o cronômetro parou no meio da contagem", "intent": "other"}
+{"text": "esse despertador é muito baixinho", "intent": "other"}
+{"text": "esqueci de desligar o alarme de ontem", "intent": "other"}
+{"text": "o lembrete sumiu da tela", "intent": "other"}
+{"text": "não gostei do som do meu despertador", "intent": "other"}
+{"text": "o alarme de hoje cedo não funcionou", "intent": "other"}
+{"text": "a música de ontem ficou na minha cabeça", "intent": "other"}
+{"text": "essa playlist é muito boa", "intent": "other"}
+{"text": "o som parou no meio da música", "intent": "other"}
+{"text": "prefiro silêncio em vez de música alta", "intent": "other"}
+{"text": "a playlist de treino sumiu do aplicativo", "intent": "other"}
+{"text": "o volume da música está baixinho", "intent": "other"}
+{"text": "queria saber quem canta essa música", "intent": "other"}
+{"text": "o pedido chegou ontem", "intent": "other"}
+{"text": "minha encomenda veio com a caixa amassada", "intent": "other"}
+{"text": "o pedido atrasou de novo", "intent": "other"}
+{"text": "recebi o pedido errado", "intent": "other"}
+{"text": "a entrega foi rápida", "intent": "other"}
+{"text": "o entregador deixou na portaria errada", "intent": "other"}
+{"text": "o atendente de hoje foi educado", "intent": "other"}
+{"text": "o suporte respondeu rápido da última vez", "intent": "other"}
+{"text": "fiquei uma hora esperando o atendimento", "intent": "other"}
+{"text": "já resolvi isso com o atendente ontem", "intent": "other"}
+{"text": "não preciso de suporte", "intent": "other"}
+{"text": "o atendimento só funciona em horário comercial", "intent": "other"}
+{"text": "quanto é sete vezes oito", "intent": "other"}
+{"text": "já passou do meio dia", "intent": "other"}
+{"text": "vai chover hoje", "intent": "other"}
+{"text": "me conta uma história curta", "intent": "other"}
+{"text": "como se escreve a palavra receber", "intent": "other"}
+{"text": "o que significa a palavra saudade", "intent": "other"}
+{"text": "quem inventou o telefone", "intent": "other"}
+{"text": "quantas pessoas cabem num ônibus", "intent": "other"}
+{"text": "me explica o que é juros compostos", "intent": "other"}
+{"text": "fala um pouco sobre astronomia", "intent": "other"}
+{"text": "diz uma piada pra mim", "intent": "other"}
+{"text": "qual a diferença entre clima e tempo", "intent": "other"}
+{"text": "me ajuda a pensar num nome pra um gato", "intent": "other"}
+{"text": "traduz a palavra obrigado", "intent": "other"}
+{"text": "repete a última frase", "intent": "other"}
+{"text": "apaga a lâmpada do quarto", "intent": "other"}
+{"text": "o som do aparelho está baixo demais", "intent": "other"}
+{"text": "quanto custa uma passagem de ônibus", "intent": "other"}
+{"text": "olá como estão as coisas", "intent": "other"}
+{"text": "não entendi nada do que você disse", "intent": "other"}
+{"text": "pode falar mais devagar", "intent": "other"}
+{"text": "hoje é que dia da semana", "intent": "other"}
+{"text": "será que faz frio amanhã", "intent": "other"}
+{"text": "me diz uma curiosidade", "intent": "other"}
+{"text": "quantos anos você tem", "intent": "other"}
+{"text": "faz um cálculo de porcentagem pra mim", "intent": "other"}
+{"text": "como faço pra aprender a cozinhar", "intent": "other"}
+{"text": "você gosta de música", "intent": "other"}
