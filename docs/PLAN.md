@@ -1490,6 +1490,10 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
 
 ## F-01. Colab setup without stale torch extensions
 
+- **Status:** done, in commit `01035de`, with the plan in `30356f0`. Ran on 2026-11-28 on the local machine:
+  - `.venv/bin/python -m pytest -q tests/test_colab_scripts.py`: red before the script change (6 failed, 70 passed), green after it (76 passed).
+  - `bash -n colab/m2_bench.sh` and `bash -n colab/m3_train.sh`: passed; `.venv/bin/python -m pytest -q`: 548 passed; `.venv/bin/ruff check .`: clean.
+  - The two new `setup` steps ran only with the stub `pip` and `python` of `tests/test_colab_scripts.py`, never with the real ones. The `pip uninstall`, the model imports and the CUDA op on a runtime are therefore `not run`. The proof on Colab is the second T16b attempt, and it is `not run` until then.
 - **Goal:** after `setup`, `transformers` imports and torch reaches the GPU on the runtime, for `colab/m3_train.sh` (T16b) and for `colab/m2_bench.sh` (T08b, T09b). This fixes the failure of the first T16b attempt (principle 7).
 - **Facts.** The first T16b attempt ran on 2026-11-28 on a Colab T4 at `3beea88eecf7d7ec1da998a47737c2e34e1e28e6`. Its cell log has 278 lines, sha256 `ffe2cc76f8e7c7ea8c8aa61229f6bc9998dd32011895363e0c6a6e6254c33f3a`, and stays in the orchestrator's hand-over directory.
   - `setup` passed. `pip install -e '.[train]'` replaced the runtime's `torch 2.14.1+cu130` with `torch 2.15.0` (CUDA 13.2), and `transformers 5.22.1` with `5.24.1`. It kept the runtime's `torchaudio 2.11.0+cu130` and `torchvision 0.29.1+cu130`, because no extra names them. (Those two versions come from the executor's report; the log does not list them.)
@@ -1536,11 +1540,11 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
   - The real import and the CUDA op on Colab stay `not run` until the second T16b attempt.
 - **Not in scope:** any change to `pyproject.toml`, `train.py` or `bench/`. No Colab run: T16b covers it.
 - **Acceptance:**
-  - [ ] The changed and new tests fail before the script change and pass after it (red, then green).
-  - [ ] `bash -n` passes on both scripts, `.venv/bin/python -m pytest -q` is green, and `.venv/bin/ruff check .` is clean.
-  - [ ] No new dependency, no change to `pyproject.toml`, and no machine path in the scripts.
+  - [x] The changed and new tests fail before the script change and pass after it (red, then green).
+  - [x] `bash -n` passes on both scripts, `.venv/bin/python -m pytest -q` is green, and `.venv/bin/ruff check .` is clean.
+  - [x] No new dependency, no change to `pyproject.toml`, and no machine path in the scripts.
   - [ ] The CI run of the pushed tip is `success` for `tests (3.11)` and `tests (3.13)`.
-  - [ ] The F-01 Status says the proof on Colab is the second T16b attempt, and that it is `not run` until then.
+  - [x] The F-01 Status says the proof on Colab is the second T16b attempt, and that it is `not run` until then.
 - **Test command:** `.venv/bin/python -m pytest -q tests/test_colab_scripts.py`
 - **Gate:** none
 - **Depends on:** T08a (pushed), T16a
