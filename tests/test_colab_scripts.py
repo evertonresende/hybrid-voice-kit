@@ -6,12 +6,16 @@ from pathlib import Path
 
 import pytest
 
+from hybrid_voice_kit.bench import stt as bench_stt
+from hybrid_voice_kit.bench import tts as bench_tts
 from hybrid_voice_kit.decision import dataset, train
 from hybrid_voice_kit.decision.train import BACKBONES
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = sorted((ROOT / "colab").glob("*.sh"))
+M2_SCRIPT = ROOT / "colab" / "m2_bench.sh"
 M3_SCRIPT = ROOT / "colab" / "m3_train.sh"
+THIRD_PARTY = ROOT / "THIRD_PARTY.md"
 
 BASH = shutil.which("bash")
 
@@ -26,6 +30,9 @@ name=${0##*/}
 } >> "$STUB_LOG"
 if [ "$name" = pip ]; then
   exit "${PIP_EXIT:-0}"
+fi
+if [ "$name" = curl ]; then
+  exit "${CURL_EXIT:-0}"
 fi
 exit "${PYTHON_EXIT:-0}"
 """
@@ -331,3 +338,337 @@ def test_the_train_argv_matches_the_real_parser(fake_clone, monkeypatch, subcomm
         assert kwargs["out_dir"] == "out/decision_v0"
         assert kwargs["result_path"] == "out/results/decision_v0.json"
         assert kwargs["limit"] is None
+
+
+FLEURS_ARGV = [
+    "-m",
+    "hybrid_voice_kit.bench.fleurs",
+    "--out",
+    "data/fleurs_pt_br",
+    "--n",
+    "200",
+    "--seed",
+    "0",
+]
+
+
+@pytest.fixture()
+def m2_clone(tmp_path):
+    """A minimal clone with the real M2 script and stub tools on PATH."""
+    repo = tmp_path / "clone"
+    bench = repo / "src" / "hybrid_voice_kit" / "bench"
+    (repo / "colab").mkdir(parents=True)
+    bench.mkdir(parents=True)
+    shutil.copyfile(M2_SCRIPT, repo / "colab" / "m2_bench.sh")
+    (bench / "stt.py").write_text("", encoding="utf-8")
+
+    bin_dir = repo / "stub_bin"
+    bin_dir.mkdir()
+    for name in ("pip", "python", "curl", "nvidia-smi"):
+        stub = bin_dir / name
+        stub.write_text(_STUB, encoding="utf-8")
+        stub.chmod(0o755)
+    nproc = bin_dir / "nproc"
+    nproc.write_text("#!/bin/sh\necho 8\n", encoding="utf-8")
+    nproc.chmod(0o755)
+    return repo, bin_dir
+
+
+def _run_m2(repo, bin_dir, argv, *, cwd=None, pip_exit=0, curl_exit=0, python_exit=0, extra=None):
+    log = repo / "stub.log"
+    if log.exists():
+        log.unlink()
+    env = dict(os.environ)
+    env["PATH"] = f"{bin_dir}{os.pathsep}{env.get('PATH', '')}"
+    env["STUB_LOG"] = str(log)
+    env["PIP_EXIT"] = str(pip_exit)
+    env["CURL_EXIT"] = str(curl_exit)
+    env["PYTHON_EXIT"] = str(python_exit)
+    env.pop("THREADS", None)
+    if extra:
+        env.update(extra)
+    result = subprocess.run(
+        [BASH, str(repo / "colab" / "m2_bench.sh"), *argv],
+        cwd=str(cwd if cwd is not None else repo),
+        capture_output=True,
+        text=True,
+        check=False,
+        env=env,
+    )
+    calls = []
+    if log.exists():
+        for line in log.read_text(encoding="utf-8").splitlines():
+            fields = line.split("\t")
+            calls.append((fields[0], fields[1:]))
+    return result, calls
+
+
+def _m2_downloads(calls):
+    """Return the destination and URL of every stub curl call."""
+    dests, urls = [], []
+    for name, args in calls:
+        if name != "curl":
+            continue
+        index = args.index("-o")
+        dests.append(args[index + 1])
+        urls.append(args[index + 2])
+    return dests, urls
+
+
+def test_the_m2_script_exists():
+    assert M2_SCRIPT.is_file(), "colab/m2_bench.sh is missing"
+
+
+def test_m2_bench_has_the_three_subcommands():
+    text = _text(M2_SCRIPT)
+    for subcommand in ("setup", "stt", "tts"):
+        assert f"{subcommand})" in text, f"colab/m2_bench.sh has no {subcommand} branch"
+
+
+def test_m2_bench_names_every_backend_and_voice():
+    text = _text(M2_SCRIPT)
+    for backend_id in bench_stt.BACKENDS:
+        assert backend_id in text, f"colab/m2_bench.sh does not name {backend_id}"
+    for voice_id in bench_tts.VOICES:
+        assert voice_id in text, f"colab/m2_bench.sh does not name {voice_id}"
+
+
+def test_every_revision_in_the_colab_scripts_is_in_third_party():
+    third_party = _text(THIRD_PARTY)
+    for script in SCRIPTS:
+        revisions = set(re.findall(r"\b[0-9a-f]{40}\b", _text(script)))
+        for revision in sorted(revisions):
+            assert revision in third_party, (
+                f"{script.name} pins {revision}, which is not in THIRD_PARTY.md"
+            )
+
+
+def test_m2_bench_stops_on_error_and_never_clones_or_commits():
+    text = _text(M2_SCRIPT)
+    assert "set -euo pipefail" in text
+    for forbidden in ("git clone", "git commit", "git push", "git checkout", "TOKEN"):
+        assert forbidden not in text, f"colab/m2_bench.sh must not hold {forbidden!r}"
+
+
+@pytest.mark.skipif(BASH is None, reason="bash is not installed")
+@pytest.mark.parametrize(
+    "argv",
+    [
+        [],
+        ["bogus"],
+        ["setup", "--limit", "5"],
+        ["stt", "--limit"],
+        ["tts", "--limit", "x"],
+        ["stt", "--bogus"],
+    ],
+)
+def test_m2_bench_rejects_a_bad_argument_list(m2_clone, argv):
+    repo, bin_dir = m2_clone
+    result, calls = _run_m2(repo, bin_dir, argv)
+    assert result.returncode == 2
+    assert result.stderr.strip()
+    assert calls == []
+
+
+@pytest.mark.skipif(BASH is None, reason="bash is not installed")
+def test_m2_bench_rejects_a_cwd_outside_the_clone(m2_clone, tmp_path):
+    repo, bin_dir = m2_clone
+    outside = tmp_path / "elsewhere"
+    outside.mkdir()
+    result, calls = _run_m2(repo, bin_dir, ["setup"], cwd=outside)
+    assert result.returncode == 2
+    assert "root of the clone" in result.stderr
+    assert calls == []
+
+
+@pytest.mark.skipif(BASH is None, reason="bash is not installed")
+def test_m2_bench_setup_installs_downloads_and_writes_the_sample(m2_clone):
+    repo, bin_dir = m2_clone
+    result, calls = _run_m2(repo, bin_dir, ["setup"])
+    assert result.returncode == 0, result.stderr
+    assert calls[0] == ("pip", ["install", "-e", ".[bench]"])
+    assert calls[-2] == ("python", FLEURS_ARGV)
+    assert calls[-1] == ("nvidia-smi", ["-L"])
+    assert {name for name, _ in calls[1:-2]} == {"curl"}
+    assert "nproc 8" in result.stdout
+
+
+@pytest.mark.skipif(BASH is None, reason="bash is not installed")
+def test_m2_bench_setup_downloads_exactly_the_files_the_loaders_check(m2_clone):
+    repo, bin_dir = m2_clone
+    _, calls = _run_m2(repo, bin_dir, ["setup"])
+    dests, _urls = _m2_downloads(calls)
+    assert dests, "colab/m2_bench.sh downloads nothing"
+    assert all(Path(dest).parts[0] == "models" for dest in dests)
+
+    for backend_id, files in bench_stt.BACKEND_FILES.items():
+        model_dir = Path("models") / "stt" / backend_id
+        got = sorted(Path(dest).name for dest in dests if Path(dest).parent == model_dir)
+        assert got == sorted(files), f"{backend_id}: {got}"
+
+    asr_dir = Path("models") / "asr" / "whisper-large-v3"
+    got_asr = sorted(Path(dest).name for dest in dests if Path(dest).parent == asr_dir)
+    assert got_asr == sorted(bench_tts.ASR_FILES)
+
+    expected_tts = {
+        name for voice_id in bench_tts.VOICES for name in bench_tts.BACKEND_FILES[voice_id]
+    }
+    got_tts = {
+        Path(dest).name for dest in dests if Path(dest).parent == Path("models") / "tts"
+    }
+    assert got_tts == expected_tts
+
+
+@pytest.mark.skipif(BASH is None, reason="bash is not installed")
+def test_m2_bench_pins_every_download(m2_clone):
+    repo, bin_dir = m2_clone
+    _, calls = _run_m2(repo, bin_dir, ["setup"])
+    _dests, urls = _m2_downloads(calls)
+    assert urls
+    for url in urls:
+        if "/resolve/" in url:
+            assert re.search(r"/resolve/[0-9a-f]{40}/", url), f"{url} is not pinned"
+        else:
+            assert "/releases/download/model-files-v1.1/" in url, f"{url} is not pinned"
+
+
+@pytest.mark.skipif(BASH is None, reason="bash is not installed")
+def test_m2_bench_setup_stops_when_pip_fails(m2_clone):
+    repo, bin_dir = m2_clone
+    result, calls = _run_m2(repo, bin_dir, ["setup"], pip_exit=7)
+    assert result.returncode == 7
+    assert [name for name, _ in calls] == ["pip"]
+
+
+@pytest.mark.skipif(BASH is None, reason="bash is not installed")
+def test_m2_bench_setup_stops_when_a_download_fails(m2_clone):
+    repo, bin_dir = m2_clone
+    result, calls = _run_m2(repo, bin_dir, ["setup"], curl_exit=6)
+    assert result.returncode == 6
+    assert [name for name, _ in calls] == ["pip", "curl"]
+    assert "whisper-small-ct2" in calls[1][1][-2]
+
+
+@pytest.mark.skipif(BASH is None, reason="bash is not installed")
+@pytest.mark.parametrize("limit", [None, "5"])
+def test_m2_bench_stt_runs_every_backend(m2_clone, limit):
+    repo, bin_dir = m2_clone
+    argv = ["stt"] + ([] if limit is None else ["--limit", limit])
+    result, calls = _run_m2(repo, bin_dir, argv)
+    assert result.returncode == 0, result.stderr
+
+    out_dir = "out/smoke" if limit is not None else "out/results"
+    expected = []
+    for backend_id in bench_stt.BACKENDS:
+        args = [
+            "-m",
+            "hybrid_voice_kit.bench.stt",
+            "--backend",
+            backend_id,
+            "--manifest",
+            "data/fleurs_pt_br/manifest.jsonl",
+            "--out",
+            f"{out_dir}/stt-{backend_id}.json",
+            "--threads",
+            "2",
+        ]
+        if limit is not None:
+            args += ["--limit", limit]
+        expected.append(("python", args))
+
+    assert len(calls) == len(expected)
+    assert sorted(calls) == sorted(expected)
+
+
+@pytest.mark.skipif(BASH is None, reason="bash is not installed")
+def test_m2_bench_stt_stops_and_names_the_failed_backend(m2_clone):
+    repo, bin_dir = m2_clone
+    result, calls = _run_m2(repo, bin_dir, ["stt"], python_exit=9)
+    assert result.returncode == 1
+    assert len(calls) == 1
+    failed = calls[0][1][calls[0][1].index("--backend") + 1]
+    assert failed in bench_stt.BACKENDS
+    assert failed in result.stderr
+
+
+@pytest.mark.skipif(BASH is None, reason="bash is not installed")
+@pytest.mark.parametrize("limit", [None, "5"])
+def test_m2_bench_tts_synthesizes_then_scores_every_voice(m2_clone, limit):
+    repo, bin_dir = m2_clone
+    argv = ["tts"] + ([] if limit is None else ["--limit", limit])
+    result, calls = _run_m2(repo, bin_dir, argv)
+    assert result.returncode == 0, result.stderr
+
+    out_dir = "out/smoke" if limit is not None else "out/results"
+    expected = []
+    for voice_id in bench_tts.VOICES:
+        synth = [
+            "-m",
+            "hybrid_voice_kit.bench.tts",
+            "synth",
+            "--voice",
+            voice_id,
+            "--manifest",
+            "data/fleurs_pt_br/manifest.jsonl",
+            "--out",
+            f"out/tts/{voice_id}",
+            "--result",
+            f"{out_dir}/tts-{voice_id}.json",
+            "--threads",
+            "2",
+        ]
+        if limit is not None:
+            synth += ["--limit", limit]
+        expected.append(("python", synth))
+        expected.append(
+            (
+                "python",
+                [
+                    "-m",
+                    "hybrid_voice_kit.bench.tts",
+                    "score",
+                    "--manifest",
+                    "data/fleurs_pt_br/manifest.jsonl",
+                    "--audio-dir",
+                    f"out/tts/{voice_id}",
+                    "--result",
+                    f"{out_dir}/tts-{voice_id}.json",
+                    "--asr-device",
+                    "0",
+                ],
+            )
+        )
+
+    assert len(calls) == len(expected)
+    assert sorted(calls) == sorted(expected)
+
+
+@pytest.mark.skipif(BASH is None, reason="bash is not installed")
+def test_m2_bench_tts_stops_and_names_the_failed_voice(m2_clone):
+    repo, bin_dir = m2_clone
+    result, calls = _run_m2(repo, bin_dir, ["tts"], python_exit=9)
+    assert result.returncode == 1
+    assert len(calls) == 1
+    failed = calls[0][1][calls[0][1].index("--voice") + 1]
+    assert failed in bench_tts.VOICES
+    assert failed in result.stderr
+
+
+@pytest.mark.skipif(BASH is None, reason="bash is not installed")
+def test_m2_bench_honours_the_threads_override(m2_clone):
+    repo, bin_dir = m2_clone
+    result, calls = _run_m2(repo, bin_dir, ["stt"], extra={"THREADS": "3"})
+    assert result.returncode == 0, result.stderr
+    assert calls
+    for _name, args in calls:
+        assert args[args.index("--threads") + 1] == "3"
+
+
+@pytest.mark.skipif(BASH is None, reason="bash is not installed")
+def test_m2_bench_stops_when_nproc_is_smaller_than_threads(m2_clone):
+    repo, bin_dir = m2_clone
+    (bin_dir / "nproc").write_text("#!/bin/sh\necho 1\n", encoding="utf-8")
+    result, calls = _run_m2(repo, bin_dir, ["stt"])
+    assert result.returncode == 2
+    assert "fewer than THREADS" in result.stderr
+    assert calls == []
