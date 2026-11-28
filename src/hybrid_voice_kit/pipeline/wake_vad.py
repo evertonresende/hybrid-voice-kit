@@ -60,18 +60,26 @@ class WakeSignal:
     offset: int | None = None
 
 
+def _positive_int(value, *, name):
+    """Return ``value`` as an ``int``, rejecting booleans, fractions and zero."""
+    if isinstance(value, bool) or int(value) != value or value < 1:
+        raise ValueError(f"{name} must be an integer of one or more, got {value}")
+    return int(value)
+
+
 def blocks(samples, size=BLOCK_SAMPLES):
     """Yield consecutive blocks of ``size`` samples; the last one may be shorter.
 
     The blocks are views of the input in order, so joining them gives back the
     whole audio. A short tail is kept rather than dropped: it is the end of the
-    last word, and openWakeWord accepts a frame shorter than 80 ms.
+    last word. :func:`openwakeword_scorer` pads such a tail to
+    :data:`BLOCK_SAMPLES`, since the model keeps streaming state and a shorter
+    frame would not start a fresh one.
     """
-    if int(size) != size or size < 1:
-        raise ValueError(f"size must be an integer of one or more, got {size}")
+    size = _positive_int(size, name="size")
     array = np.asarray(samples)
-    for start in range(0, array.size, int(size)):
-        yield array[start:start + int(size)]
+    for start in range(0, array.size, size):
+        yield array[start:start + size]
 
 
 def wake_stage(score, *, threshold=0.5, patience=1, signal=None):
@@ -83,14 +91,23 @@ def wake_stage(score, *, threshold=0.5, patience=1, signal=None):
     single spike does not fire and a block below the threshold starts the count
     again. On a hit, ``signal.offset`` is set to the end of the firing block,
     the first sample the speech after the wake word can occupy.
+
+    Each ``wake(audio)`` is one turn: it clears ``signal.offset`` and, when the
+    ``score`` exposes a ``reset`` callable, calls it before scoring any block.
+    A scorer such as :func:`openwakeword_scorer` keeps streaming state in its
+    model, so without the reset a turn would start from the previous turn's
+    buffers and could fire on silence or slice from a stale offset.
     """
     if not 0.0 <= threshold <= 1.0:
         raise ValueError(f"threshold must be in [0, 1], got {threshold}")
-    if int(patience) != patience or patience < 1:
-        raise ValueError(f"patience must be an integer of one or more, got {patience}")
-    patience = int(patience)
+    patience = _positive_int(patience, name="patience")
+    reset = getattr(score, "reset", None)
 
     def wake(audio):
+        if signal is not None:
+            signal.offset = None
+        if reset is not None:
+            reset()
         array = np.asarray(audio)
         above = 0
         for index, block in enumerate(blocks(array)):
@@ -126,6 +143,8 @@ def vad_stage(segmenter, *, signal=None):
 
 def _require_file(path, *, flag):
     """Return ``path`` as a :class:`Path`, or fail naming the flag that sets it."""
+    if path is None:
+        raise FileNotFoundError(f"{flag} is not set; it takes an openWakeWord-format model file")
     path = Path(path)
     if not path.is_file():
         raise FileNotFoundError(
@@ -141,7 +160,13 @@ def openwakeword_scorer(head, melspec_model, embedding_model, *, threads=1):
     the two shared feature models it sits on. All three are read from the paths
     given, and each missing one fails before any library is imported, naming its
     flag. The audio crosses as ``float32`` in ``[-1, 1]`` and is converted to the
-    16-bit PCM the models take here.
+    16-bit PCM the models take here. A block shorter than 80 ms is padded with
+    silence to :data:`BLOCK_SAMPLES`, so the model does not repeat its previous
+    score on a shorter frame.
+
+    The returned ``score`` carries a ``reset`` callable bound to
+    ``model.reset``: the model keeps streaming buffers across calls, and
+    :func:`wake_stage` calls ``reset`` at the start of every turn.
 
     The model files are the owner decision D2 and are never fetched: this
     function downloads nothing, so the caller has to place them.
@@ -149,8 +174,7 @@ def openwakeword_scorer(head, melspec_model, embedding_model, *, threads=1):
     head = _require_file(head, flag=WAKE_HEAD_FLAG)
     melspec_model = _require_file(melspec_model, flag=WAKE_MELSPEC_FLAG)
     embedding_model = _require_file(embedding_model, flag=WAKE_EMBEDDING_FLAG)
-    if int(threads) != threads or threads < 1:
-        raise ValueError(f"threads must be an integer of one or more, got {threads}")
+    threads = _positive_int(threads, name="threads")
 
     from openwakeword.model import Model
 
@@ -159,14 +183,17 @@ def openwakeword_scorer(head, melspec_model, embedding_model, *, threads=1):
         inference_framework="onnx",
         melspec_model_path=str(melspec_model),
         embedding_model_path=str(embedding_model),
-        ncpu=int(threads),
+        ncpu=threads,
     )
 
     def score(block):
         samples = np.asarray(block, dtype=np.float32)
         pcm = np.rint(np.clip(samples, -1.0, 1.0) * 32767.0).astype(np.int16)
+        if pcm.size < BLOCK_SAMPLES:
+            pcm = np.pad(pcm, (0, BLOCK_SAMPLES - pcm.size))
         return float(max(model.predict(pcm).values()))
 
+    score.reset = model.reset
     return score
 
 
@@ -182,9 +209,9 @@ def silero_segmenter(*, threshold=0.5, min_silence_ms=100, speech_pad_ms=30):
     """
     if not 0.0 <= threshold <= 1.0:
         raise ValueError(f"threshold must be in [0, 1], got {threshold}")
-    if min_silence_ms < 0:
+    if not min_silence_ms >= 0:
         raise ValueError(f"min_silence_ms must be zero or more, got {min_silence_ms}")
-    if speech_pad_ms < 0:
+    if not speech_pad_ms >= 0:
         raise ValueError(f"speech_pad_ms must be zero or more, got {speech_pad_ms}")
 
     import torch
