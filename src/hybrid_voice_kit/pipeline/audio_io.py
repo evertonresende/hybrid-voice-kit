@@ -20,9 +20,12 @@ SAMPLE_WIDTH = 2
 def read_wav(path):
     """Return the samples of a 16 kHz mono 16-bit wav as ``float32`` and its rate.
 
-    Any other container, channel count, sample width or rate raises
-    :class:`ValueError` naming what the file holds, so a wrong input fails at
-    the edge of the loop instead of inside a model.
+    A missing file raises :class:`FileNotFoundError`, so a caller can tell it
+    from a file that is there but is not what the loop reads. Any other
+    container, channel count, sample width or rate, and a data chunk shorter
+    than the header announces, raise :class:`ValueError` naming what the file
+    holds, so a wrong input fails at the edge of the loop instead of inside a
+    model.
     """
     path = Path(path)
     try:
@@ -30,7 +33,10 @@ def read_wav(path):
             channels = handle.getnchannels()
             width = handle.getsampwidth()
             rate = handle.getframerate()
-            frames = handle.readframes(handle.getnframes())
+            header_frames = handle.getnframes()
+            frames = handle.readframes(header_frames)
+    except FileNotFoundError:
+        raise
     except (wave.Error, EOFError, OSError) as exc:
         raise ValueError(f"{path}: not a readable PCM wav ({exc})") from None
     if channels != CHANNELS or width != SAMPLE_WIDTH:
@@ -40,6 +46,9 @@ def read_wav(path):
         )
     if rate != SAMPLE_RATE:
         raise ValueError(f"{path}: expected {SAMPLE_RATE} Hz, got {rate} Hz")
+    expected = header_frames * channels * width
+    if len(frames) != expected:
+        raise ValueError(f"{path}: truncated PCM data, {len(frames)} of {expected} bytes")
     samples = np.frombuffer(frames, dtype="<i2").astype("float32") / 32768.0
     return samples, rate
 

@@ -412,6 +412,21 @@ def test_a_file_that_is_not_a_wav_gives_a_clear_error(tmp_path):
         audio_io.read_wav(path)
 
 
+def test_a_missing_file_raises_file_not_found(tmp_path):
+    with pytest.raises(FileNotFoundError):
+        audio_io.read_wav(tmp_path / "absent.wav")
+
+
+@pytest.mark.parametrize("cut", [1, 2])
+def test_a_truncated_wav_gives_a_clear_error(tmp_path, cut):
+    path = audio_io.write_wav(tmp_path / "a.wav", np.zeros(16, dtype="float32"))
+
+    path.write_bytes(path.read_bytes()[:-cut])
+
+    with pytest.raises(ValueError, match="truncated"):
+        audio_io.read_wav(path)
+
+
 def test_writing_at_another_rate_is_rejected(tmp_path):
     with pytest.raises(ValueError, match="16000 Hz"):
         audio_io.write_wav(tmp_path / "a.wav", [0.0], 8_000)
