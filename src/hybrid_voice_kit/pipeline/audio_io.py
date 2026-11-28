@@ -34,18 +34,18 @@ def read_wav(path):
             width = handle.getsampwidth()
             rate = handle.getframerate()
             header_frames = handle.getnframes()
+            if channels != CHANNELS or width != SAMPLE_WIDTH:
+                raise ValueError(
+                    f"{path}: expected mono 16-bit PCM, got {channels} channel(s) "
+                    f"and {width * 8}-bit samples"
+                )
+            if rate != SAMPLE_RATE:
+                raise ValueError(f"{path}: expected {SAMPLE_RATE} Hz, got {rate} Hz")
             frames = handle.readframes(header_frames)
     except FileNotFoundError:
         raise
     except (wave.Error, EOFError, OSError) as exc:
         raise ValueError(f"{path}: not a readable PCM wav ({exc})") from None
-    if channels != CHANNELS or width != SAMPLE_WIDTH:
-        raise ValueError(
-            f"{path}: expected mono 16-bit PCM, got {channels} channel(s) "
-            f"and {width * 8}-bit samples"
-        )
-    if rate != SAMPLE_RATE:
-        raise ValueError(f"{path}: expected {SAMPLE_RATE} Hz, got {rate} Hz")
     expected = header_frames * channels * width
     if len(frames) != expected:
         raise ValueError(f"{path}: truncated PCM data, {len(frames)} of {expected} bytes")

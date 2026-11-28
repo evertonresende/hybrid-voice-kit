@@ -416,6 +416,39 @@ def test_an_eight_khz_file_gives_a_clear_error(tmp_path):
         audio_io.read_wav(path)
 
 
+def test_a_bad_header_is_rejected_before_any_frame_is_read(tmp_path, monkeypatch):
+    """A wrong format fails on the header, so a huge file is never read for nothing."""
+    path = tmp_path / "stereo.wav"
+    _write_raw_wav(path, b"\x00\x00\x00\x00" * 8, channels=2, sample_rate=16_000)
+    read_frames = []
+    real_open = wave.open
+
+    class Spy:
+        def __init__(self, handle):
+            self._handle = handle
+
+        def __getattr__(self, name):
+            return getattr(self._handle, name)
+
+        def readframes(self, count):
+            read_frames.append(count)
+            return self._handle.readframes(count)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            self._handle.close()
+            return False
+
+    monkeypatch.setattr(wave, "open", lambda *args, **kwargs: Spy(real_open(*args, **kwargs)))
+
+    with pytest.raises(ValueError, match="mono 16-bit PCM"):
+        audio_io.read_wav(path)
+
+    assert read_frames == []
+
+
 def test_a_file_that_is_not_a_wav_gives_a_clear_error(tmp_path):
     path = tmp_path / "not-a-wav.txt"
     path.write_text("nao e audio")
