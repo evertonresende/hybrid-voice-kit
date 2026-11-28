@@ -1,0 +1,212 @@
+"""The two real stages before speech to text: wake word and voice activity (B4).
+
+The loop of :mod:`hybrid_voice_kit.pipeline.core` hands the whole ``audio`` to
+both stages and expects ``wake(audio) -> bool`` and
+``vad(audio) -> samples | None``. The VAD must return the speech *after* the
+wake word, so the two stages need to agree on where the wake word ended. They
+share that one number through a :class:`WakeSignal`: the wake stage writes the
+sample offset of the block that fired, and the VAD stage slices from there. A
+VAD used without a signal still works, starting at sample zero, which is the
+plain ``vad(audio)`` reading of the contract.
+
+The pieces that hold the rules are pure Python and tested locally with stubs:
+
+* :func:`blocks` slices the audio into 80 ms blocks (1280 samples at 16 kHz);
+* :func:`wake_stage` turns a per-block score into the wake decision, with a
+  threshold and a patience (how many consecutive blocks must reach the
+  threshold), and records where the wake word ended;
+* :func:`vad_stage` slices from that offset and asks a segmenter for the first
+  speech segment.
+
+Only the two loaders touch a model, and every heavy import sits inside them:
+:func:`silero_segmenter` loads Silero VAD at the version pinned in
+``THIRD_PARTY.md``, and :func:`openwakeword_scorer` loads an openWakeWord-format
+head plus its two shared feature models, all given by path. No model is
+downloaded here: a path that is not on disk is an error that names the flag to
+set. The model files themselves are the owner decision D2; this module makes no
+choice about them.
+
+The wake word is fed through ONNX Runtime rather than TFLite. openWakeWord asks
+for TFLite by default, but ``tflite-runtime`` has no wheel past CPython 3.11
+while the Colab runtime is 3.13. ONNX Runtime is already a pinned dependency, so
+:func:`openwakeword_scorer` loads the ONNX build of the three files, and the
+paths it is given must point at those.
+"""
+
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+
+from hybrid_voice_kit.pipeline.audio_io import SAMPLE_RATE
+
+BLOCK_SAMPLES = 1280
+"""80 ms at 16 kHz: the block size openWakeWord is trained and fed on."""
+
+WAKE_HEAD_FLAG = "--wake-head"
+WAKE_MELSPEC_FLAG = "--wake-melspec-model"
+WAKE_EMBEDDING_FLAG = "--wake-embedding-model"
+"""The flags of the wake word files, named here so a missing file says which one."""
+
+
+@dataclass
+class WakeSignal:
+    """Where the wake word ended, in samples, shared by the wake and VAD stages.
+
+    ``offset`` stays ``None`` until a wake stage fires, so a VAD that runs
+    without one reads the whole audio from the start.
+    """
+
+    offset: int | None = None
+
+
+def blocks(samples, size=BLOCK_SAMPLES):
+    """Yield consecutive blocks of ``size`` samples; the last one may be shorter.
+
+    The blocks are views of the input in order, so joining them gives back the
+    whole audio. A short tail is kept rather than dropped: it is the end of the
+    last word, and openWakeWord accepts a frame shorter than 80 ms.
+    """
+    if int(size) != size or size < 1:
+        raise ValueError(f"size must be an integer of one or more, got {size}")
+    array = np.asarray(samples)
+    for start in range(0, array.size, int(size)):
+        yield array[start:start + int(size)]
+
+
+def wake_stage(score, *, threshold=0.5, patience=1, signal=None):
+    """Return a ``wake(audio) -> bool`` over a per-block ``score`` callable.
+
+    ``score(block) -> float`` rates one block in ``[0, 1]``; the stage is the
+    rule on top of it. A block counts when its score is at least ``threshold``,
+    and the wake word is heard when ``patience`` consecutive blocks count, so a
+    single spike does not fire and a block below the threshold starts the count
+    again. On a hit, ``signal.offset`` is set to the end of the firing block,
+    the first sample the speech after the wake word can occupy.
+    """
+    if not 0.0 <= threshold <= 1.0:
+        raise ValueError(f"threshold must be in [0, 1], got {threshold}")
+    if int(patience) != patience or patience < 1:
+        raise ValueError(f"patience must be an integer of one or more, got {patience}")
+    patience = int(patience)
+
+    def wake(audio):
+        array = np.asarray(audio)
+        above = 0
+        for index, block in enumerate(blocks(array)):
+            if score(block) >= threshold:
+                above += 1
+                if above >= patience:
+                    if signal is not None:
+                        signal.offset = min(array.size, (index + 1) * BLOCK_SAMPLES)
+                    return True
+            else:
+                above = 0
+        return False
+
+    return wake
+
+
+def vad_stage(segmenter, *, signal=None):
+    """Return a ``vad(audio) -> samples | None`` over a ``segmenter`` callable.
+
+    ``segmenter(samples)`` returns the first speech segment, or ``None``. The
+    stage only decides where the speech may start: at ``signal.offset`` when a
+    wake stage has filled it, at sample zero otherwise.
+    """
+    def vad(audio):
+        array = np.asarray(audio)
+        start = 0
+        if signal is not None and signal.offset is not None:
+            start = max(0, int(signal.offset))
+        return segmenter(array[start:])
+
+    return vad
+
+
+def _require_file(path, *, flag):
+    """Return ``path`` as a :class:`Path`, or fail naming the flag that sets it."""
+    path = Path(path)
+    if not path.is_file():
+        raise FileNotFoundError(
+            f"{path}: not found; set {flag} to an openWakeWord-format model file"
+        )
+    return path
+
+
+def openwakeword_scorer(head, melspec_model, embedding_model, *, threads=1):
+    """Return ``score(block) -> float`` from an openWakeWord head and its features.
+
+    ``head`` is the trained head; ``melspec_model`` and ``embedding_model`` are
+    the two shared feature models it sits on. All three are read from the paths
+    given, and each missing one fails before any library is imported, naming its
+    flag. The audio crosses as ``float32`` in ``[-1, 1]`` and is converted to the
+    16-bit PCM the models take here.
+
+    The model files are the owner decision D2 and are never fetched: this
+    function downloads nothing, so the caller has to place them.
+    """
+    head = _require_file(head, flag=WAKE_HEAD_FLAG)
+    melspec_model = _require_file(melspec_model, flag=WAKE_MELSPEC_FLAG)
+    embedding_model = _require_file(embedding_model, flag=WAKE_EMBEDDING_FLAG)
+    if int(threads) != threads or threads < 1:
+        raise ValueError(f"threads must be an integer of one or more, got {threads}")
+
+    from openwakeword.model import Model
+
+    model = Model(
+        wakeword_models=[str(head)],
+        inference_framework="onnx",
+        melspec_model_path=str(melspec_model),
+        embedding_model_path=str(embedding_model),
+        ncpu=int(threads),
+    )
+
+    def score(block):
+        samples = np.asarray(block, dtype=np.float32)
+        pcm = np.rint(np.clip(samples, -1.0, 1.0) * 32767.0).astype(np.int16)
+        return float(max(model.predict(pcm).values()))
+
+    return score
+
+
+def silero_segmenter(*, threshold=0.5, min_silence_ms=100, speech_pad_ms=30):
+    """Return ``segmenter(samples) -> samples | None`` from Silero VAD.
+
+    The model is the one pinned in ``THIRD_PARTY.md`` (Silero VAD 6.3) and comes
+    inside its package, so there is no path to pass and nothing to download.
+    ``threshold`` is the speech probability, ``min_silence_ms`` how long a pause
+    must last to end a segment, and ``speech_pad_ms`` the silence kept on each
+    side of it. The first segment is returned, or ``None`` when the audio holds
+    no speech.
+    """
+    if not 0.0 <= threshold <= 1.0:
+        raise ValueError(f"threshold must be in [0, 1], got {threshold}")
+    if min_silence_ms < 0:
+        raise ValueError(f"min_silence_ms must be zero or more, got {min_silence_ms}")
+    if speech_pad_ms < 0:
+        raise ValueError(f"speech_pad_ms must be zero or more, got {speech_pad_ms}")
+
+    import torch
+    from silero_vad import get_speech_timestamps, load_silero_vad
+
+    model = load_silero_vad(onnx=True)
+
+    def segment(samples):
+        audio = np.asarray(samples, dtype=np.float32)
+        if audio.size == 0:
+            return None
+        stamps = get_speech_timestamps(
+            torch.from_numpy(audio),
+            model,
+            threshold=threshold,
+            sampling_rate=SAMPLE_RATE,
+            min_silence_duration_ms=min_silence_ms,
+            speech_pad_ms=speech_pad_ms,
+        )
+        if not stamps:
+            return None
+        first = stamps[0]
+        return audio[int(first["start"]):int(first["end"])]
+
+    return segment
