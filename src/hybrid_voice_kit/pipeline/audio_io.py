@@ -71,7 +71,7 @@ def write_wav(path, samples, sample_rate=SAMPLE_RATE):
     scaled = np.rint(np.clip(array, -1.0, 1.0) * 32768.0)
     scaled = np.clip(scaled, -32768, 32767).astype("<i2")
     path = Path(path)
-    with wave.open(str(path), "wb") as sink:
+    with path.open("wb") as target, wave.open(target, "wb") as sink:
         sink.setnchannels(CHANNELS)
         sink.setsampwidth(SAMPLE_WIDTH)
         sink.setframerate(SAMPLE_RATE)

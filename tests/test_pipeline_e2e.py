@@ -60,13 +60,9 @@ def _environment():
     }
 
 
-def _run_cli(tmp_path, transcript, *, server_url, extra=(), write_transcript=True):
-    """Run the CLI as a subprocess and return ``(completed, out_path)``."""
-    in_path = _write_input(tmp_path / "entrada.wav")
-    if write_transcript:
-        in_path.with_suffix(".txt").write_text(transcript + "\n", encoding="utf-8")
-    out_path = tmp_path / "saida.wav"
-    command = [
+def _command(in_path, out_path, *, server_url, extra=()):
+    """The CLI argument list of one turn over these files."""
+    return [
         sys.executable,
         "-m",
         "hybrid_voice_kit.pipeline",
@@ -80,8 +76,24 @@ def _run_cli(tmp_path, transcript, *, server_url, extra=(), write_transcript=Tru
         MODEL,
         *extra,
     ]
+
+
+def _run_cli(
+    tmp_path, transcript, *, server_url, extra=(), write_transcript=True, out_path=None
+):
+    """Run the CLI as a subprocess and return ``(completed, out_path)``."""
+    in_path = _write_input(tmp_path / "entrada.wav")
+    if write_transcript:
+        in_path.with_suffix(".txt").write_text(transcript + "\n", encoding="utf-8")
+    if out_path is None:
+        out_path = tmp_path / "saida.wav"
     completed = subprocess.run(
-        command, capture_output=True, text=True, timeout=120, env=_environment(), check=False
+        _command(in_path, out_path, server_url=server_url, extra=extra),
+        capture_output=True,
+        text=True,
+        timeout=120,
+        env=_environment(),
+        check=False,
     )
     return completed, out_path
 
@@ -169,12 +181,14 @@ def test_a_server_that_is_down_speaks_the_fallback_and_exits_zero(tmp_path):
     completed, out_path = _run_cli(tmp_path, OPEN_QUESTION, server_url=url)
 
     assert completed.returncode == 0, completed.stderr
-    _stages, route = _stage_lines(completed.stderr)
+    stages, route = _stage_lines(completed.stderr)
+    assert [name for name, _ms in stages] == ["wake", "vad", "stt", "decide", "server", "tts"]
     assert route is not None
     assert route[0] == core.SERVER_ERROR_ROUTE
     assert core.SERVER_FALLBACK_REPLY not in completed.stderr
     samples, _rate = audio_io.read_wav(out_path)
     assert np.any(samples != 0.0)
+    assert samples.size == len(stubs.tone_tts()(core.SERVER_FALLBACK_REPLY))
 
 
 def test_a_turn_with_no_speech_writes_no_output_file(tmp_path):
@@ -185,19 +199,7 @@ def test_a_turn_with_no_speech_writes_no_output_file(tmp_path):
     out_path = tmp_path / "saida.wav"
     with fake_llm.FakeLlmServer() as server:
         completed = subprocess.run(
-            [
-                sys.executable,
-                "-m",
-                "hybrid_voice_kit.pipeline",
-                "--in",
-                str(in_path),
-                "--out",
-                str(out_path),
-                "--server-url",
-                server.url,
-                "--server-model",
-                MODEL,
-            ],
+            _command(in_path, out_path, server_url=server.url),
             capture_output=True,
             text=True,
             timeout=120,
@@ -229,6 +231,105 @@ def test_backends_real_is_refused_by_name_until_t22(tmp_path):
 
     assert completed.returncode == 2
     assert "T22" in completed.stderr
+    assert not out_path.exists()
+
+
+@pytest.mark.parametrize(
+    "server_url",
+    ["not-a-url", "ftp://127.0.0.1:1/v1", "http://pessoa:senha-falsa@127.0.0.1:1/v1"],
+)
+def test_a_server_url_that_is_not_usable_is_refused_with_exit_two(tmp_path, server_url):
+    completed, out_path = _run_cli(tmp_path, OPEN_QUESTION, server_url=server_url)
+
+    assert completed.returncode == 2, completed.stderr
+    assert "base_url" in completed.stderr
+    assert "senha-falsa" not in completed.stderr
+    assert not out_path.exists()
+
+
+def test_a_bad_server_url_is_refused_even_when_the_turn_stays_local(tmp_path):
+    completed, out_path = _run_cli(tmp_path, LOCAL_REQUEST, server_url="not-a-url")
+
+    assert completed.returncode == 2, completed.stderr
+    assert not out_path.exists()
+
+
+@pytest.mark.parametrize("server_url", ["not-a-url", "ftp://127.0.0.1:1/v1"])
+def test_build_stages_refuses_a_bad_server_url_before_the_turn(server_url):
+    with pytest.raises(ValueError, match="http or https"):
+        cli.build_stages(
+            in_path="entrada.wav", server_url=server_url, server_model=MODEL
+        )
+
+
+def test_an_output_path_that_is_a_directory_is_reported_and_exits_two(tmp_path):
+    out_path = tmp_path / "saida.wav"
+    out_path.mkdir()
+    completed, _out_path = _run_cli(
+        tmp_path, OPEN_QUESTION, server_url="http://127.0.0.1:1/v1", out_path=out_path
+    )
+
+    assert completed.returncode == 2, completed.stderr
+    assert "saida.wav" in completed.stderr
+    assert out_path.is_dir()
+
+
+def test_a_transcript_path_that_is_a_directory_is_reported_and_exits_two(tmp_path):
+    in_path = _write_input(tmp_path / "entrada.wav")
+    in_path.with_suffix(".txt").mkdir()
+    out_path = tmp_path / "saida.wav"
+    completed = subprocess.run(
+        _command(in_path, out_path, server_url="http://127.0.0.1:1/v1"),
+        capture_output=True,
+        text=True,
+        timeout=120,
+        env=_environment(),
+        check=False,
+    )
+
+    assert completed.returncode == 2, completed.stderr
+    assert "entrada.txt" in completed.stderr
+    assert not out_path.exists()
+
+
+def test_an_input_that_is_not_a_wav_is_reported_and_exits_two(tmp_path):
+    in_path = tmp_path / "corrompido.wav"
+    in_path.write_bytes(b"isto nao e um wav")
+    out_path = tmp_path / "saida.wav"
+    completed = subprocess.run(
+        _command(in_path, out_path, server_url="http://127.0.0.1:1/v1"),
+        capture_output=True,
+        text=True,
+        timeout=120,
+        env=_environment(),
+        check=False,
+    )
+
+    assert completed.returncode == 2, completed.stderr
+    assert "corrompido.wav" in completed.stderr
+    assert not out_path.exists()
+
+
+def test_an_input_that_is_not_mono_16_bit_is_reported_and_exits_two(tmp_path):
+    in_path = tmp_path / "estereo.wav"
+    with wave.open(str(in_path), "wb") as handle:
+        handle.setnchannels(2)
+        handle.setsampwidth(2)
+        handle.setframerate(audio_io.SAMPLE_RATE)
+        handle.writeframes(np.zeros(320, dtype="<i2").tobytes())
+    out_path = tmp_path / "saida.wav"
+    completed = subprocess.run(
+        _command(in_path, out_path, server_url="http://127.0.0.1:1/v1"),
+        capture_output=True,
+        text=True,
+        timeout=120,
+        env=_environment(),
+        check=False,
+    )
+
+    assert completed.returncode == 2, completed.stderr
+    assert "estereo.wav" in completed.stderr
+    assert "mono 16-bit" in completed.stderr
     assert not out_path.exists()
 
 
@@ -303,6 +404,28 @@ def test_the_stub_vad_rejects_an_unusable_frame_or_threshold():
         stubs.energy_vad(frame_ms=0.0)
     with pytest.raises(ValueError, match="threshold"):
         stubs.energy_vad(threshold=-1.0)
+
+
+def test_the_stub_vad_rejects_a_nan_frame_or_threshold():
+    with pytest.raises(ValueError, match="frame_ms"):
+        stubs.energy_vad(frame_ms=float("nan"))
+    with pytest.raises(ValueError, match="threshold"):
+        stubs.energy_vad(threshold=float("nan"))
+
+
+def test_the_stub_tts_rejects_a_nan_setting():
+    with pytest.raises(ValueError, match="ms_per_char"):
+        stubs.tone_tts(ms_per_char=float("nan"))
+    with pytest.raises(ValueError, match="fade_ms"):
+        stubs.tone_tts(fade_ms=float("nan"))
+
+
+def test_the_stub_stt_names_a_transcript_it_cannot_read(tmp_path):
+    (tmp_path / "entrada.txt").mkdir()
+    stt = stubs.transcript_stage(tmp_path / "entrada.wav")
+
+    with pytest.raises(ValueError, match="entrada.txt"):
+        stt(np.zeros(1600, dtype=np.float32))
 
 
 def test_the_stub_tone_length_follows_the_text():

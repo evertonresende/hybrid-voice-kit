@@ -130,7 +130,7 @@ def main(argv=None):
             tau=args.tau,
             backends=args.backends,
         )
-    except (FileNotFoundError, ValueError) as error:
+    except (OSError, ValueError) as error:
         print(f"{PROG}: {error}", file=sys.stderr)
         return 2
     return 0

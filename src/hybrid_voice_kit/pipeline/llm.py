@@ -154,7 +154,14 @@ def server_stage(
     max_tokens=DEFAULT_MAX_TOKENS,
     environ=None,
 ):
-    """Return the ``server(transcript) -> str`` stage of :class:`core.Stages`."""
+    """Return the ``server(transcript) -> str`` stage of :class:`core.Stages`.
+
+    ``base_url`` is checked here, before the turn runs, so a bad one is an
+    error of the wiring instead of a failure of the server stage: the loop
+    would otherwise turn it into the fallback reply and a zero exit status.
+    """
+
+    _completions_url(base_url)
 
     def server(transcript):
         return chat_completion(

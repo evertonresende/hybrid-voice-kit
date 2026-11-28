@@ -69,9 +69,9 @@ def energy_vad(frame_ms=20.0, threshold=0.01):
     and well below a tone at a normal level. ``None`` is returned when no frame
     reaches it, which the loop reads as "no speech".
     """
-    if frame_ms <= 0.0:
+    if not frame_ms > 0.0:
         raise ValueError(f"frame_ms must be more than zero, got {frame_ms}")
-    if threshold < 0.0:
+    if not threshold >= 0.0:
         raise ValueError(f"threshold must be zero or more, got {threshold}")
     frame = max(1, round(SAMPLE_RATE * frame_ms / 1000.0))
 
@@ -98,9 +98,9 @@ def energy_vad(frame_ms=20.0, threshold=0.01):
 def transcript_stage(input_path):
     """Return an STT that reads the transcript from the ``.txt`` beside ``input_path``.
 
-    A missing file and an empty one raise instead of handing the loop an empty
-    transcript, so a test with no ``.txt`` fails where the mistake is, naming
-    the file it wanted.
+    A missing file, an unreadable one and an empty one raise instead of handing
+    the loop an empty transcript, so a test with no ``.txt`` fails where the
+    mistake is, naming the file it wanted.
     """
     path = Path(input_path).with_suffix(TRANSCRIPT_SUFFIX)
 
@@ -112,6 +112,8 @@ def transcript_stage(input_path):
                 f"{path}: the stub STT reads the transcript from this file, "
                 f"named after the input wav with a {TRANSCRIPT_SUFFIX} suffix"
             ) from None
+        except (UnicodeDecodeError, OSError) as error:
+            raise ValueError(f"{path}: the stub STT could not read it ({error})") from None
         text = text.strip()
         if not text:
             raise ValueError(f"{path}: the stub STT needs a non-empty transcript")
@@ -151,11 +153,11 @@ def tone_tts(ms_per_char=40.0, frequency=440.0, amplitude=0.2, fade_ms=5.0):
     is a longer file. The 5 ms fade at each end keeps the tone from clicking at
     a speaker, and the samples come back as ``float32`` at 16 kHz.
     """
-    if ms_per_char <= 0.0:
+    if not ms_per_char > 0.0:
         raise ValueError(f"ms_per_char must be more than zero, got {ms_per_char}")
     if not 0.0 < amplitude <= 1.0:
         raise ValueError(f"amplitude must be in (0, 1], got {amplitude}")
-    if fade_ms < 0.0:
+    if not fade_ms >= 0.0:
         raise ValueError(f"fade_ms must be zero or more, got {fade_ms}")
 
     def tts(text):
