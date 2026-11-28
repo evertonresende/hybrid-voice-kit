@@ -550,7 +550,7 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
     - one line under Limits on the 29.5 s cut, scoped to the recognizer input, not to the scoring;
   - `docs/PHONE_PROTOCOL.md`:
     - §3 table, a `whisper-small-int8` row. **Android:** the `sherpa-onnx-offline` CLI, one process per wav as in §3.1, with `--whisper-encoder`, `--whisper-decoder`, `--tokens`, `--whisper-language=pt`, `--whisper-task=transcribe` and `--num-threads`. **iOS:** `not run`, for the same reason as `parakeet-v3-int8`. The flag names come from `sherpa-onnx/csrc/offline-whisper-model-config.cc` at `v2.0.3` (`Register("whisper-encoder"`, `Register("whisper-decoder"`, `"whisper-language"`, `Register("whisper-task"`);
-    - §3.1, the package bullet of the new id (the three files);
+    - §3.1, the package bullet of the new id (the three files), the language note (`--whisper-language` left out makes the CLI auto-detect the language, since the `en` default is the Python wrapper's), and the flag-substitution table next to the loop;
     - the last sentence of the `whisper-small-ct2` row ("A sherpa-onnx ONNX export ... would need its own row") points to the new row;
     - the Kokoro and Piper rows stay `not run` (D3-B);
     - the 29.5 s cut, next to the phone material, with the cut scoped to the recognizer input and the timing columns stated to use the whole wav.

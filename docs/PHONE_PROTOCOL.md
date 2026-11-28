@@ -158,8 +158,13 @@ Getting it onto the phone:
   `small-encoder.int8.onnx`, `small-decoder.int8.onnx` and `small-tokens.txt`.
   It is an offline Whisper model, so the flags are `--whisper-encoder`,
   `--whisper-decoder`, `--tokens`, `--whisper-language=pt` and
-  `--whisper-task=transcribe`; there is no `--model-type` for it. Leaving
-  `--whisper-language` out falls back to English. The flag names come from
+  `--whisper-task=transcribe`; there is no `--model-type` for it. `--tokens` is
+  shared with the Parakeet row and stays. Without `--whisper-language`, the
+  Android CLI passes an empty language and the runtime **detects the language
+  from the audio** for a multilingual model; the `en` default is the Python
+  wrapper's (`OfflineRecognizer.from_whisper`), not the C++ CLI's. So the
+  protocol keeps `--whisper-language=pt` explicit, and a row that drops it
+  records that in `notes`. The flag names and the language text come from
   `sherpa-onnx/csrc/offline-whisper-model-config.cc` at `v2.0.3`.
 
 `<workdir>` is one directory on the phone, under `/data/local/tmp/`, with
@@ -191,6 +196,20 @@ done > log/<run_id>.log 2>&1'
 
 adb pull <workdir>/log/<run_id>.log
 ```
+
+For `whisper-small-int8`, the same loop runs with these flags in place of the
+Parakeet ones, and nothing else changes (`--num-threads` and the wav argument
+stay):
+
+| Parakeet flag | Whisper flag |
+|---|---|
+| `--model-type=nemo_transducer` | dropped: there is no `--model-type` for Whisper |
+| `--encoder=<...>/encoder.int8.onnx` | `--whisper-encoder=<...>/small-encoder.int8.onnx` |
+| `--decoder=<...>/decoder.int8.onnx` | `--whisper-decoder=<...>/small-decoder.int8.onnx` |
+| `--joiner=<...>/joiner.int8.onnx` | dropped: Whisper has no joiner |
+| `--tokens=<...>/tokens.txt` | kept, pointed at `small-tokens.txt` |
+| — | `--whisper-language=pt` added, kept explicit (see §3.1) |
+| — | `--whisper-task=transcribe` added |
 
 The `log/` directory is created inside that same `adb shell` command, before
 the loop starts. One repetition is that whole loop, that is 30 processes and 30
