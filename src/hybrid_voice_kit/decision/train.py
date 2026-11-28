@@ -438,7 +438,11 @@ def run(
         },
         "labels": list(INTENT_IDS),
         "feature_size": int(train_features.shape[1]),
-        "head": {"l2": l2, "path": str(head_path), "config": str(config_path)},
+        "head": {
+            "l2": l2,
+            "path": _display_path(head_path),
+            "config": _display_path(config_path),
+        },
         "splits": {
             "train": len(train_rows),
             "valid": len(valid_rows),
@@ -639,6 +643,21 @@ def _worst_errors(texts, intents, probs, labels, count=WORST_ERRORS):
         }
         for row in order[:count]
     ]
+
+
+def _display_path(path):
+    """Return ``path`` without the machine prefix, for a JSON that gets committed.
+
+    A path inside the working directory is written relative to it, which is
+    what the default artifact and result paths already are. Anything else
+    (an absolute ``--out-dir``, a temporary directory in a test) keeps only
+    its name, so no home directory can reach a result file.
+    """
+    path = Path(path)
+    try:
+        return path.resolve().relative_to(Path.cwd().resolve()).as_posix()
+    except ValueError:
+        return path.name
 
 
 def _warnings(temperature_bound, tau):

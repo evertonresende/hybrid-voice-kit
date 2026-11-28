@@ -555,6 +555,31 @@ def test_a_perfect_test_set_has_no_worst_errors(tmp_path):
     assert document["test"]["worst_errors"] == []
 
 
+def test_the_head_paths_in_the_result_never_hold_a_machine_path(tmp_path):
+    document = _run(tmp_path)
+
+    assert document["head"]["path"] == HEAD_FILE
+    assert document["head"]["config"] == CONFIG_FILE
+
+
+def test_a_relative_out_dir_is_written_as_a_relative_path(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    train_rows, valid_rows, test_rows = _dataset()
+
+    document = train.run(
+        train_rows,
+        valid_rows,
+        test_rows,
+        backbone_id="qwen2.5-0.5b-instruct",
+        embedder=_stub_embedder,
+        out_dir="artifacts",
+        result_path="results/decision_v0.json",
+    )
+
+    assert document["head"]["path"] == "artifacts/head.npz"
+    assert document["head"]["config"] == "artifacts/config.json"
+
+
 class _BareTensor:
     """A numpy array with the handful of torch tensor methods ``embed`` calls.
 
