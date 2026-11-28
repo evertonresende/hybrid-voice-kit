@@ -15,13 +15,38 @@ set -euo pipefail
 
 BACKBONE="qwen2.5-0.5b-instruct"
 DATA_DIR="data/decision_v0"
+TEST_SET="eval/decision_v0_test.jsonl"
+
+usage() {
+  cat <<'EOF'
+usage: bash colab/m3_train.sh <setup|smoke|full>
+
+  setup  install the train extra and write the training set to data/decision_v0
+  smoke  train on the first 50 rows of each split, into out/smoke/
+  full   train on every row, into out/decision_v0/, and score out/results/
+EOF
+}
+
+require_dataset() {
+  for path in "$DATA_DIR/train.jsonl" "$DATA_DIR/valid.jsonl" "$TEST_SET"; do
+    if [ ! -f "$path" ]; then
+      echo "colab/m3_train.sh: $path is missing; run setup first" >&2
+      exit 2
+    fi
+  done
+}
 
 if [ ! -f src/hybrid_voice_kit/decision/train.py ]; then
   echo "colab/m3_train.sh: run it from the root of the clone" >&2
   exit 2
 fi
 
-case "${1:-}" in
+if [ "$#" -ne 1 ]; then
+  usage >&2
+  exit 2
+fi
+
+case "$1" in
   setup)
     echo "colab/m3_train.sh: installing the train extra"
     pip install -e '.[train]'
@@ -29,6 +54,7 @@ case "${1:-}" in
     python -m hybrid_voice_kit.decision.dataset --out "$DATA_DIR" --seed 0
     ;;
   smoke)
+    require_dataset
     echo "colab/m3_train.sh: smoke run of $BACKBONE into out/smoke/"
     python -m hybrid_voice_kit.decision.train \
       --backbone "$BACKBONE" \
@@ -38,6 +64,7 @@ case "${1:-}" in
       --result out/smoke/decision_v0.json
     ;;
   full)
+    require_dataset
     echo "colab/m3_train.sh: full run of $BACKBONE into out/decision_v0/"
     python -m hybrid_voice_kit.decision.train \
       --backbone "$BACKBONE" \
@@ -46,13 +73,7 @@ case "${1:-}" in
       --result out/results/decision_v0.json
     ;;
   *)
-    cat >&2 <<'EOF'
-usage: bash colab/m3_train.sh <setup|smoke|full>
-
-  setup  install the train extra and write the training set to data/decision_v0
-  smoke  train on the first 50 rows of each split, into out/smoke/
-  full   train on every row, into out/decision_v0/, and score out/results/
-EOF
+    usage >&2
     exit 2
     ;;
 esac
