@@ -47,7 +47,7 @@ LOCAL_REPLIES = {
 }
 """The fixed pt-BR reply of each known intent: no real side effect happens."""
 
-SERVER_FALLBACK_REPLY = "nao consegui falar com o servidor agora, tente de novo em instantes"
+SERVER_FALLBACK_REPLY = "não consegui falar com o servidor agora, tente de novo em instantes"
 """Spoken when the server stage raises, so the turn still ends with audio."""
 
 if tuple(LOCAL_REPLIES) != KNOWN_INTENT_IDS:
