@@ -19,8 +19,9 @@ Measurements:
   kept out of the RTF mean, p50 and p95 (those are ``None`` only when no warm
   utterance exists);
 - WER and CER use every scored row, the first one included;
-- an utterance that raises is written with its error and counted in
-  ``failures``; the run goes on, and WER and CER use only the scored rows.
+- an utterance that raises, including one whose ``duration_s`` is not positive,
+  is written with its error and counted in ``failures``; the run goes on, and
+  WER and CER use only the scored rows.
 """
 
 import argparse
@@ -169,7 +170,10 @@ def run(
         audio_s = float(row["duration_s"])
         started = clock()
         try:
+            if audio_s <= 0:
+                raise ValueError(f"duration_s must be positive, got {audio_s}")
             hypothesis = transcribe(row["audio"])
+            elapsed = clock() - started
         except Exception as exc:  # noqa: BLE001 - one bad utterance must not stop the run
             records.append(
                 {
@@ -180,13 +184,12 @@ def run(
                 }
             )
             continue
-        decode_s = _round(clock() - started)
         records.append(
             {
                 "id": row["id"],
                 "audio_s": audio_s,
-                "decode_s": decode_s,
-                "rtf": _round(decode_s / audio_s),
+                "decode_s": _round(elapsed),
+                "rtf": _round(elapsed / audio_s),
                 "reference": row["text"],
                 "hypothesis": hypothesis,
             }

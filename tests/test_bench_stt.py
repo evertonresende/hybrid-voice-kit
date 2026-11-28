@@ -225,6 +225,29 @@ def test_a_failed_utterance_is_counted_and_the_run_goes_on():
     assert [record["id"] for record in result["utterances"]] == ["1", "2", "3"]
 
 
+def test_a_non_positive_duration_is_a_failure_and_the_run_goes_on():
+    rows = [
+        _row("1", "O gato subiu.", 0.0),
+        _row("2", "Bom dia.", 1.0),
+    ]
+    hypotheses = {"/data/audio/1.wav": "o gato subiu", "/data/audio/2.wav": "bom dia"}
+
+    result = stt.run("stub", rows, load=_stub_loader(hypotheses), clock=FakeClock())
+
+    summary = result["summary"]
+    assert summary["n"] == 2
+    assert summary["scored"] == 1
+    assert summary["failures"] == 1
+    assert summary["wer"] == 0.0
+    assert result["utterances"][0] == {
+        "id": "1",
+        "audio_s": 0.0,
+        "decode_s": 1.0,
+        "error": "ValueError: duration_s must be positive, got 0.0",
+    }
+    assert result["utterances"][1]["hypothesis"] == "bom dia"
+
+
 def test_the_result_json_has_every_summary_field_and_the_run_record(tmp_path):
     rows = [_row("1", "O gato subiu.", 1.0)]
     result = stt.run(
