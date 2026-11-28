@@ -43,6 +43,8 @@ These are the short ids that T06, T07 and T22 use in their registries.
 | Whisper large-v3 weights | Reference ASR `whisper-large-v3` (GPU, score phase only) | Apache-2.0 on the model card; upstream repository MIT | ✅ | https://huggingface.co/openai/whisper-large-v3 | `06f233fe06e710322aca913c1bc4249a0d71fce1` | 2026-11-28 |
 | Qwen2.5-0.5B-Instruct weights | Decision backbone `qwen2.5-0.5b-instruct` | Apache-2.0 | ✅ | https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct | `7ae557604adf67be50417f59c2c2f167def9a775` | 2026-11-28 |
 | Silero VAD | VAD `silero-vad` | MIT | ✅ | https://github.com/snakers4/silero-vad | 6.3 (PyPI) | 2026-11-28 |
+| openWakeWord | Wake word runtime of T21 (`pipeline/wake_vad.py`) | Apache-2.0 | ✅ for the code; its pre-trained weights are ❌, see the note below | https://github.com/dscripka/openWakeWord | 0.6.0 (PyPI) | 2026-11-28 |
+| TFLite Runtime | Not used: openWakeWord's default runtime | Apache-2.0 | ✅ (not used: no wheel past CPython 3.11 while Colab is 3.13, so T21 feeds the ONNX build through ONNX Runtime) | https://pypi.org/project/tflite-runtime/ | 2.14.0 (PyPI; the newest wheel is `cp311`) | 2026-11-28 |
 | FLEURS `pt_br` | Benchmark dataset | CC BY 4.0 | ✅ attribution required | https://huggingface.co/datasets/google/fleurs | `70bb2e84b976b7e960aa89f1c648e09c59f894dd` | 2026-11-28 |
 
 Training data, where the source states it:
@@ -128,10 +130,16 @@ of the package and are not shipped in this repository.
 - **Whisper large-v3 licence wording.** The plan said MIT; the Hugging Face
   model card says Apache-2.0, while the upstream repository is MIT. Both are
   permissive, so this does not change the decision.
-- **Wake word.** Not covered by T03. D2 is the owner decision on the model, and
-  the shared feature models were already marked unclear in the M1 trainer. No
-  wake word model is downloaded or confirmed here. If D2 chooses option 1,
-  T24 adds the row with its ⚠️ note.
+- **Wake word.** The runtime is covered, the weights are not. `openwakeword`
+  0.6.0 is Apache-2.0 and is what T21 feeds blocks through. Its README states
+  that every pre-trained model it ships is CC BY-NC-SA 4.0, because the
+  training data includes datasets with unknown or restrictive terms; that holds
+  for the six pre-trained heads and for both shared feature models. So the
+  module of T21 takes the three files by path and downloads none, and no weight
+  is confirmed here. Which files T23 uses is the owner decision D2: option 1
+  means a private, measuring-only file set, and T24 then adds its ⚠️ row; option
+  2 means the stub wake word and a `not run` stage. T21 itself adds nothing to
+  the repo beyond the Apache-2.0 runtime.
 - **Not used.** The Piper `pt_BR-edresson-low` voice is an available alternate
   (dataset CC BY 4.0) but is not in the registry: the four voices above already
   cover two engines.

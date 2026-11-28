@@ -782,6 +782,9 @@ Effort is implementation time. For GPU tasks it is the runner's work; the wall-c
 
 ## T21. Real wake word and VAD backends
 
+- **Status:** done, in commit `430dedb`, with the header-order fix of `eec2427`. Re-checked on 2026-11-28 on the local machine (Linux x86_64, 8 CPUs, Python 3.12.3): `.venv/bin/python -m pytest -q` gave 387 passed, `.venv/bin/ruff check .` was clean, and `.venv/bin/python -m pytest -q tests/test_wake_vad.py` gave 35 passed in 0.30 s. No model ran: the wake rule and the VAD slice were driven by stubs over synthetic arrays, so the real wake word and the real Silero VAD are `not run` (D2 and T23). The extras `pipeline`, `bench` and `train` were not installed or resolved locally.
+  - Two facts the code depends on come from the sources, not from a run here: openWakeWord is fed through ONNX Runtime because its default TFLite path needs `tflite-runtime`, whose PyPI metadata 2.14.0 lists wheels only up to `cp311` while the Colab runtime is 3.13; and the openWakeWord pre-trained weights are CC BY-NC-SA 4.0, which is why the module takes model files by path and downloads none.
+  - Open point for T23, not resolved here: `openwakeword` 0.6.0 also declares `tflite-runtime` as a Linux dependency, so resolving the `pipeline` extra on Colab's Python 3.13 is expected to fail on that requirement. The install was `not run` locally (AGENTS.md forbids installing these extras here), and T23 must settle it — a marker or a `--no-deps` install — before its run.
 - **Goal:** the first two real stages, ready for Colab (B4).
 - **Files:**
   - `src/hybrid_voice_kit/pipeline/wake_vad.py` (new):
@@ -791,11 +794,11 @@ Effort is implementation time. For GPU tasks it is the runner's work; the wall-c
   - `pyproject.toml`: extra `pipeline`;
   - `tests/test_wake_vad.py` (new).
 - **Acceptance:**
-  - [ ] The block slicer gives 1280-sample blocks and handles a short last block (pure Python test).
-  - [ ] A missing model file gives an error that names the flag to set.
-  - [ ] Importing `pipeline.wake_vad` loads no heavy library.
-  - [ ] No model runs locally.
-  - [ ] `.venv/bin/python -m pytest -q` is green.
+  - [x] The block slicer gives 1280-sample blocks and handles a short last block (pure Python test).
+  - [x] A missing model file gives an error that names the flag to set.
+  - [x] Importing `pipeline.wake_vad` loads no heavy library.
+  - [x] No model runs locally.
+  - [x] `.venv/bin/python -m pytest -q` is green.
 - **Test command:** `.venv/bin/python -m pytest -q tests/test_wake_vad.py`
 - **Gate:** none
 - **Depends on:** T03, T20 (both live in `pipeline/`)
