@@ -97,6 +97,7 @@ flowchart TD
   T25["T25 Leak sweep<br/>none"]
   T26["T26 Final check of B1–B6<br/>none"]
   F01["F-01 Colab setup without stale torch extensions<br/>none"]
+  F02["F-02 Tokenizer config of the reference ASR<br/>none"]
   T01 --> T02
   T01 --> T04
   T01 --> T05
@@ -168,6 +169,10 @@ flowchart TD
   T16a --> F01
   F01 --> T08b
   F01 --> T16b
+  T07 --> F02
+  T08a --> F02
+  F01 --> F02
+  F02 --> T08b
 ```
 
 The "Depends on" column below is the source of truth; the graph is drawn from it. The order in which the open tasks run is in "Execution order" below the table.
@@ -187,7 +192,7 @@ The "Depends on" column below is the source of truth; the graph is drawn from it
 | T27 | Whisper small int8 for sherpa-onnx | B2 | none; waits for DONO licence confirmation | D3, T06, T11 | 2 h |
 | T28 | History rewrite of D1 | B6 | none; the force-push is DONO (decided in D1) | D1 | 1 h, plus the review |
 | T08a | M2 Colab script | B2 | none | T05, T06, T07 | 2–3 h |
-| T08b | STT run on Colab | B2 | GPU | T02, T08a, T27, T28, F-01 | see the estimate |
+| T08b | STT run on Colab | B2 | GPU | T02, T08a, T27, T28, F-01, F-02 | see the estimate |
 | T08c | STT results into the repo | B2 | none | T08b | 0.5 h |
 | T09b | TTS run on Colab | B2 | GPU | T08b (same runtime session and script) | see the estimate |
 | T09c | TTS results into the repo | B2 | none | T09b | 0.5 h |
@@ -213,6 +218,7 @@ The "Depends on" column below is the source of truth; the graph is drawn from it
 | T25 | Leak sweep | B6 | none | T24, T28 | 1 h |
 | T26 | Final check of B1–B6 | all | none | T25 | 1 h |
 | F-01 | Colab setup without stale torch extensions | B2, B3 | none | T08a, T16a | 1 h |
+| F-02 | Tokenizer config of the reference ASR | B2 | none | T07, T08a, F-01 | 0.5 h |
 
 Effort is implementation time. The GPU parts are in hours of a connected Colab runtime, in the estimate below; none of them has been measured.
 
@@ -229,21 +235,22 @@ Done: T01–T07, T11–T15, T18–T22, T28 and T16a. The first T16b attempt (at 
 |---|---|---|---|
 | 1 | editing child | T08a, review, push | green CI |
 | 2 | editing child | F-01, review, push. It edits the script of order 1, so it starts after that push | green CI on a tip that holds T08a and F-01 |
-| 3 | GPU executor | T16b, second attempt, in a runtime session of its own, at the tip of order 2 (T16b "Before the session") | the hand-over files and the cell log |
-| 4 | editing child | T16c, review, push | green CI |
-| 5 | editing child | T17, review, push | green CI |
-| 6 | editing child | T27 once the owner answers, review, push. On a no, the orchestrator drops `whisper-small-int8` from D3-A and T08 instead, and T08b measures the other two ids | green CI |
-| 7 | GPU executor | one runtime session at a green tip that holds orders 1, 2 and 6: T08b, then T09b | the hand-over files and the cell log |
-| 8 | editing child | T08c and T09c, one commit each, review, push | green CI |
-| 9 | editing child | T10, review, push | green CI |
-| 10 | editing child | T23a, review, push; the GPL reading of T23 is confirmed first | green CI |
-| 11 | GPU executor | a runtime session of its own: T23b | the hand-over file and the cell log |
-| 12 | editing child | T23c, review, push | green CI |
-| 13 | editing child | T24, review, push | green CI |
-| 14 | Reviewer | T25 | the sweep report |
-| 15 | editing child | T26 | the final check |
+| 3 | editing child | F-02, review, push. It edits the files of order 2, so it starts after that push. It may run while order 4 runs, because the GPU executor edits nothing | green CI on a tip that holds F-01 and F-02 |
+| 4 | GPU executor | T16b, second attempt, in a runtime session of its own, at the tip of order 2 (T16b "Before the session") | the hand-over files and the cell log |
+| 5 | editing child | T16c, review, push | green CI |
+| 6 | editing child | T17, review, push | green CI |
+| 7 | editing child | T27 once the owner answers, review, push. On a no, the orchestrator drops `whisper-small-int8` from D3-A and T08 instead, and T08b measures the other two ids | green CI |
+| 8 | GPU executor | one runtime session at a green tip that holds orders 1, 2, 3 and 7: T08b, then T09b | the hand-over files and the cell log |
+| 9 | editing child | T08c and T09c, one commit each, review, push | green CI |
+| 10 | editing child | T10, review, push | green CI |
+| 11 | editing child | T23a, review, push; the GPL reading of T23 is confirmed first | green CI |
+| 12 | GPU executor | a runtime session of its own: T23b | the hand-over file and the cell log |
+| 13 | editing child | T23c, review, push | green CI |
+| 14 | editing child | T24, review, push | green CI |
+| 15 | Reviewer | T25 | the sweep report |
+| 16 | editing child | T26 | the final check |
 
-Order 6 takes the next free editing slot as soon as the owner answers, so it may come before order 4 or 5. If it comes before order 2, F-01 builds on it, because both touch `colab/m2_bench.sh` and `tests/test_colab_scripts.py`. T16b left the M2 session on 2026-11-28 so that M3 does not wait for T27; this costs one more install, about 6 min (A2). A failure in a run becomes an `F-xx` task (principle 7) before the next run.
+Order 7 takes the next free editing slot as soon as the owner answers, so it may come before order 5 or 6. If it comes before order 3, F-02 builds on it, because both touch `colab/m2_bench.sh`. T16b left the M2 session on 2026-11-28 so that M3 does not wait for T27; this costs one more install, about 6 min (A2). A failure in a run becomes an `F-xx` task (principle 7) before the next run.
 
 ## Colab runtime estimate
 
@@ -276,7 +283,7 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
 | T23b | new session: install 6 min + downloads ≤ (671 + 354 + 988 MB) ÷ 50 MB/s ≈ 0.7 min + the input turns ≈ 1 min + smoke, 1 process ≈ 0.5 min + full, 3 turns × 5 repetitions × 30 s = 7.5 min | ≈ 16 min ≈ 0.26 h | ≈ 25 min ≈ 0.4 h |
 | **Total** | the T16b session ≈ 10 min; the M2 session (T08b + T09b) ≈ 144 min; the T23b session ≈ 16 min | **≈ 170 min ≈ 2.8 h** | **≈ 317 min ≈ 5.3 h** |
 
-**Spent.** The first T16b attempt (2026-11-28, `3beea88`, Colab T4) used about 4.5 min ≈ 0.075 h by the executor's count. Its log's own timestamps give 204 s from the clone to the failure, `setup` included. The totals above leave it out. The rows also leave out the uninstall and the import and CUDA check that F-01 adds to each `setup`, whose time is not measured.
+**Spent.** The first T16b attempt (2026-11-28, `3beea88`, Colab T4) used about 4.5 min ≈ 0.075 h by the executor's count. Its log's own timestamps give 204 s from the clone to the failure, `setup` included. The totals above leave it out. The rows also leave out the uninstall and the import and CUDA check that F-01 adds to each `setup`, whose time is not measured. F-02 moves the T09b smoke (≈ 3 min) into the T08b block, so the rows of T08b and T09b shift by that much, and the M2 session total does not change.
 
 ---
 
@@ -793,25 +800,30 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
 ### T08b. STT run on Colab
 
 - **Who:** a GPU executor. It edits nothing in the repo.
-- **Before the session, locally:** `gh run list --workflow tests.yml --commit <SHA> --json conclusion -q '.[0].conclusion'` prints `success`, where `<SHA>` is on `origin/main` and holds T08a, F-01 and T27, or T08a, F-01 and the owner's no to T27 (order 7 of "Execution order").
+- **Before the session, locally:** `gh run list --workflow tests.yml --commit <SHA> --json conclusion -q '.[0].conclusion'` prints `success`, where `<SHA>` is on `origin/main` and holds T08a, F-01, F-02 and T27, or T08a, F-01, F-02 and the owner's no to T27 (order 8 of "Execution order").
 - **Colab, GPU runtime.** Bring the code in as in T16b: a git bundle of `main`, with the same sha256 on both sides, so no GitHub token reaches the runtime. Then, from the clone root:
 
   ```bash
   git checkout --detach <SHA> && git rev-parse HEAD       # <SHA>
   git status --porcelain                                  # nothing
   bash colab/m2_bench.sh setup
+  python -c 'from transformers import AutoProcessor; t = AutoProcessor.from_pretrained("models/asr/whisper-large-v3", local_files_only=True).tokenizer; print("asr tokenizer:", len(t.all_special_ids), t.convert_tokens_to_ids("<|pt|>") in t.all_special_ids)'   # asr tokenizer: 108 True (F-02)
   bash colab/m2_bench.sh stt --limit 5                    # smoke: out/smoke/stt-<id>.json, n = 5 each
+  bash colab/m2_bench.sh tts --limit 5                    # the T09b smoke, moved here by F-02: out/smoke/tts-<id>.json
   bash colab/m2_bench.sh stt                              # full: out/results/stt-<id>.json
   python3 -c 'import json; r=[json.loads(l) for l in open("data/fleurs_pt_br/manifest.jsonl")]; print(len(r), sum(x["duration_s"] >= 29.5 for x in r))'
   ```
+
+  The T09b smoke runs here, before the full `stt`. So the first real load of the reference ASR, and its first `generate` on the GPU, come about 12 min into the session instead of about 85 min (A1–A3, not measured). If the `asr tokenizer:` line does not print `108 True`, or the smoke fails, the executor stops and hands the log over (principle 7).
 
 - **Hand-over** (to the directory the orchestrator names, outside the repo): `out/results/stt-*.json`, `data/fleurs_pt_br/ids.txt`, and the log of the cells, which includes the last line above. No audio, no model file, no manifest text and no secret leaves the runtime.
 - **Acceptance:**
   - [ ] Each id of `BACKENDS` has a smoke JSON with `n` 5, and then a full JSON.
   - [ ] `setup` prints its `import check:` and `cuda check:` lines (F-01) before the first download.
+  - [ ] The `asr tokenizer:` line prints `108 True` (F-02), before the STT smoke.
   - [ ] The runtime session stays open for T09b.
 - **Gate:** GPU
-- **Depends on:** T02, T08a, T27 (or the owner's no to it, order 6 of "Execution order"), T28, F-01
+- **Depends on:** T02, T08a, T27 (or the owner's no to it, order 7 of "Execution order"), T28, F-01, F-02
 
 ### T08c. STT results into the repo
 
@@ -839,10 +851,9 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
 ### T09b. TTS run on Colab
 
 - **Who:** the same GPU executor, in the same runtime session, right after T08b; no second install.
-- **Colab, from the clone root:**
+- **Colab, from the clone root.** The smoke (`tts --limit 5`) already ran in the T08b block, before the full `stt` (F-02):
 
   ```bash
-  bash colab/m2_bench.sh tts --limit 5                    # smoke: out/smoke/tts-<id>.json
   bash colab/m2_bench.sh tts                              # full: out/results/tts-<id>.json
   ```
 
@@ -1549,3 +1560,59 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
 - **Test command:** `.venv/bin/python -m pytest -q tests/test_colab_scripts.py`
 - **Gate:** none
 - **Depends on:** T08a (pushed), T16a
+
+## F-02. Tokenizer config of the reference ASR
+
+- **Status:** not started.
+- **Goal:** the reference ASR of the T09b `score` phase loads the tokenizer that `openai/whisper-large-v3` publishes, so that no Whisper special token can land in a hypothesis and inflate the round-trip or floor WER (B2). This closes the gap that the T08a implementer raised and the T08a review confirmed, before the M2 session.
+- **Facts.**
+  - `bench.tts.ASR_FILES` (T07) has five files: `config.json`, `generation_config.json`, `model.safetensors`, `preprocessor_config.json` and `tokenizer.json`. `load_asr` checks them, then calls `AutoProcessor.from_pretrained(<dir>, local_files_only=True)`. `colab/m2_bench.sh setup` downloads exactly those five (T08a).
+  - At the pinned revision `06f233fe06e710322aca913c1bc4249a0d71fce1`, the repo also has six more small files: `tokenizer_config.json` (282,843 B), `special_tokens_map.json` (2,072 B), `added_tokens.json` (34,648 B), `vocab.json` (1,036,558 B), `merges.txt` (493,869 B) and `normalizer.json` (52,666 B). The sizes come from `curl -s https://huggingface.co/api/models/openai/whisper-large-v3/tree/06f233fe06e710322aca913c1bc4249a0d71fce1`, run on the local machine on 2026-11-28.
+  - **Run on the local machine on 2026-11-28 (Linux x86_64, 8 CPUs).**
+    - Inputs: the ten small files, downloaded at the pinned revision into a scratch directory outside the repo. No weight file was downloaded.
+    - Software: `transformers 5.24.1`, `tokenizers 0.23.3` and `torch 2.15.0+cpu`, from an install outside the repo venv that this task did not make. The repo venv has none of them (principle 2).
+    - Method: each file set ran in its own process with `HF_HUB_OFFLINE=1`. The process called `AutoTokenizer.from_pretrained(<dir>, local_files_only=True)` and `AutoProcessor.from_pretrained(<dir>, local_files_only=True)`, then `tokenizer._decode_asr` on hand-made token ids. `transformers` imported torch on its own. No model was built and no weight was loaded.
+    - The ids `[19812, 6801, 11, 50267, 9379, 7577, 30, 50364]` are ` Bom dia,`, then `<|pt|>`, then ` tudo bem?`, then `<|notimestamps|>`. The results per set:
+      - **the four small files of `ASR_FILES`:** both loads pass. 1 special id, and `pad_token` is `None`. The ids decode to ` Bom dia,<|pt|> tudo bem?<|notimestamps|>`. With the four init tokens in front, `<|startoftranscript|><|pt|><|transcribe|><|notimestamps|>` decodes as text too;
+      - **the same plus `tokenizer_config.json`:** 108 special ids, and `pad_token` is `<|endoftext|>`. The ids decode to ` Bom dia, tudo bem?`;
+      - **all ten small files:** the same as the line above;
+      - **the four files plus `special_tokens_map.json` alone:** also 108 special ids and clean text.
+
+      Text tokens alone decode the same in every set; only the special tokens differ. In the last three sets, the processor's tokenizer is the same: the same sha256 of `backend_tokenizer.to_str()`, the same sorted `all_special_ids`, 51,866 tokens, and `pad_token_id` and `eos_token_id` both 50257.
+  - **Why it matters.**
+    - The ASR pipeline passes every Whisper output to `tokenization_whisper._decode_asr`. That function keeps as text every id below `<|notimestamps|>` + 1 that is not in `all_special_ids`.
+    - `generate` strips the init tokens before that call (`generation_whisper._postprocess_outputs`). So a clean output decodes the same with five files.
+    - But `suppress_tokens` in `generation_config.json` does not block 101 special tokens: the 100 language tokens and `<|notimestamps|>`. With five files, any of them that the model emits lands in `hypothesis` or `floor_hypothesis`. `normalize_ptbr` then turns it into an extra word (`pt`, `notimestamps`). The result is a wrong WER with exit 0, no error and no warning.
+    - With `tokenizer_config.json` present, `_decode_asr` drops these tokens.
+- **Decision:** add `tokenizer_config.json`, and nothing else.
+  - It is the tokenizer's own config. It holds `added_tokens_decoder` (1,609 entries), the 107 `additional_special_tokens` and the `pad_token`.
+  - `special_tokens_map.json` and `added_tokens.json` are read only when that config has no `added_tokens_decoder`: that is the legacy branch of `_from_pretrained` in `tokenization_utils_base.py`. `special_tokens_map.json` alone also gives 108, but only through that legacy branch.
+  - `vocab.json` and `merges.txt` are not needed while `tokenizer.json` is there: without them, the tokenizer is the same as with all ten files (Facts).
+  - `normalizer.json` is the English spelling normalizer. Only `decode(normalize=True)` uses it, and nothing here calls that.
+  - So none of those five files is downloaded, and T08a's rule still holds: no download of a file that the loaders do not check.
+  - **Not touching it** is rejected: the error is silent, and finding it after the session costs the whole M2 session again, because T09c needs the T08b SHA.
+  - **An `F-xx` task, not an amendment:** T07 and T08a are done, and their boxes are checked against recorded SHAs and CI runs. As with F-01, the fix gets its own red test, its own commit and its own review.
+- **Files:**
+  - `src/hybrid_voice_kit/bench/tts.py`: add `"tokenizer_config.json"` to `ASR_FILES`, after `"tokenizer.json"`. Nothing else changes.
+  - `colab/m2_bench.sh`: add `tokenizer_config.json` to the reference-ASR loop of `setup`, after `tokenizer.json`. Nothing else changes, and the F-01 steps stay as they are.
+  - `tests/test_bench_tts.py`: add `test_the_asr_files_include_the_tokenizer_config`, next to `test_the_asr_files_include_the_generation_config`. It asserts `"tokenizer_config.json" in tts.ASR_FILES`. Its one-line docstring gives the reason: without that file the tokenizer has one special id, so a language or task token decodes as text.
+  - `tests/test_colab_scripts.py`: no edit. `test_m2_bench_setup_downloads_exactly_the_files_the_loaders_check` compares the downloads with `ASR_FILES`. It turns red after the `tts.py` change, and green again after the script change.
+  - `THIRD_PARTY.md`: no edit. Its row "Whisper large-v3 weights" records the repo and the revision, not a file list, and the new file is at that revision.
+  - `docs/PLAN.md`: the F-02 Status and boxes. The graph, table, execution order, T08b, T09b and estimate lines come in with this section.
+- **Proof before the GPU:**
+  - **The tests.** The red-then-green tests prove that the loader checks the file and that `setup` downloads it. They prove nothing about `transformers`.
+  - **The local run.** The run in Facts proves the tokenizer state for these exact files and this exact version, offline.
+  - **On Colab, before any full run, two steps in the T08b block:**
+    - right after `setup`, the `asr tokenizer:` line must print `108 True`. It takes seconds and does not use the GPU;
+    - the T09b smoke runs right after the STT smoke. So the first real load of the model and its first `generate(language="portuguese")` on the GPU come about 12 min into the session instead of about 85 min. These times come from A1–A3 of the estimate and are not measured.
+  - **Not run yet.** The model load, `generate` and the whole pipeline stay `not run` until that session.
+- **Not in scope:** the other five small files; any change to `load_asr`, `score` or the pipeline call; a Colab run.
+- **Acceptance:**
+  - [ ] `test_the_asr_files_include_the_tokenizer_config` fails before the `tts.py` change and passes after it. `test_m2_bench_setup_downloads_exactly_the_files_the_loaders_check` fails after the `tts.py` change alone and passes after the script change.
+  - [ ] `bash -n colab/m2_bench.sh` passes, `.venv/bin/python -m pytest -q` is green and `.venv/bin/ruff check .` is clean.
+  - [ ] `ASR_FILES` and the `setup` loop name the same six files, and no other file of `openai/whisper-large-v3` is downloaded.
+  - [ ] The CI run of the pushed tip is `success` for `tests (3.11)` and `tests (3.13)`.
+  - [ ] The F-02 Status says the real load on Colab is `not run` until the M2 session.
+- **Test command:** `.venv/bin/python -m pytest -q tests/test_bench_tts.py tests/test_colab_scripts.py`
+- **Gate:** none
+- **Depends on:** T07, T08a, F-01 (pushed)
