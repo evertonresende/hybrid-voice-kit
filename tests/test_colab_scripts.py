@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from hybrid_voice_kit.bench import fleurs as bench_fleurs
 from hybrid_voice_kit.bench import stt as bench_stt
 from hybrid_voice_kit.bench import tts as bench_tts
 from hybrid_voice_kit.decision import dataset, train
@@ -33,6 +34,13 @@ if [ "$name" = pip ]; then
 fi
 if [ "$name" = curl ]; then
   exit "${CURL_EXIT:-0}"
+fi
+if [ "$name" = python ]; then
+  for arg in "$@"; do
+    if [ "$arg" = score ]; then
+      exit "${SCORE_EXIT:-0}"
+    fi
+  done
 fi
 exit "${PYTHON_EXIT:-0}"
 """
@@ -361,6 +369,9 @@ def m2_clone(tmp_path):
     bench.mkdir(parents=True)
     shutil.copyfile(M2_SCRIPT, repo / "colab" / "m2_bench.sh")
     (bench / "stt.py").write_text("", encoding="utf-8")
+    fleurs_dir = repo / "data" / "fleurs_pt_br"
+    fleurs_dir.mkdir(parents=True)
+    (fleurs_dir / "manifest.jsonl").write_text("", encoding="utf-8")
 
     bin_dir = repo / "stub_bin"
     bin_dir.mkdir()
@@ -374,7 +385,18 @@ def m2_clone(tmp_path):
     return repo, bin_dir
 
 
-def _run_m2(repo, bin_dir, argv, *, cwd=None, pip_exit=0, curl_exit=0, python_exit=0, extra=None):
+def _run_m2(
+    repo,
+    bin_dir,
+    argv,
+    *,
+    cwd=None,
+    pip_exit=0,
+    curl_exit=0,
+    python_exit=0,
+    score_exit=0,
+    extra=None,
+):
     log = repo / "stub.log"
     if log.exists():
         log.unlink()
@@ -384,6 +406,7 @@ def _run_m2(repo, bin_dir, argv, *, cwd=None, pip_exit=0, curl_exit=0, python_ex
     env["PIP_EXIT"] = str(pip_exit)
     env["CURL_EXIT"] = str(curl_exit)
     env["PYTHON_EXIT"] = str(python_exit)
+    env["SCORE_EXIT"] = str(score_exit)
     env.pop("THREADS", None)
     if extra:
         env.update(extra)
@@ -499,24 +522,36 @@ def test_m2_bench_setup_downloads_exactly_the_files_the_loaders_check(m2_clone):
     _, calls = _run_m2(repo, bin_dir, ["setup"])
     dests, _urls = _m2_downloads(calls)
     assert dests, "colab/m2_bench.sh downloads nothing"
-    assert all(Path(dest).parts[0] == "models" for dest in dests)
 
-    for backend_id, files in bench_stt.BACKEND_FILES.items():
-        model_dir = Path("models") / "stt" / backend_id
-        got = sorted(Path(dest).name for dest in dests if Path(dest).parent == model_dir)
-        assert got == sorted(files), f"{backend_id}: {got}"
-
-    asr_dir = Path("models") / "asr" / "whisper-large-v3"
-    got_asr = sorted(Path(dest).name for dest in dests if Path(dest).parent == asr_dir)
-    assert got_asr == sorted(bench_tts.ASR_FILES)
-
-    expected_tts = {
-        name for voice_id in bench_tts.VOICES for name in bench_tts.BACKEND_FILES[voice_id]
+    expected_all = {
+        str(Path("models") / "stt" / backend_id / name)
+        for backend_id, files in bench_stt.BACKEND_FILES.items()
+        for name in files
     }
-    got_tts = {
-        Path(dest).name for dest in dests if Path(dest).parent == Path("models") / "tts"
+    expected_all |= {
+        str(Path("models") / "asr" / "whisper-large-v3" / name)
+        for name in bench_tts.ASR_FILES
     }
-    assert got_tts == expected_tts
+    expected_all |= {
+        str(Path("models") / "tts" / name)
+        for voice_id in bench_tts.VOICES
+        for name in bench_tts.BACKEND_FILES[voice_id]
+    }
+
+    assert len(dests) == len(set(dests)), f"duplicated downloads: {sorted(dests)}"
+    assert set(dests) == expected_all
+
+
+@pytest.mark.skipif(BASH is None, reason="bash is not installed")
+def test_m2_bench_setup_downloads_to_every_models_subdirectory_only(m2_clone):
+    repo, bin_dir = m2_clone
+    _, calls = _run_m2(repo, bin_dir, ["setup"])
+    dests, _urls = _m2_downloads(calls)
+    allowed = {("models", "stt"), ("models", "tts"), ("models", "asr")}
+    for dest in dests:
+        parts = Path(dest).parts
+        assert parts[0] == "models", f"{dest} is outside models/"
+        assert parts[:2] in allowed, f"{dest} is in an unexpected models/ subdirectory"
 
 
 @pytest.mark.skipif(BASH is None, reason="bash is not installed")
@@ -581,10 +616,11 @@ def test_m2_bench_stt_runs_every_backend(m2_clone, limit):
 
 
 @pytest.mark.skipif(BASH is None, reason="bash is not installed")
-def test_m2_bench_stt_stops_and_names_the_failed_backend(m2_clone):
+@pytest.mark.parametrize("python_exit", [2, 9, 137])
+def test_m2_bench_stt_stops_and_names_the_failed_backend(m2_clone, python_exit):
     repo, bin_dir = m2_clone
-    result, calls = _run_m2(repo, bin_dir, ["stt"], python_exit=9)
-    assert result.returncode == 1
+    result, calls = _run_m2(repo, bin_dir, ["stt"], python_exit=python_exit)
+    assert result.returncode == python_exit
     assert len(calls) == 1
     failed = calls[0][1][calls[0][1].index("--backend") + 1]
     assert failed in bench_stt.BACKENDS
@@ -639,19 +675,35 @@ def test_m2_bench_tts_synthesizes_then_scores_every_voice(m2_clone, limit):
             )
         )
 
-    assert len(calls) == len(expected)
-    assert sorted(calls) == sorted(expected)
+    assert calls == expected
 
 
 @pytest.mark.skipif(BASH is None, reason="bash is not installed")
-def test_m2_bench_tts_stops_and_names_the_failed_voice(m2_clone):
+@pytest.mark.parametrize("python_exit", [2, 9, 137])
+def test_m2_bench_tts_stops_and_names_the_failed_voice_in_synth(m2_clone, python_exit):
     repo, bin_dir = m2_clone
-    result, calls = _run_m2(repo, bin_dir, ["tts"], python_exit=9)
-    assert result.returncode == 1
+    result, calls = _run_m2(repo, bin_dir, ["tts"], python_exit=python_exit)
+    assert result.returncode == python_exit
     assert len(calls) == 1
     failed = calls[0][1][calls[0][1].index("--voice") + 1]
     assert failed in bench_tts.VOICES
     assert failed in result.stderr
+    assert "synth" in result.stderr
+
+
+@pytest.mark.skipif(BASH is None, reason="bash is not installed")
+@pytest.mark.parametrize("score_exit", [2, 9, 137])
+def test_m2_bench_tts_stops_and_names_the_failed_voice_in_score(m2_clone, score_exit):
+    repo, bin_dir = m2_clone
+    result, calls = _run_m2(repo, bin_dir, ["tts"], score_exit=score_exit)
+    assert result.returncode == score_exit
+    assert len(calls) == 2
+    assert calls[0][1][calls[0][1].index("synth")] == "synth"
+    assert calls[1][1][calls[1][1].index("score")] == "score"
+    failed = calls[0][1][calls[0][1].index("--voice") + 1]
+    assert failed in bench_tts.VOICES
+    assert failed in result.stderr
+    assert "score" in result.stderr
 
 
 @pytest.mark.skipif(BASH is None, reason="bash is not installed")
@@ -672,3 +724,102 @@ def test_m2_bench_stops_when_nproc_is_smaller_than_threads(m2_clone):
     assert result.returncode == 2
     assert "fewer than THREADS" in result.stderr
     assert calls == []
+
+
+@pytest.mark.skipif(BASH is None, reason="bash is not installed")
+@pytest.mark.parametrize("threads", ["0", "abc", "-1"])
+@pytest.mark.parametrize("subcommand", ["stt", "tts"])
+def test_m2_bench_rejects_a_bad_threads_value(m2_clone, subcommand, threads):
+    repo, bin_dir = m2_clone
+    result, calls = _run_m2(repo, bin_dir, [subcommand], extra={"THREADS": threads})
+    assert result.returncode == 2
+    assert "THREADS" in result.stderr
+    assert calls == []
+
+
+@pytest.mark.skipif(BASH is None, reason="bash is not installed")
+@pytest.mark.parametrize("subcommand", ["stt", "tts"])
+def test_m2_bench_asks_for_the_manifest_before_running_any_backend(m2_clone, subcommand):
+    repo, bin_dir = m2_clone
+    (repo / "data" / "fleurs_pt_br" / "manifest.jsonl").unlink()
+    result, calls = _run_m2(repo, bin_dir, [subcommand])
+    assert result.returncode == 2
+    assert "manifest.jsonl" in result.stderr
+    assert "run setup first" in result.stderr
+    assert calls == []
+
+
+@pytest.mark.skipif(BASH is None, reason="bash is not installed")
+def test_the_fleurs_argv_matches_the_real_parser(m2_clone, monkeypatch):
+    repo, bin_dir = m2_clone
+    _, calls = _run_m2(repo, bin_dir, ["setup"])
+    argv = next(args[2:] for name, args in calls if name == "python")
+    captured = {}
+
+    def fake_download(out, n=200, seed=0, revision=None):
+        captured["out"] = out
+        captured["n"] = n
+        captured["seed"] = seed
+        return []
+
+    monkeypatch.setattr(bench_fleurs, "download", fake_download)
+    bench_fleurs.main(argv)
+    assert captured == {"out": "data/fleurs_pt_br", "n": 200, "seed": 0}
+
+
+@pytest.mark.skipif(BASH is None, reason="bash is not installed")
+@pytest.mark.parametrize("limit", [None, "5"])
+def test_the_stt_argv_matches_the_real_parser(m2_clone, monkeypatch, limit):
+    repo, bin_dir = m2_clone
+    argv = ["stt"] + ([] if limit is None else ["--limit", limit])
+    _, calls = _run_m2(repo, bin_dir, argv)
+    captured = []
+
+    def fake_run(backend_id, rows, **kwargs):
+        captured.append({"backend_id": backend_id, **kwargs})
+        return {"summary": {"scored": 0, "n": 0, "failures": 0, "wer": 0.0, "rtf_p50": 0.0}}
+
+    monkeypatch.setattr(bench_stt, "run", fake_run)
+    monkeypatch.chdir(repo)
+    for _name, args in calls:
+        bench_stt.main(args[2:])
+
+    assert len(captured) == len(bench_stt.BACKENDS)
+    for entry in captured:
+        assert entry["backend_id"] in bench_stt.BACKENDS
+        assert entry["threads"] == 2
+        assert entry["limit"] == (None if limit is None else 5)
+
+
+@pytest.mark.skipif(BASH is None, reason="bash is not installed")
+@pytest.mark.parametrize("limit", [None, "5"])
+def test_the_tts_argv_matches_the_real_parser(m2_clone, monkeypatch, limit):
+    repo, bin_dir = m2_clone
+    argv = ["tts"] + ([] if limit is None else ["--limit", limit])
+    _, calls = _run_m2(repo, bin_dir, argv)
+    synth_calls, score_calls = [], []
+
+    def fake_synth(voice_id, rows, out_dir, **kwargs):
+        synth_calls.append({"voice_id": voice_id, "out_dir": out_dir, **kwargs})
+        return {"synth": {"synthesized": 0, "n": 0, "failures": 0, "rtf_p50": 0.0}}
+
+    def fake_score(document, rows, audio_dir, **kwargs):
+        score_calls.append({"audio_dir": audio_dir, **kwargs})
+        return {"score": {"scored": 0, "n": 0, "failures": 0, "wer": 0.0, "floor_wer": 0.0}}
+
+    monkeypatch.setattr(bench_tts, "synth", fake_synth)
+    monkeypatch.setattr(bench_tts, "score", fake_score)
+    monkeypatch.chdir(repo)
+    for _name, args in calls:
+        bench_tts.main(args[2:])
+
+    assert len(synth_calls) == len(bench_tts.VOICES)
+    assert len(score_calls) == len(bench_tts.VOICES)
+    for entry in synth_calls:
+        assert entry["voice_id"] in bench_tts.VOICES
+        assert entry["out_dir"] == f"out/tts/{entry['voice_id']}"
+        assert entry["threads"] == 2
+        assert entry["limit"] == (100 if limit is None else 5)
+    for entry in score_calls:
+        assert entry["audio_dir"].startswith("out/tts/")
+        assert entry["asr_device"] == 0

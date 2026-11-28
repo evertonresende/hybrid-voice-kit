@@ -112,8 +112,16 @@ setup() {
   nvidia-smi -L
 }
 
+require_manifest() {
+  if [ ! -f "$MANIFEST" ]; then
+    echo "colab/m2_bench.sh: $MANIFEST is missing; run setup first" >&2
+    exit 2
+  fi
+}
+
 run_stt() {
-  local id args
+  local id args status
+  require_manifest
   for id in "${STT_IDS[@]}"; do
     echo "colab/m2_bench.sh: stt $id into $OUT_DIR"
     args=(
@@ -126,15 +134,18 @@ run_stt() {
     if [ -n "$LIMIT" ]; then
       args+=(--limit "$LIMIT")
     fi
-    if ! python "${args[@]}"; then
+    status=0
+    python "${args[@]}" || status=$?
+    if [ "$status" -ne 0 ]; then
       echo "colab/m2_bench.sh: backend $id failed" >&2
-      exit 1
+      exit "$status"
     fi
   done
 }
 
 run_tts() {
-  local id audio_dir result args
+  local id audio_dir result args status
+  require_manifest
   for id in "${TTS_IDS[@]}"; do
     audio_dir="out/tts/$id"
     result="$OUT_DIR/tts-$id.json"
@@ -150,18 +161,25 @@ run_tts() {
     if [ -n "$LIMIT" ]; then
       args+=(--limit "$LIMIT")
     fi
-    if ! python "${args[@]}"; then
+    status=0
+    python "${args[@]}" || status=$?
+    if [ "$status" -ne 0 ]; then
       echo "colab/m2_bench.sh: voice $id failed in synth" >&2
-      exit 1
+      exit "$status"
     fi
     echo "colab/m2_bench.sh: tts score $id on the GPU"
-    if ! python -m hybrid_voice_kit.bench.tts score \
-      --manifest "$MANIFEST" \
-      --audio-dir "$audio_dir" \
-      --result "$result" \
-      --asr-device 0; then
+    args=(
+      -m hybrid_voice_kit.bench.tts score
+      --manifest "$MANIFEST"
+      --audio-dir "$audio_dir"
+      --result "$result"
+      --asr-device 0
+    )
+    status=0
+    python "${args[@]}" || status=$?
+    if [ "$status" -ne 0 ]; then
       echo "colab/m2_bench.sh: voice $id failed in score" >&2
-      exit 1
+      exit "$status"
     fi
   done
 }
