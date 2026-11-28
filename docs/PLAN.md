@@ -764,17 +764,18 @@ Effort is implementation time. For GPU tasks it is the runner's work; the wall-c
 
 ## T20. Pipeline CLI and end-to-end test
 
+- **Status:** done, in commit `8162aae`. Re-checked on 2026-11-28 on the local machine (Linux x86_64, 8 CPUs): `.venv/bin/python -m pytest -q` gave 338 passed, `.venv/bin/ruff check .` was clean, and `.venv/bin/python -m pytest -q tests/test_pipeline_e2e.py` gave 17 passed. One CLI turn over a synthetic wav (a 220 Hz tone, then silence) against the loopback fake server of `tests/fake_llm.py` gave the log `stage=wake ms=0.003`, `stage=vad ms=0.386`, `stage=stt ms=0.125`, `stage=decide ms=0.057`, `stage=server ms=50.264`, `stage=tts ms=1.160`, `route=server total_ms=51.994`, exit 0, 1 request at the fake server, and an output wav of 18560 frames, mono, 16000 Hz, 16 bit. The text server was the loopback fake only: `--backends real`, a real wake word, VAD, STT, decision head and TTS are `not run` (T21, T22).
 - **Goal:** the one command line of B4, proven end to end with stub stages and the fake server (B4).
 - **Files:**
   - `src/hybrid_voice_kit/pipeline/__main__.py` (new): `python -m hybrid_voice_kit.pipeline --in in.wav --out out.wav --server-url URL --server-model NAME [--tau F] [--backends stub|real]`;
   - `src/hybrid_voice_kit/pipeline/stubs.py` (new): a wake word that fires at the start, an energy VAD, an STT that reads the transcript from the `.txt` file with the same name as the input wav, a keyword decider, a TTS that makes a tone whose length follows the text;
   - `tests/test_pipeline_e2e.py` (new). The input wav is synthetic (tone and silence), made in the test. No recording of a person.
 - **Acceptance:**
-  - [ ] An open question ("quantos dias tem um ano") → exit 0, a valid 16 kHz mono `out.wav`, and the fake server got exactly 1 request with that text.
-  - [ ] "coloca um timer de cinco minutos" → route `local`, and the fake server got 0 requests.
-  - [ ] The log has a `stage=` line with milliseconds for `wake`, `vad`, `stt`, `decide`, `server` (when called) and `tts`, plus `total_ms`.
-  - [ ] Server down (an unused port) → exit 0, the fallback audio, and `route=server_error` in the log.
-  - [ ] `.venv/bin/python -m pytest -q` is green.
+  - [x] An open question ("quantos dias tem um ano") → exit 0, a valid 16 kHz mono `out.wav`, and the fake server got exactly 1 request with that text.
+  - [x] "coloca um timer de cinco minutos" → route `local`, and the fake server got 0 requests.
+  - [x] The log has a `stage=` line with milliseconds for `wake`, `vad`, `stt`, `decide`, `server` (when called) and `tts`, plus `total_ms`.
+  - [x] Server down (an unused port) → exit 0, the fallback audio, and `route=server_error` in the log.
+  - [x] `.venv/bin/python -m pytest -q` is green.
 - **Test command:** `.venv/bin/python -m pytest -q tests/test_pipeline_e2e.py`
 - **Gate:** none
 - **Depends on:** T18, T19
