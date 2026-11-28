@@ -13,6 +13,12 @@ dependencies = ["numpy"]
 
 [project.optional-dependencies]
 dev = ["pytest", "ruff"]
+bench = [
+    "ctranslate2==4.9.1",
+    "faster-whisper==1.2.1",
+    "onnxruntime==1.32.0",
+    "sherpa-onnx==2.0.3",
+]
 
 [tool.setuptools.packages.find]
 where = ["src"]
