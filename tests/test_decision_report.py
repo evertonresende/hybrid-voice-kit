@@ -1,5 +1,8 @@
 import copy
+import html
 import json
+import re
+import string
 import subprocess
 import sys
 from pathlib import Path
@@ -30,11 +33,6 @@ def _blocks(document):
     assert text.startswith(report.BEGIN)
     assert text.endswith(report.END)
     return text
-
-
-def _cells(line):
-    """Return the number of cells of one markdown row, escaped pipes included."""
-    return len(line.strip().strip("|").replace("\\|", "").split("|"))
 
 
 def test_the_committed_result_is_the_one_the_run_wrote(document):
@@ -272,36 +270,28 @@ def test_a_reliability_bin_below_one_keeps_the_open_interval(document):
     assert f"| [{lower:.4f}, {upper:.4f}) " in table
 
 
-def test_a_text_with_a_pipe_and_a_newline_does_not_break_the_table(fixture_document):
-    rows = fixture_document["test"]["worst_errors"]
-    rows[0]["text"] = "qual | a minha\nencomenda"
-    rows[1]["text"] = "linha\r\nseguinte | com pipe"
+@pytest.mark.parametrize(
+    "text",
+    [
+        "qual | a minha\nencomenda",
+        "linha\r\nseguinte | com pipe",
+        "antes \\| depois",
+        "duas \\\\| barras",
+        "codigo `a\\b` aqui",
+        "a *b* _c_ ~d~ [e](f) <g> &amp; h",
+    ],
+)
+def test_a_worst_error_text_reaches_the_page_as_literal_text(fixture_document, text):
+    """Every ASCII punctuation mark is a character reference: no pipe splits the row."""
+    fixture_document["test"]["worst_errors"][0]["text"] = text
 
-    table = report.worst_errors_table(fixture_document)
-    lines = table.splitlines()
+    lines = report.worst_errors_table(fixture_document).splitlines()
+    cells = lines[2].strip().strip("|").split("|")
 
-    assert len(lines) == len(rows) + 2
-    assert "| qual \\| a minha encomenda |" in lines[2]
-    assert "| linha seguinte \\| com pipe |" in lines[3]
-    for line in lines[2:]:
-        assert _cells(line) == 5
-
-
-def test_a_literal_backslash_before_a_pipe_survives_the_cell(fixture_document):
-    backslash = "\\"
-    rows = fixture_document["test"]["worst_errors"]
-    rows[0]["text"] = "antes " + backslash + "| depois"
-    rows[1]["text"] = "so uma " + backslash + " barra"
-    rows[2]["text"] = backslash + backslash + " duas barras | e um pipe"
-
-    table = report.worst_errors_table(fixture_document)
-    lines = table.splitlines()
-
-    assert "| antes " + backslash * 3 + "| depois |" in lines[2]
-    assert "| so uma " + backslash * 2 + " barra |" in lines[3]
-    assert "| " + backslash * 4 + " duas barras \\| e um pipe |" in lines[4]
-    for line in lines[2:]:
-        assert _cells(line) == 5
+    assert len(lines) == len(fixture_document["test"]["worst_errors"]) + 2
+    assert len(cells) == 5
+    assert not any(char in string.punctuation for char in re.sub(r"&#\d+;", "", cells[0]))
+    assert html.unescape(cells[0].strip()) == " ".join(text.splitlines())
 
 
 def test_the_report_needs_no_result_beyond_the_json(tmp_path):

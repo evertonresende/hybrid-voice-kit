@@ -27,6 +27,7 @@ A run with no threshold, no bound and no precision gap renders no note at all.
 
 import argparse
 import json
+import string
 from pathlib import Path
 
 from hybrid_voice_kit.decision.metrics import NO_THRESHOLD
@@ -284,18 +285,14 @@ def _num(value):
 
 
 def _cell(text):
-    """Return ``text`` as one markdown table cell: one line, with its pipes escaped.
+    """Return ``text`` as one markdown table cell that shows the text as it is.
 
-    Every backslash is doubled before the pipes are escaped, because cmark-gfm
-    reads ``\\|`` as a literal backslash followed by an unescaped cell divider.
-    A literal backslash before a pipe must reach the page as ``\\\\\\|``: the
-    doubled backslash and then the one that escapes the pipe.
+    The lines are joined with a space, and every ASCII punctuation character is
+    written as a numeric character reference (``|`` as ``&#124;``), so no pipe
+    splits the row and no punctuation character is read as markup.
     """
-    return (
-        " ".join(str(text).splitlines())
-        .replace("\\", "\\\\")
-        .replace("|", "\\|")
-    )
+    line = " ".join(str(text).splitlines())
+    return "".join(f"&#{ord(char)};" if char in string.punctuation else char for char in line)
 
 
 def _pct(value):
