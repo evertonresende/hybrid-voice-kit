@@ -120,6 +120,43 @@ def test_the_fitted_temperature_stays_inside_its_bounds():
     assert TEMPERATURE_BOUNDS[0] <= temperature <= TEMPERATURE_BOUNDS[1]
 
 
+def _superconfident_logits(scale, n, wrong_rows, seed=4):
+    """Return ``n`` rows peaked at ``scale`` with ``wrong_rows`` of them wrong.
+
+    The margin is far wider than any temperature in the bounds can soften, so
+    the loss of a wrong row underflows a plain ``softmax`` to zero.
+    """
+    rng = np.random.default_rng(seed)
+    labels = rng.integers(0, 3, n)
+    logits = np.zeros((n, len(INTENT_IDS)))
+    logits[np.arange(n), labels] = scale
+    logits[:wrong_rows, labels[:wrong_rows]] = 0.0
+    logits[:wrong_rows, (labels[:wrong_rows] + 1) % 3] = scale
+    return logits, labels
+
+
+def test_a_huge_margin_with_errors_still_softens_the_temperature():
+    logits, labels = _superconfident_logits(1_500.0, 5, wrong_rows=1)
+
+    temperature = fit_temperature(logits, labels)
+
+    assert temperature > 1.0
+    assert temperature == pytest.approx(TEMPERATURE_BOUNDS[1])
+
+
+def test_a_single_outlier_does_not_pin_the_temperature_to_the_lower_bound():
+    n = 1_000
+    labels = np.zeros(n, dtype=np.int64)
+    logits = np.zeros((n, len(INTENT_IDS)))
+    logits[:, 0] = 0.3
+    logits[0, 0] = 0.0
+    logits[0, 1] = 100.0
+
+    temperature = fit_temperature(logits, labels)
+
+    assert temperature == pytest.approx(0.1444, abs=1e-3)
+
+
 def test_pick_threshold_meets_the_target_on_its_own_data():
     probs, labels = _calibrated_probs(5_000, seed=5)
 

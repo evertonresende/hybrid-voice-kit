@@ -38,7 +38,6 @@ a result JSON without breaking a strict parser.
 
 _EPS = 1e-12
 _GOLDEN_RATIO = (math.sqrt(5.0) - 1.0) / 2.0
-_MIN_RATIO = 1e-300
 
 
 def softmax(logits):
@@ -208,9 +207,18 @@ def route_stats(probs, labels, tau):
 
 
 def _nll(logits, labels, temperature):
-    scaled = softmax(logits / temperature)
-    picked = scaled[np.arange(labels.shape[0]), labels]
-    return float(-np.log(np.maximum(picked, _MIN_RATIO)).mean())
+    """Return the mean NLL of ``logits / temperature`` through ``log_softmax``.
+
+    The log-sum-exp is done directly instead of taking the log of ``softmax``,
+    so a margin far wider than one temperature keeps its real loss: underflow of
+    the picked probability to zero would clamp every such row to the same
+    artificial ceiling and flatten the curve the search follows.
+    """
+    scaled = logits / temperature
+    shifted = scaled - scaled.max(axis=1, keepdims=True)
+    log_normaliser = np.log(np.exp(shifted).sum(axis=1, keepdims=True))
+    log_probs = shifted - log_normaliser
+    return float(-log_probs[np.arange(labels.shape[0]), labels].mean())
 
 
 def _as_logits(logits):
