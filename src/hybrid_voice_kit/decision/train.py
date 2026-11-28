@@ -72,6 +72,12 @@ CONFIG_FILE = "config.json"
 
 TRAIN_PACKAGES = ("numpy", "torch", "transformers")
 
+WORST_ERRORS = 10
+"""How many misclassified test rows the result JSON keeps for the report."""
+
+_MIN_PROBABILITY = 1e-12
+"""Floor of the picked probability before the log, so a loss stays finite."""
+
 BACKBONES = {
     "qwen2.5-0.5b-instruct": {
         "model_id": "Qwen/Qwen2.5-0.5B-Instruct",
@@ -460,6 +466,12 @@ def run(
             "reliability_bins_before": reliability_bins(
                 test_probs_before, test_labels, bins
             ),
+            "worst_errors": _worst_errors(
+                [row["text"] for row in test_rows],
+                [row["intent"] for row in test_rows],
+                test_probs_after,
+                test_labels,
+            ),
         },
         "warnings": warnings,
         "run": run_record(TRAIN_PACKAGES),
@@ -601,6 +613,32 @@ def _split_labels(rows):
             raise ValueError(f"a row without intent: {row!r}")
         labels.append(index_of(row["intent"]))
     return np.asarray(labels, dtype=np.int64)
+
+
+def _worst_errors(texts, intents, probs, labels, count=WORST_ERRORS):
+    """Return up to ``count`` test rows whose top intent is wrong, worst first.
+
+    The loss of a row is ``-log`` of the probability it gives to the true
+    intent, so a confident mistake comes before a hesitant one; the text, both
+    intent names and the confidence travel with it, because the report of T17
+    has nothing else to read. Ties keep the order of the test split.
+    """
+    top = probs.argmax(axis=1)
+    confidence = probs.max(axis=1)
+    picked = np.clip(probs[np.arange(labels.shape[0]), labels], _MIN_PROBABILITY, None)
+    losses = -np.log(picked)
+    wrong = np.flatnonzero(top != labels)
+    order = wrong[np.argsort(-losses[wrong], kind="stable")]
+    return [
+        {
+            "text": texts[int(row)],
+            "intent": intents[int(row)],
+            "predicted": INTENT_IDS[int(top[row])],
+            "confidence": float(confidence[row]),
+            "loss": float(losses[row]),
+        }
+        for row in order[:count]
+    ]
 
 
 def _warnings(temperature_bound, tau):

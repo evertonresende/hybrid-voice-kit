@@ -266,6 +266,7 @@ def test_the_result_has_every_field_and_the_run_record(tmp_path):
         "confusion",
         "reliability_bins",
         "reliability_bins_before",
+        "worst_errors",
     ):
         assert key in document["test"]
     assert document["labels"] == list(INTENT_IDS)
@@ -484,6 +485,74 @@ def test_importing_train_loads_no_heavy_library():
     )
 
     assert result.stdout.strip() == ""
+
+
+def _run_with_wrong_test_rows(tmp_path):
+    """Run on the stub dataset with three test labels flipped, so errors exist."""
+    train_rows, valid_rows, test_rows = _dataset()
+    wrong = [
+        {"text": row["text"], "intent": "play_music" if row["intent"] != "play_music" else OTHER}
+        for row in test_rows[:3]
+    ]
+    return train.run(
+        train_rows,
+        valid_rows,
+        wrong + test_rows[3:],
+        backbone_id="qwen2.5-0.5b-instruct",
+        embedder=_stub_embedder,
+        out_dir=tmp_path / "artifacts",
+        result_path=tmp_path / "results" / "decision_v0.json",
+    )
+
+
+def _wrong_rows(document):
+    matrix = np.asarray(document["test"]["confusion"])
+    return int(matrix.sum() - np.trace(matrix))
+
+
+def test_the_worst_errors_are_the_confident_mistakes_in_order(tmp_path):
+    document = _run_with_wrong_test_rows(tmp_path)
+
+    errors = document["test"]["worst_errors"]
+    assert 0 < len(errors) <= train.WORST_ERRORS
+    assert [row["loss"] for row in errors] == sorted(
+        (row["loss"] for row in errors), reverse=True
+    )
+    for row in errors:
+        assert set(row) == {"text", "intent", "predicted", "confidence", "loss"}
+        assert row["intent"] in INTENT_IDS
+        assert row["predicted"] in INTENT_IDS
+        assert row["predicted"] != row["intent"]
+        assert 0.0 <= row["confidence"] <= 1.0
+        assert row["loss"] > 0.0
+    assert len(errors) == min(train.WORST_ERRORS, _wrong_rows(document))
+
+
+def test_the_worst_errors_come_from_the_test_split(tmp_path):
+    document = _run_with_wrong_test_rows(tmp_path)
+
+    errors = document["test"]["worst_errors"]
+    _train_rows, _valid_rows, test_rows = _dataset()
+    texts = {row["text"] for row in test_rows}
+    assert {row["text"] for row in errors} <= texts
+
+
+def test_the_worst_errors_keep_at_most_ten_rows():
+    probs = np.full((25, len(INTENT_IDS)), 0.01)
+    probs[:, 0] = 0.9
+    labels = np.ones(25, dtype=np.int64)
+
+    errors = train._worst_errors(
+        [f"texto {i}" for i in range(25)], [INTENT_IDS[1]] * 25, probs, labels
+    )
+
+    assert len(errors) == train.WORST_ERRORS == 10
+
+
+def test_a_perfect_test_set_has_no_worst_errors(tmp_path):
+    document = _run(tmp_path)
+
+    assert document["test"]["worst_errors"] == []
 
 
 class _BareTensor:
