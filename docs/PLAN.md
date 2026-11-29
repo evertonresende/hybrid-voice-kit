@@ -234,7 +234,7 @@ Effort is implementation time. The GPU parts are in hours of a connected Colab r
 
 ## Execution order (from 2026-11-28, after the first T16b attempt)
 
-Done: T01–T07, T11–T15, T18–T22, T28 and T16a. The first T16b attempt (at `3beea88`, 2026-11-28) failed in `smoke`, and F-01 is its fix (principle 7). The owner answered both open questions on 2026-11-28: `whisper ok` for the licence of the T27 export repo, which has no licence file of its own, and `GPL T23 ok` for the GPL reading of T23 (see "Owner decisions of 2026-11-28"). The table below is the order as it was planned. Its state on 2026-11-28: orders 1–8 are done, order 5 being the second T16b attempt, at `e26c06f`; orders 4, 6, 7 and 8 went out in one push on 2026-11-28, at `b3daa34`, and its CI run `46183896070` of `tests.yml` is `success` for `tests (3.11)` and `tests (3.13)`. The queue resumes at order 9. Rules for the order:
+Done: T01–T07, T11–T15, T18–T22, T28 and T16a. The first T16b attempt (at `3beea88`, 2026-11-28) failed in `smoke`, and F-01 is its fix (principle 7). The owner answered both open questions on 2026-11-28: `whisper ok` for the licence of the T27 export repo, which has no licence file of its own, and `GPL T23 ok` for the GPL reading of T23 (see "Owner decisions of 2026-11-28"). The table below is the order as it was planned. Its state on 2026-11-28: orders 1–8 are done, order 5 being the second T16b attempt, at `e26c06f`; orders 4, 6, 7 and 8 went out in one push on 2026-11-28, at `b3daa34`, and its CI run `46183896070` of `tests.yml` is `success` for `tests (3.11)` and `tests (3.13)`. Order 9 ran on 2026-11-28 at `570658b` and failed in the smoke, with T09b not run (T08b Status); F-04 is its fix (principle 7), so the queue resumes at order 9a. The owner approved the M2 run (`M2 ok`, "Owner decisions of 2026-11-28"). Rules for the order:
 
 - one editing child at a time, and each edit is reviewed before its push;
 - T28 comes before any Colab run, because the runs record SHAs and T28 changes them all;
@@ -251,7 +251,7 @@ Done: T01–T07, T11–T15, T18–T22, T28 and T16a. The first T16b attempt (at 
 | 6 | editing child | T16c, review, push | green CI |
 | 7 | editing child | T17, review, push | green CI |
 | 8 | editing child | T27 once the owner answers, review, push. On a no, the orchestrator drops `whisper-small-int8` from D3-A and T08 instead, and T08b measures the other two ids. The owner answered `whisper ok` on 2026-11-28, so the id stays | green CI |
-| 9 | GPU executor | one runtime session at a green tip that holds orders 1, 2, 3, 4 and 8: T08b, then T09b | the hand-over files and the cell log |
+| 9 | GPU executor | one runtime session at a green tip that holds orders 1, 2, 3, 4 and 8: T08b, then T09b. Ran on 2026-11-28 at `570658b`: the smoke failed, so T09b did not run (T08b Status) | the hand-over files and the cell log |
 | 9a | editing child | F-04, review, push. It edits `bench/stt.py` and `tests/test_bench_stt.py`, which T27 (order 8) also edits | green CI on a tip that holds F-04 |
 | 9b | GPU executor | a new runtime session at a green tip that holds orders 1, 2, 3, 4, 8 and 9a: T08b again from the start, then T09b in the same session (≈ 2.4 h, "Colab runtime estimate") | the hand-over files and the cell log |
 | 10 | editing child | T08c and T09c, one commit each, review, push | green CI |
@@ -297,7 +297,12 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
 | T23b | new session: install 6 min + downloads ≤ (671 + 354 + 988 MB) ÷ 50 MB/s ≈ 0.7 min + the input turns ≈ 1 min + smoke, 1 process ≈ 0.5 min + full, 3 turns × 5 repetitions × 30 s = 7.5 min | ≈ 16 min ≈ 0.26 h | ≈ 25 min ≈ 0.4 h |
 | **Total** | the T16b session ≈ 10 min; the M2 session (T08b + T09b) ≈ 144 min; the T23b session ≈ 16 min | **≈ 170 min ≈ 2.8 h** | **≈ 317 min ≈ 5.3 h** |
 
-**Spent.** The first T16b attempt (2026-11-28, `3beea88`, Colab T4) used about 4.5 min ≈ 0.075 h by the executor's count. Its log's own timestamps give 204 s from the clone to the failure, `setup` included. The totals above leave it out. The rows also leave out the uninstall and the import and CUDA check that F-01 adds to each `setup`, whose time is not measured. F-02 moves the T09b smoke (≈ 3 min) into the T08b block, so the rows of T08b and T09b shift by that much, and the M2 session total does not change. F-03 adds no step to the session. Long-form clips are decoded in sequential 30 s windows, so how long each one costs depends on its length. Which rows pass each cut of F-03 comes from the `audio_s` and `sample_rate` of the T09b JSON, and the `asr_s` of a scored row times its two calls together, the synthesized clip and its floor; both are `not run` until T09b. The benchmark records no count of decoding windows, so the number of windows a clip decodes stays `not run` after T09b too.
+**Spent.** The first T16b attempt (2026-11-28, `3beea88`, Colab T4) used about 4.5 min ≈ 0.075 h by the executor's count. Its log's own timestamps give 204 s from the clone to the failure, `setup` included. The totals above leave it out. The first T08b attempt (2026-11-28, `570658b`, Colab T4) used about 10.8 min ≈ 0.18 h by the executor's count: the runtime was created at 2026-11-28T23:52:48Z and deleted at 2026-11-29T00:03:34Z. The two timestamp files of its hand-over give 23:52:40Z (create requested) and 00:03:39Z, also ≈ 0.18 h. Its log gives 4.1 min for `setup` (23:53:07Z–23:57:10Z) and 5.1 min for the smoke (23:57:23Z–00:02:29Z). T09b used 0 h. The totals above leave this attempt out too. The rows also leave out the uninstall and the import and CUDA check that F-01 adds to each `setup`, whose time is not measured. F-02 moves the T09b smoke (≈ 3 min) into the T08b block, so the rows of T08b and T09b shift by that much, and the M2 session total does not change. F-03 adds no step to the session. Long-form clips are decoded in sequential 30 s windows, so how long each one costs depends on its length. Which rows pass each cut of F-03 comes from the `audio_s` and `sample_rate` of the T09b JSON, and the `asr_s` of a scored row times its two calls together, the synthesized clip and its floor; both are `not run` until T09b. The benchmark records no count of decoding windows, so the number of windows a clip decodes stays `not run` after T09b too.
+
+**The second T08b attempt.** It runs T08b again from the start in a new runtime, then T09b in the same session, so its estimate is the two rows above: ≈ 84 + 60 = 144 min ≈ 2.4 h, or ≈ 159 + 120 = 279 min ≈ 4.7 h if A3–A7 double. With the first attempt, the GPU time of M2 comes to ≈ 0.18 + 2.4 ≈ 2.6 h. A check with the smoke times of the first attempt gives about the same. Those times are 5 rows per id, so they are only an input to this estimate, never an M2 result:
+
+- T08b ≈ 76 min ≈ 1.3 h: `setup` 4.1 min, the two checks 0.2 min, the smoke 5.1 min, plus 0.5 min for the 5 `whisper-small-ct2` rows at A3, then the full `stt` 2,510.4 s × (0.248 + 0.827 + 0.5) ≈ 66 min. 0.248 and 0.827 are the smoke `rtf_mean` of `parakeet-v3-int8` and `whisper-small-int8`; `whisper-small-ct2` has no measured row, so it stays at A3 (0.5).
+- T09b ≈ 62 min ≈ 1.0 h: the synthesis 1,273.1 s × 1.36 ≈ 29 min, where 1.36 = 0.612 + 0.621 + 0.060 + 0.067 is the `synth_s` of each voice over the 57.6 s of FLEURS audio of the same 5 rows; the scoring 100 rows × 19.6 s ≈ 33 min, where 19.6 s = 5.12 + 4.88 + 4.89 + 4.68 is the mean `asr_s` per row of each voice, both calls; and the 4 ASR loads, ≈ 0.6 min.
 
 ---
 
@@ -826,6 +831,20 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
 
 ### T08b. STT run on Colab
 
+- **Status:** the first attempt failed. It ran on 2026-11-28 on a Colab T4 at `570658b9c9fc46e10981d38cd03a6adc1642d25b`, whose CI run `46184273175` of `tests.yml` is `success`. F-04 has the cause and the fix.
+  - Before the run, the bundle had sha256 `017e30b635ed2871f76fa2caadbf0c46445908b738a8147bcbaa2ffd4c594b40` on both sides, `git rev-parse HEAD` printed the SHA, and `git status --porcelain` printed nothing.
+  - `setup` passed. It printed the three uninstall lines, `import check: torch 2.15.0+cu132 cuda 13.2 transformers 5.24.1`, `cuda check: Tesla T4 2.0`, `wrote 200 rows to data/fleurs_pt_br/manifest.jsonl` and `nproc 2`. Then the checks printed `onnxruntime: 1.28.2` and `asr tokenizer: 108 True`.
+  - The smoke: 10 of the 11 `wrote` lines have `0 failure(s)`. The eleventh is `wrote out/smoke/stt-whisper-small-ct2.json: 0/5 scored, 5 failure(s), WER None, RTF p50 None`, so the runner stopped at its smoke check with rc=3, at 2026-11-29T00:02:29Z.
+  - Not run: the full `stt`, the manifest count line, `git status` after the run, the hand-over `sha256sum`, and all of T09b. The runtime was deleted, as the stop rule says, so it did not stay open for T09b.
+  - Machine: Tesla T4 (15,360 MiB), driver 580.82.07 (CUDA 13.0); Intel(R) Xeon(R) CPU @ 2.00GHz, 2 vCPUs (1 core × 2 threads); 12 GiB RAM, no swap; Python 3.13.16; platform `Linux-6.6.159+-x86_64-with-glibc2.39`.
+  - GPU time: ≈ 0.18 h for T08b, 0 h for T09b ("Colab runtime estimate", "Spent").
+  - Files. They stay in the orchestrator's hand-over directory, outside the repo, and none is committed. Each sha256 equals the one the executor took on the runtime:
+    - `t08b.log`, 447 lines, `babc8d5a5b5ef958444fcdf60ae8a6cd761ebb97a2cceb438ad9c43a03e0c78b`;
+    - `data/fleurs_pt_br/ids.txt`, `404f17f66701bc87fb023533f139e5f35144b4475bfd8edcbe1d8bdaff009060`;
+    - `out/smoke/stt-parakeet-v3-int8.json` `dc2f9f86e76dc2e6d64b35fa33b66d30921340e922ed30f4d927c22dcc7433e0`, `out/smoke/stt-whisper-small-ct2.json` `eefc60a749cefd7e3366f745b84093d358ca6bc89b00bb5ae56d4e43d0e3e10e`, `out/smoke/stt-whisper-small-int8.json` `a271c36fa5fec1747f4b70ad5c0fa2a792cf835e97036f3522d1550b57ce497d`;
+    - `out/smoke/tts-kokoro-pt-pf_dora.json` `f088df9e5ac807b94b04296e61216753108ed4821798b107831c3eb0d6041c79`, `out/smoke/tts-kokoro-pt-pm_alex.json` `62497845f66a0b45ae5cb89fa398e8a740ffcdc790b8401f7af2dd5375c4ad94`, `out/smoke/tts-piper-pt-faber.json` `167707f106ebe47e6ef7b89fd86343ac366e3c87598511bfbc1de5c6f50cce81`, `out/smoke/tts-piper-pt-cadu.json` `e446e12f003f0010e3d637f92cc7828d382afc5f0b7a6551e57c48b550c5be62`.
+  - The smoke JSONs are `--limit 5`. Their numbers are not M2 results, and they do not go into `docs/BENCHMARKS.md`. They close no box below: the first attempt met boxes 2, 3 and 4 and not 1 and 5, and the second attempt checks all five again, with its own smoke at its own SHA.
+  - The second attempt runs this whole block again from the start, in a new runtime, at a green tip that holds F-04 (order 9b of "Execution order"); T09b follows in the same session.
 - **Who:** a GPU executor. It edits nothing in the repo.
 - **Before the session, locally:** `gh run list --workflow tests.yml --commit <SHA> --json conclusion -q '.[0].conclusion'` prints `success`, where `<SHA>` is on `origin/main` and holds T08a, F-01, F-02, F-03, F-04 and T27 (order 9b of "Execution order"). The owner said yes to T27 (`whisper ok`) and to the run (`M2 ok`).
 - **Colab, GPU runtime.** Bring the code in as in T16b: a git bundle of `main`, with the same sha256 on both sides, so no GitHub token reaches the runtime. Then, from the clone root:
@@ -889,6 +908,7 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
 
 ### T09b. TTS run on Colab
 
+- **Status:** not run. The first T08b attempt stopped at its smoke before T09b (T08b Status); T09b runs in the session of the second attempt.
 - **Who:** the same GPU executor, in the same runtime session, right after T08b; no second install.
 - **Colab, from the clone root.** The smoke (`tts --limit 5`) already ran in the T08b block, before the full `stt` (F-02):
 
