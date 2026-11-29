@@ -649,6 +649,7 @@ def test_the_measurement_process_gets_no_api_key(monkeypatch):
 
     monkeypatch.setenv("HVK_LLM_API_KEY", "marcador-sintetico-de-chave")
     monkeypatch.setenv("PATH", "/usr/bin:/bin")
+    monkeypatch.setenv(measure.FAKE_SERVER_ENV, "1")
     monkeypatch.setattr(measure.subprocess, "run", fake_run)
 
     measure._run_cli(["--stt", "x"])
@@ -659,6 +660,29 @@ def test_the_measurement_process_gets_no_api_key(monkeypatch):
     assert "marcador-sintetico-de-chave" not in json.dumps(env)
     assert env.get("PATH") == "/usr/bin:/bin", "the rest of the environment is kept"
     assert seen["argv"][1:3] == ["-m", "hybrid_voice_kit.pipeline"]
+
+
+def test_the_key_survives_into_a_measurement_against_a_real_endpoint(monkeypatch):
+    """The fake keeps headers in memory; a real endpoint needs its bearer token."""
+    seen = {}
+
+    def fake_run(argv, **kwargs):
+        seen.update(kwargs)
+
+        class Completed:
+            returncode = 0
+            stdout = ""
+            stderr = _local_log()
+
+        return Completed()
+
+    monkeypatch.setenv(measure.API_KEY_ENV, "marcador-sintetico-de-chave")
+    monkeypatch.delenv(measure.FAKE_SERVER_ENV, raising=False)
+    monkeypatch.setattr(measure.subprocess, "run", fake_run)
+
+    measure._run_cli(["--stt", "x"])
+
+    assert seen["env"][measure.API_KEY_ENV] == "marcador-sintetico-de-chave"
 
 
 def test_the_scrubber_removes_the_host_when_the_error_quotes_only_the_netloc():

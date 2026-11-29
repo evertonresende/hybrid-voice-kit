@@ -69,7 +69,14 @@ SECRET_FLAGS = ("--server-url",)
 """The flags whose value may come from Colab Secrets and must not be stamped."""
 
 API_KEY_ENV = "HVK_LLM_API_KEY"
-"""The bearer token of the text server, which the measurement removes from its child."""
+"""The bearer token of the text server, removed only from the fake-server child."""
+
+FAKE_SERVER_ENV = "HVK_FAKE_SERVER"
+"""Set by ``colab/m4_run.sh`` when the text server is the loopback fake it started.
+
+Only then may the measurement drop the bearer token: a real endpoint needs it,
+and dropping it there sent the loop unauthenticated.
+"""
 
 DEFAULT_REPS = 5
 """The repetitions of the full run; the smoke uses one."""
@@ -295,13 +302,20 @@ def redact_command_line(command):
     return " ".join(shlex.quote(word) for word in words)
 
 
-def _child_env():
-    """Return the environment of one measurement process, without the API key.
+def _child_env(fake_server):
+    """Return the environment of one measurement process.
 
     The fake text server keeps the headers it receives in memory, so a bearer
-    token present in the shell must not reach it. The proxy and TLS variables
-    the CLI may need are copied unchanged; only the key is removed.
+    token present in the shell must not reach it: when ``fake_server`` is true,
+    the key alone is removed and the rest of the environment, the proxy and TLS
+    variables the CLI may need included, is copied unchanged.
+
+    A real endpoint is another case: it is the one that needs the bearer token,
+    and removing it there made the measurement unauthenticated while the direct
+    CLI sent the header. So the key is kept unless this script started the fake.
     """
+    if not fake_server:
+        return dict(os.environ)
     return {name: value for name, value in os.environ.items() if name != API_KEY_ENV}
 
 
@@ -573,8 +587,9 @@ def _stage_summary(collected):
 def _run_cli(argv):
     """Run one CLI process and return ``(returncode, log)``; its log is on stderr.
 
-    The process gets :func:`_child_env`: the key of the text server is removed,
-    because the fake server of the run keeps the headers it receives in memory.
+    The process gets :func:`_child_env`: the key of the text server is removed
+    only when this script started the loopback fake, because that fake keeps the
+    headers it receives in memory.
 
     The child's own output is scrubbed of the server URL before it is returned:
     the CLI prints the message of the error it catches, and a URL the parser
@@ -587,7 +602,7 @@ def _run_cli(argv):
         capture_output=True,
         text=True,
         check=False,
-        env=_child_env(),
+        env=_child_env(bool(os.environ.get(FAKE_SERVER_ENV))),
     )
     return completed.returncode, _redact_text(completed.stderr + completed.stdout, argv)
 

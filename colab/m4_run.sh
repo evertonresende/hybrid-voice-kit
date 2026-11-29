@@ -218,6 +218,10 @@ start_server() {
   python tests/fake_llm.py --seconds "$SERVER_SECONDS" --ready-file "$SERVER_READY" \
     >out/fake_llm.log 2>&1 &
   FAKE_SERVER_PID="$!"
+  # The measurement reads this marker and only then drops the bearer token:
+  # the loopback fake keeps the headers it receives in memory, and a real
+  # endpoint given through Colab Secrets needs the token instead.
+  export HVK_FAKE_SERVER=1
   trap stop_server EXIT INT TERM
   local tries=0
   while [ ! -s "$SERVER_READY" ]; do
