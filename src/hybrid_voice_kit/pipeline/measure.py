@@ -265,17 +265,33 @@ def redact_command_line(command):
 
     The text server may be a real endpoint given through Colab Secrets, and the
     run record copies the command line, so the value is replaced by
-    :data:`REDACTED` before it is stamped. Both spellings the parser accepts are
-    covered, ``--server-url URL`` and ``--server-url=URL``, and the rest of the
-    command is left as it is.
+    :data:`REDACTED` before it is stamped.
+
+    Each word is resolved the way the loop's own parser resolves it, against the
+    parser's option table, so the four spellings of the flag are all covered:
+    ``--server-url URL``, ``--server-url=URL`` and the unique prefixes
+    ``--server-u URL`` and ``--server-u=URL``. A spelling the parser would
+    refuse is left alone, because then no value reached the loop.
     """
     words = shlex.split(command)
-    for index, word in enumerate(words):
-        for flag in SECRET_FLAGS:
-            if word == flag and index + 1 < len(words):
-                words[index + 1] = REDACTED
-            elif word.startswith(flag + "="):
-                words[index] = flag + "=" + REDACTED
+    options = _loop_options()
+    index = 0
+    while index < len(words):
+        word = words[index]
+        index += 1
+        if not word.startswith("--"):
+            continue
+        name, separator, _value = word.partition("=")
+        try:
+            option = _resolve_option(name, options)
+        except ValueError:
+            continue
+        if option not in SECRET_FLAGS:
+            continue
+        if separator:
+            words[index - 1] = name + "=" + REDACTED
+        elif index < len(words):
+            words[index] = REDACTED
     return " ".join(shlex.quote(word) for word in words)
 
 

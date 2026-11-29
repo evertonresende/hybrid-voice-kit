@@ -576,6 +576,35 @@ def test_the_run_record_redacts_the_server_url_in_the_flag_equals_form():
     assert f"--server-url={measure.REDACTED}" in command
 
 
+@pytest.mark.parametrize(
+    "flag",
+    ["--server-url", "--server-url=", "--server-u", "--server-u="],
+)
+def test_the_written_json_redacts_every_spelling_of_the_server_url_flag(
+    tmp_path, monkeypatch, flag
+):
+    """The parser takes the unique prefix ``--server-u`` too, so the JSON must too."""
+    turns = [{"turn": 1, "text": "a", "expected_route": "local", "path": "t1.wav"}]
+    joiner = "" if flag.endswith("=") else " "
+    command = "python -m measure run " + flag + joiner + SECRET_URL
+    record = _record_stub(command)
+    monkeypatch.setattr(measure, "run_record", lambda packages: dict(record))
+
+    document = measure.run(
+        turns,
+        1,
+        ["--stt", "x"],
+        tmp_path / "m4-run.json",
+        runner=_logs([(0, _local_log())]),
+    )
+
+    written = (tmp_path / "m4-run.json").read_text(encoding="utf-8")
+    for marker in SECRET_MARKERS:
+        assert marker not in written, f"{flag} left {marker!r} in the JSON"
+        assert marker not in json.dumps(document)
+    assert measure.REDACTED in document["run"]["command"]
+
+
 def test_the_redaction_keeps_the_other_flags_of_the_command():
     command = measure.redact_command_line(
         "python -m measure run --stt parakeet-v3-int8 --server-url " + SECRET_URL + " --reps 5"
