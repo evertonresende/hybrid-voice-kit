@@ -128,12 +128,24 @@ server:
 
 ```bash
 mkdir -p out
+rm -f out/server-url
 .venv/bin/python tests/fake_llm.py --seconds 120 --ready-file out/server-url &
+fake_pid=$!
+tries=0
+while [ ! -s out/server-url ]; do
+  tries=$((tries + 1))
+  if [ "$tries" -gt 300 ]; then
+    echo "the fake text server did not start" >&2
+    exit 1
+  fi
+  sleep 0.1
+done
 # in.wav: 16 kHz mono 16-bit; in.txt: what the person "said"
 .venv/bin/python -m hybrid_voice_kit.pipeline \
   --in in.wav --out out/reply.wav \
   --server-url "$(cat out/server-url)" --server-model modelo-de-teste \
   --backends stub
+kill "$fake_pid"
 ```
 
 The run prints one `stage=<name> ms=<float>` line per stage and a final
