@@ -1,5 +1,6 @@
 import copy
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -131,11 +132,26 @@ def test_the_doc_holds_the_blocks_in_the_same_order():
 
 
 def test_the_top_of_the_doc_lists_every_generated_block():
-    """§6 is generated too, so the list of generated sections must name it."""
+    """§6 is generated too, so the list of generated sections must name it.
+
+    The list is compared whole, in order: a list that names only §6 says the
+    other four blocks are not rendered, which is not what this page does.
+    """
     doc = DOC_PATH.read_text(encoding="utf-8")
     intro = doc[: doc.index(report.RUN_BEGIN)]
 
-    assert "§6" in intro, "the top of the document does not name §6 among the rendered blocks"
+    listed = re.findall(r"§\d+", _rendered_sentence(intro))
+
+    assert listed == ["§1", "§2", "§3", "§6", "§7"], (
+        "the top of the document does not list every rendered block, in page order"
+    )
+
+
+def _rendered_sentence(intro):
+    """Return the sentence of ``intro`` that lists the blocks the page renders."""
+    match = re.search(r"The blocks of (.*?) are rendered", intro, flags=re.DOTALL)
+    assert match, "the top of the document has no list of the rendered blocks"
+    return match.group(1)
 
 
 def test_the_stt_table_names_every_backend_with_its_measured_numbers(results):
