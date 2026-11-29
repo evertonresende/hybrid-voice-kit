@@ -284,6 +284,22 @@ def test_a_base_url_that_is_not_http_raises_value_error(no_key, base_url):
         llm.chat_completion(TRANSCRIPT, base_url=base_url, model=MODEL)
 
 
+NFKC_HOST_MARKER = "marcador-sintetico-de-host"
+"""A synthetic host label of a URL that ``urlsplit`` refuses; never a real host."""
+
+
+def test_a_base_url_that_urlsplit_refuses_keeps_nothing_of_its_error(no_key):
+    """``urlsplit`` quotes the netloc of a host that NFKC changes, so its error must not ride along."""
+    base_url = f"http://{NFKC_HOST_MARKER}℀.invalid/v1"
+
+    with pytest.raises(ValueError, match="http or https") as info:
+        llm.chat_completion(TRANSCRIPT, base_url=base_url, model=MODEL)
+
+    assert info.value.__cause__ is None
+    assert info.value.__context__ is None
+    assert _leaks(info.value, NFKC_HOST_MARKER) == []
+
+
 def test_a_base_url_with_credentials_is_rejected_without_echoing_them(no_key):
     with pytest.raises(ValueError, match="user information") as info:
         llm.chat_completion(

@@ -225,13 +225,15 @@ def _completions_url(base_url):
     itself raises a ``ValueError`` that quotes the netloc for a host with a
     character NFKC normalization rejects, and the CLI prints the message of the
     error it catches: a host given through Colab Secrets would reach stderr
-    there. The caller gets the same fixed sentence for every bad URL instead.
+    there. The caller gets the same fixed sentence for every bad URL instead,
+    raised once the ``except`` clause is over, so the error of ``urlsplit`` is
+    not its context either.
     """
     try:
         parts = urllib.parse.urlsplit(base_url)
     except ValueError:
-        raise ValueError("base_url must be an http or https URL") from None
-    if parts.scheme not in ("http", "https") or not parts.netloc:
+        parts = None
+    if parts is None or parts.scheme not in ("http", "https") or not parts.netloc:
         raise ValueError("base_url must be an http or https URL")
     if parts.username is not None or parts.password is not None:
         raise ValueError("base_url must not embed user information")
