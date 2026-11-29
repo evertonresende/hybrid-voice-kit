@@ -3,7 +3,6 @@ import errno
 import json
 import os
 import re
-import shlex
 import shutil
 import signal
 import subprocess
@@ -1067,29 +1066,61 @@ def test_m4_run_setup_installs_the_three_extras_and_uninstalls_the_stale_torch(m
     )
 
 
+T23B_COMMANDS = [
+    "git checkout --detach <SHA> && git rev-parse HEAD",
+    "git status --porcelain",
+    "bash colab/m4_run.sh setup --stt <id> --tts <id>",
+    "python -m pip list --format=freeze",
+    "bash colab/m4_run.sh smoke --stt <id> --tts <id>",
+    "bash colab/m4_run.sh full --stt <id> --tts <id>",
+]
+"""The commands of the T23b cell, in order, as the shell runs them."""
+
+
+def _t23b_cell():
+    plan = (ROOT / "docs" / "PLAN.md").read_text(encoding="utf-8")
+    section = plan[plan.index("### T23b."):plan.index("### T23c.")]
+    start = section.index("```bash") + len("```bash")
+    return section[start:section.index("```", start)]
+
+
+def _cell_commands(cell):
+    """Return each non-blank line of ``cell`` without its indent and its comment.
+
+    The shell starts a comment only at a ``#`` that starts a word: at the start
+    of the line, or after a space or a tab. A ``#`` glued to a word is part of
+    that word, so it stays in the line. Lines end only at ``\\n``, and only
+    spaces and tabs are stripped, because those are the only ones the shell
+    treats so.
+    """
+    lines = (
+        re.sub(r"(?:^|[ \t])#.*", "", line.strip(" \t")).rstrip(" \t")
+        for line in cell.split("\n")
+    )
+    return [line for line in lines if line]
+
+
 @pytest.mark.skipif(BASH is None, reason="bash is not installed")
 def test_the_t23b_cell_records_every_installed_package_between_setup_and_smoke():
     """T23b's hand-over needs the versions it ran, and the cell is where T08b has it.
 
-    Each line of the cell is split into words the way the shell splits it, with
-    its comment dropped, and the whole list is compared, in order, with the
-    commands T23b runs. A commented, echoed, redirected, ``|| true`` or moved
-    ``pip list`` changes that list, so none of them satisfies this test.
+    Each line of the cell, without its indent and its comment, is compared, in
+    order, with the literal command T23b runs. A commented, echoed, redirected,
+    ``|| true`` or moved ``pip list`` changes that list, so none of them
+    satisfies this test.
     """
-    plan = (ROOT / "docs" / "PLAN.md").read_text(encoding="utf-8")
-    section = plan[plan.index("### T23b."):plan.index("### T23c.")]
-    start = section.index("```bash") + len("```bash")
-    cell = section[start:section.index("```", start)]
-    commands = [shlex.split(line, comments=True) for line in cell.splitlines()]
+    assert _cell_commands(_t23b_cell()) == T23B_COMMANDS
 
-    assert [words for words in commands if words] == [
-        ["git", "checkout", "--detach", "<SHA>", "&&", "git", "rev-parse", "HEAD"],
-        ["git", "status", "--porcelain"],
-        ["bash", "colab/m4_run.sh", "setup", "--stt", "<id>", "--tts", "<id>"],
-        ["python", "-m", "pip", "list", "--format=freeze"],
-        ["bash", "colab/m4_run.sh", "smoke", "--stt", "<id>", "--tts", "<id>"],
-        ["bash", "colab/m4_run.sh", "full", "--stt", "<id>", "--tts", "<id>"],
-    ]
+
+def test_a_hash_glued_to_the_t23b_pip_list_is_part_of_its_command():
+    """``--format=freeze#`` is one word to the shell, and the comment text runs as arguments."""
+    cell = _t23b_cell()
+    glued = re.sub(r"--format=freeze[ \t]+#", "--format=freeze#", cell)
+    tabbed = re.sub(r"--format=freeze[ \t]+#", "--format=freeze\t#", cell)
+    assert glued != cell and tabbed != cell
+
+    assert _cell_commands(glued) != T23B_COMMANDS
+    assert _cell_commands(tabbed) == T23B_COMMANDS
 
 
 def test_m4_run_setup_writes_the_turns_and_no_fleurs_sample(m4_clone):
