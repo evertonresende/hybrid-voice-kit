@@ -1,0 +1,363 @@
+"""Measure the reference loop end to end on synthetic turns (T23a, B4).
+
+The M4 run needs a wav per turn, and no recording of a person may be used, so
+the input turns are synthesized with a benchmark voice:
+
+* :data:`TURN_TEXTS` holds three fixed, generic pt-BR requests, each with the
+  route it is expected to take: one known intent (``local``), one open question
+  (``server``) and one near-miss in the style of ``other_01``–``other_16`` of the
+  decision dataset (``server``);
+* :func:`make_turns` synthesizes each text with a voice of
+  :mod:`hybrid_voice_kit.bench.tts` (its loader, not a copy), resamples it to
+  16 kHz with that module's resampler, and writes 0.5 s of silence, the speech
+  and 0.5 s of silence as ``turn-<n>.wav``, plus ``turns.json`` with the paths;
+* :func:`run` runs the CLI of :mod:`hybrid_voice_kit.pipeline` with
+  ``--backends real --wake stub`` once per repetition, and parses its
+  ``stage=<name> ms=<float>`` and ``route=<route> total_ms=<float>`` lines.
+
+The expected route is a label, not a promise: :func:`run` records the expected
+and the seen route of every repetition side by side, so a turn that routed in
+an unexpected way is reported as it is and not tuned away.
+
+The measurement is CPU work with a fixed thread count (plan principle 4), and
+every heavy import sits inside the voice loader of ``bench.tts``, so importing
+this module loads none of them.
+"""
+
+import argparse
+import json
+import re
+import subprocess
+import sys
+from functools import partial
+from pathlib import Path
+
+import numpy as np
+
+from hybrid_voice_kit.bench import stt as bench_stt
+from hybrid_voice_kit.bench import tts as bench_tts
+from hybrid_voice_kit.metrics import percentile
+from hybrid_voice_kit.pipeline import audio_io
+from hybrid_voice_kit.runinfo import run_record
+
+TURN_TEXTS = (
+    ("coloca um timer de cinco minutos", "local"),
+    ("qual é a previsão do tempo", "server"),
+    ("o timer de cinco minutos não funcionou", "server"),
+)
+"""The three request texts and the route each one is expected to take."""
+
+PAD_SAMPLES = 8000
+"""0.5 s of silence at 16 kHz, before and after the speech of a turn."""
+
+TURNS_FILE = "turns.json"
+"""The manifest :func:`make_turns` writes and :func:`run` reads back."""
+
+AUDIO_DIR = "m4-audio"
+"""Where :func:`run` writes the reply wav of each repetition, under the result."""
+
+WAKE_STUB = "stub"
+"""The wake word of every turn (D2 option 2, T23): the real one is ``not run``."""
+
+DEFAULT_REPS = 5
+"""The repetitions of the full run; the smoke uses one."""
+
+PIPELINE_PACKAGES = ("torch", "transformers", "silero-vad")
+"""The decision backbone and the VAD the loop loads on top of the STT and voice."""
+
+STAGE_ORDER = ("wake", "vad", "stt", "decide", "server", "tts")
+"""The stage names the CLI logs, in the order they run."""
+
+_STAGE_LINE = re.compile(r"stage=(\w+) ms=([0-9]+(?:\.[0-9]+)?)")
+_ROUTE_LINE = re.compile(r"route=(\w+) total_ms=([0-9]+(?:\.[0-9]+)?)")
+
+_RESERVED_FLAGS = ("--backends", "--wake")
+"""The two flags the loop's own measurement sets; a caller must not override them."""
+
+
+def parse_log(text):
+    """Return the stages, the route and the total of a CLI log.
+
+    ``stage=<name> ms=<float>`` lines become ``stages[name] = milliseconds``; a
+    name logged twice in one process keeps the last value, which is the one the
+    turn ended with. ``route=<route> total_ms=<float>`` becomes ``route`` and
+    ``total_ms``, and both stay ``None`` when the line is absent.
+    """
+    stages = {}
+    route = None
+    total_ms = None
+    for line in str(text).splitlines():
+        stage = _STAGE_LINE.search(line)
+        if stage:
+            stages[stage.group(1)] = float(stage.group(2))
+        match = _ROUTE_LINE.search(line)
+        if match:
+            route = match.group(1)
+            total_ms = float(match.group(2))
+    return {"stages": stages, "route": route, "total_ms": total_ms}
+
+
+def make_turns(voice_id, out_dir, *, threads=1, load=None):
+    """Synthesize the three turns into ``out_dir`` and return their manifest.
+
+    Each text is synthesized with the voice of ``voice_id``, resampled to 16 kHz
+    with the resampler of :mod:`hybrid_voice_kit.bench.tts`, and written as
+    ``turn-<n>.wav``: 0.5 s of silence, the speech, then 0.5 s of silence, so the
+    energy VAD of a real run has a clean edge to find. ``load`` replaces the
+    voice loader, so the tests synthesize with a stub.
+
+    A voice that returns no samples is a :class:`ValueError`, because a turn with
+    no speech would stop the loop before the STT and measure nothing.
+    """
+    if threads < 1:
+        raise ValueError("threads must be one or more")
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    loader = load if load is not None else partial(
+        bench_tts.load_voice, voice_id, threads=threads
+    )
+    voice = loader()
+
+    silence = np.zeros(PAD_SAMPLES, dtype="float32")
+    turns = []
+    for number, (text, expected_route) in enumerate(TURN_TEXTS, start=1):
+        samples, sample_rate = voice.synthesize(text)
+        speech = bench_tts.resample_to_16k(samples, sample_rate)
+        if speech.size == 0:
+            raise ValueError(f"the voice returned no audio for turn {number}")
+        path = out_dir / f"turn-{number}.wav"
+        audio_io.write_wav(path, np.concatenate([silence, speech, silence]))
+        turns.append(
+            {
+                "turn": number,
+                "text": text,
+                "expected_route": expected_route,
+                "path": str(path),
+            }
+        )
+
+    write_turns(out_dir / TURNS_FILE, turns)
+    return turns
+
+
+def write_turns(path, turns):
+    """Write the turn manifest as indented JSON, creating its directory."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(list(turns), ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def read_turns(path):
+    """Return the turn manifest :func:`make_turns` wrote."""
+    return json.loads(Path(path).read_text(encoding="utf-8"))
+
+
+def run_packages(stt_id, tts_id):
+    """Return the package names the run's record stamps, in a stable order."""
+    names = list(bench_stt.BACKEND_PACKAGES.get(stt_id, ()))
+    names += list(bench_tts.BACKEND_PACKAGES.get(tts_id, ()))
+    names += list(PIPELINE_PACKAGES)
+    return tuple(dict.fromkeys(names))
+
+
+def run(turns, reps, cli_args, result_path, *, runner=None):
+    """Run the CLI once per turn and repetition, and return the result document.
+
+    ``turns`` is the manifest of :func:`make_turns`, ``cli_args`` the flags the
+    loop needs (``--stt``, ``--tts``, ``--server-url``, ``--server-model`` and
+    the thread count), and ``result_path`` where ``m4-run.json`` is written. The
+    two flags of the measurement itself, ``--backends`` and ``--wake``, are set
+    here and refused in ``cli_args``.
+
+    ``runner`` replaces the process call: it takes the argv after ``python -m
+    hybrid_voice_kit.pipeline`` and returns ``(returncode, log)``, so the tests
+    drive the whole path with a canned log and no model. A non-zero exit is a
+    :class:`RuntimeError` that carries the tail of the log, so a failing turn
+    stops the run and names the failure (plan principle 7).
+
+    The document pools the milliseconds of every repetition of a stage into its
+    p50 and p95, and keeps the expected and the seen route of each repetition.
+    """
+    turns = list(turns)
+    if not isinstance(reps, int) or isinstance(reps, bool) or reps < 1:
+        raise ValueError(f"reps must be an integer of one or more, got {reps!r}")
+    cli_args = [str(arg) for arg in cli_args]
+    for flag in _RESERVED_FLAGS:
+        if flag in cli_args:
+            raise ValueError(
+                f"{flag} is set by this measurement and must not be passed in cli_args"
+            )
+
+    result_path = Path(result_path)
+    audio_dir = result_path.parent / AUDIO_DIR
+    audio_dir.mkdir(parents=True, exist_ok=True)
+    run_call = runner if runner is not None else _run_cli
+
+    records = []
+    collected = {}
+    for turn in turns:
+        repetitions = []
+        for repetition in range(1, reps + 1):
+            out_path = audio_dir / f"turn-{turn['turn']}-rep-{repetition}.wav"
+            argv = [
+                "--backends",
+                "real",
+                "--wake",
+                WAKE_STUB,
+                *cli_args,
+                "--in",
+                turn["path"],
+                "--out",
+                str(out_path),
+            ]
+            returncode, log = run_call(argv)
+            if returncode != 0:
+                raise RuntimeError(
+                    f"turn {turn['turn']} repetition {repetition} exited {returncode}: "
+                    + _tail(log)
+                )
+            parsed = parse_log(log)
+            for name, milliseconds in parsed["stages"].items():
+                collected.setdefault(name, []).append(milliseconds)
+            repetitions.append(
+                {
+                    "rep": repetition,
+                    "route": parsed["route"],
+                    "total_ms": parsed["total_ms"],
+                }
+            )
+        records.append(
+            {
+                "turn": turn["turn"],
+                "text": turn["text"],
+                "expected_route": turn["expected_route"],
+                "repetitions": repetitions,
+            }
+        )
+
+    document = {
+        "wake": WAKE_STUB,
+        "reps": reps,
+        "stages": _stage_summary(collected),
+        "turns": records,
+        "run": run_record(run_packages(*_ids_from(cli_args))),
+    }
+    write_result(result_path, document)
+    return document
+
+
+def write_result(path, result):
+    """Write the result document as indented JSON, creating its directory."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def main(argv=None):
+    parser = _build_parser()
+    args = parser.parse_args(argv)
+    if args.command == "turns":
+        turns = make_turns(args.tts, args.out, threads=args.threads)
+        print(f"wrote {len(turns)} turns to {Path(args.out) / TURNS_FILE}")
+        return turns
+
+    document = run(
+        read_turns(args.turns),
+        args.reps,
+        _cli_args(args),
+        args.result,
+    )
+    print(
+        f"wrote {args.result}: {len(document['turns'])} turn(s) x {document['reps']} "
+        f"repetition(s), wake {document['wake']}"
+    )
+    return document
+
+
+def _build_parser():
+    parser = argparse.ArgumentParser(
+        prog="python -m hybrid_voice_kit.pipeline.measure",
+        description="Synthesize the M4 turns and measure the reference loop on them.",
+    )
+    commands = parser.add_subparsers(dest="command", required=True)
+
+    turns = commands.add_parser("turns", help="synthesize the input turns")
+    turns.add_argument("--tts", required=True, help="voice id of hybrid_voice_kit.bench.tts")
+    turns.add_argument("--out", required=True, help="directory for the wav files")
+    turns.add_argument("--threads", type=int, default=1, help="CPU threads for the voice")
+
+    run_parser = commands.add_parser("run", help="run the loop on the turns")
+    run_parser.add_argument("--turns", required=True, help=f"the {TURNS_FILE} of the turns")
+    run_parser.add_argument("--reps", type=int, default=DEFAULT_REPS, help="repetitions per turn")
+    run_parser.add_argument("--result", required=True, help="result JSON path")
+    run_parser.add_argument("--stt", required=True, help="STT backend id")
+    run_parser.add_argument("--tts", required=True, help="voice id")
+    run_parser.add_argument("--server-url", required=True, help="base URL of the text server")
+    run_parser.add_argument("--server-model", required=True, help="model name for the text server")
+    run_parser.add_argument("--threads", type=int, default=1, help="CPU threads for the loop")
+
+    return parser
+
+
+def _cli_args(args):
+    """Return the flags the loop needs, as the CLI takes them."""
+    return [
+        "--stt",
+        args.stt,
+        "--tts",
+        args.tts,
+        "--server-url",
+        args.server_url,
+        "--server-model",
+        args.server_model,
+        "--threads",
+        str(args.threads),
+    ]
+
+
+def _ids_from(cli_args):
+    """Return ``(stt_id, tts_id)`` from the loop flags, ``None`` when absent."""
+    return _flag(cli_args, "--stt"), _flag(cli_args, "--tts")
+
+
+def _flag(cli_args, name):
+    if name not in cli_args:
+        return None
+    index = cli_args.index(name)
+    return cli_args[index + 1] if index + 1 < len(cli_args) else None
+
+
+def _stage_summary(collected):
+    """Return ``{name: {n, p50_ms, p95_ms}}`` for every stage that ran."""
+    summary = {}
+    for name in STAGE_ORDER:
+        values = collected.get(name)
+        if not values:
+            continue
+        summary[name] = {
+            "n": len(values),
+            "p50_ms": round(percentile(values, 50), 3),
+            "p95_ms": round(percentile(values, 95), 3),
+        }
+    return summary
+
+
+def _run_cli(argv):
+    """Run one CLI process and return ``(returncode, log)``; its log is on stderr."""
+    completed = subprocess.run(
+        [sys.executable, "-m", "hybrid_voice_kit.pipeline", *argv],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return completed.returncode, completed.stderr + completed.stdout
+
+
+def _tail(text, lines=5):
+    """Return the last ``lines`` non-empty lines of ``text``, joined with `` | ``."""
+    entries = [line for line in str(text).splitlines() if line.strip()]
+    return " | ".join(entries[-lines:]) or "(no output)"
+
+
+if __name__ == "__main__":
+    main()
