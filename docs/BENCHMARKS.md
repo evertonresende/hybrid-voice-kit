@@ -37,7 +37,7 @@ no GPU like that (plan principle 4); only the reference ASR of the `score`
 phase used the GPU. The commands in the table are the ones each record stores,
 from the `stt` and `tts` branches of `colab/m2_bench.sh` with `THREADS=2`.
 
-Every result file stamps its own run record, and the machine below is the one
+Every M2 result file stamps its own run record, and the machine below is the one
 every record carries; a test checks that they agree. The two phases stamp
 separate records in the TTS files (`run` for `synth`, `score_run` for `score`),
 because each phase runs in its own process, so the peak RSS of the reference ASR
