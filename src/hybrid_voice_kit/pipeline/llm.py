@@ -43,10 +43,15 @@ when it encodes the request line as ASCII. Its ``object`` is that line:
 ``POST <path> HTTP/1.1``, with the path of the URL and not its host, or,
 through an HTTP proxy, ``POST <URL> HTTP/1.1``, with the whole URL. No
 traceback prints it. Its message, which a traceback prints, names the
-rejected character in its escaped form and its position in the line. By the
-source of ``encodings/idna.py``, from 3.13 the IDNA codec also raises a
-``UnicodeEncodeError`` for a host label it refuses, with the label as its
-``object``, and the same clause answers it.
+rejected character in its escaped form and its position in the line.
+
+By the source of ``encodings/idna.py`` at 3.13.9 and 3.13.18 (the same file),
+the IDNA codec also raises a ``UnicodeEncodeError`` for a host name with a
+label that is too long, and the same clause answers it. Its ``object`` is the
+whole host name, not the label: ``Codec.encode`` checks an ASCII name itself,
+and for any other name it raises a new error over the whole name in place of
+the one of ``ToASCII``, which takes one label and has that label as its
+``object``.
 
 A redirect is never followed: the default urllib handler turns a 301/302/303 on
 a POST into a GET and keeps the ``Authorization`` header, which would hand the
