@@ -1062,6 +1062,21 @@ def test_m4_run_setup_installs_the_three_extras_and_uninstalls_the_stale_torch(m
 
 
 @pytest.mark.skipif(BASH is None, reason="bash is not installed")
+def test_the_t23b_cell_records_every_installed_package_between_setup_and_smoke():
+    """T23b's hand-over needs the versions it ran, and the cell is where T08b has it."""
+    plan = (ROOT / "docs" / "PLAN.md").read_text(encoding="utf-8")
+    section = plan[plan.index("### T23b."):plan.index("### T23c.")]
+    cell = section[section.index("```bash"):section.index("```\n\n", section.index("```bash"))]
+
+    lines = cell.splitlines()
+    freeze = [line for line in lines if "pip list --format=freeze" in line]
+    assert len(freeze) == 1, cell
+    index = lines.index(freeze[0])
+    setup = next(i for i, line in enumerate(lines) if "m4_run.sh setup" in line)
+    smoke = next(i for i, line in enumerate(lines) if "m4_run.sh smoke" in line)
+    assert setup < index < smoke, "pip list must run after setup and before smoke"
+
+
 def test_m4_run_setup_writes_the_turns_and_no_fleurs_sample(m4_clone):
     """The M4 loop reads only the synthesized turns; FLEURS must not be downloaded."""
     repo, bin_dir = m4_clone
