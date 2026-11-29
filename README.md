@@ -83,7 +83,7 @@ licences are in [THIRD_PARTY.md](THIRD_PARTY.md).
 | **M2** Speech-to-text and text-to-speech benchmark in pt-BR | partial: measured on Colab on 2026-11-29; the phones are `not run` | [BENCHMARKS.md](docs/BENCHMARKS.md), [PHONE_PROTOCOL.md](docs/PHONE_PROTOCOL.md) |
 | **M3** Decision model v0 | done: measured on Colab on 2026-11-28 | [DECISION_MODEL.md](docs/DECISION_MODEL.md), [decision_v0.json](benchmarks/results/decision_v0.json) |
 | **M4** Python reference pipeline, then a thin mobile demo app | partial: the Python loop ran on Colab on 2026-11-29 with the stub wake word; the mobile app is out of round 1 | [BENCHMARKS.md §6](docs/BENCHMARKS.md#6-pipeline-m4), [m4-run.json](benchmarks/results/m4-run.json) |
-| **M5** An event API shaped like a realtime speech API | not started, out of round 1 | — |
+| **M5** An event API shaped like a realtime speech API | not started, out of round 1 | [docs/PLAN.md](docs/PLAN.md) (M5 scope) |
 
 ## Measured so far
 
