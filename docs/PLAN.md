@@ -1583,6 +1583,13 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
 
 ### T23a. M4 run code and script
 
+- **Status:** done. Ran on 2026-11-29 on the local machine (Linux x86_64, 8 CPUs, Python 3.12.3), on top of `181d7ef`:
+  - `.venv/bin/python -m pytest -q`: 683 passed. `.venv/bin/ruff check .`: clean. `bash -n colab/m4_run.sh`: passed.
+  - The red-then-green proof, on the same machine and date: with the route branch of `measure.parse_log` made to return `None` (only the `route`/`total_ms` lines touched; the stage branch untouched), `tests/test_pipeline_measure.py` gave 3 failed, 16 passed, on `test_the_parser_reads_the_stage_lines_and_the_route`, `test_run_records_the_expected_and_the_seen_route_of_each_repetition` and `test_run_reports_an_unexpected_route_as_it_is`; with `measure.py` restored, it gave 19 passed. The other new tests were red first as missing modules (`measure`, the M4 block of `report.py`, the `wake` extra, `colab/m4_run.sh`), then green after each piece landed.
+  - **The chosen ids, from `docs/BENCHMARKS.md` (T10), before the push:**
+    - `--stt parakeet-v3-int8`: the lowest WER of the three, **0.049753** (`docs/BENCHMARKS.md` §2, Results; the `wer` of `benchmarks/results/stt-parakeet-v3-int8.json`, T08c). The other two are `whisper-small-ct2` 0.059404 and `whisper-small-int8` 0.066695.
+    - `--tts kokoro-pt-pf_dora`: the lowest round-trip WER of the four voices, **0.019658** (`docs/BENCHMARKS.md` §3, Results; the `score.wer` of `benchmarks/results/tts-kokoro-pt-pf_dora.json`, T09c). The others are `kokoro-pt-pm_alex` 0.02094, `piper-pt-cadu` 0.033761 and `piper-pt-faber` 0.034615.
+  - **`not run`:** every model here. The `bench`, `train` and `pipeline` extras were not installed or resolved (AGENTS.md forbids it on this machine, principle 2); the voice loader, the CLI process, the STT, the decision backbone, the VAD and the fake text server ran only through stubs, fake modules and a canned log. The first real run of all of it is T23b on Colab.
 - **Files:**
   - `pyproject.toml`: `openwakeword==0.6.0` moves out of the `pipeline` extra into a new extra `wake`. Then `pip install -e '.[pipeline]'` no longer pulls `tflite-runtime` on Python 3.13 (T21 Status). Round 1 never installs `wake` (D2).
   - `src/hybrid_voice_kit/pipeline/measure.py` (new; heavy imports only inside the functions that load a voice):
@@ -1601,10 +1608,10 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
   - `docs/PLAN.md`: the T23a Status, with the chosen ids.
 - **The choice of `--stt` and `--tts`:** from `docs/BENCHMARKS.md` (T10), the STT id with the lowest WER and the voice with the lowest round-trip WER. They are written in the T23a Status before the push, so the run cannot pick them after the fact.
 - **Acceptance:**
-  - [ ] `bash -n colab/m4_run.sh` passes. The `pipeline` extra no longer lists `openwakeword` and the `wake` extra does; a test reads the extras from `pyproject.toml` with `tomllib`.
-  - [ ] With a stub voice and a recorded fake log, `measure.run` writes the expected p50, p95 and routes, and the JSON says `wake: "stub"`.
-  - [ ] Importing `pipeline.measure` loads no heavy library.
-  - [ ] `.venv/bin/python -m pytest -q` is green and `.venv/bin/ruff check .` is clean.
+  - [x] `bash -n colab/m4_run.sh` passes. The `pipeline` extra no longer lists `openwakeword` and the `wake` extra does; a test reads the extras from `pyproject.toml` with `tomllib`.
+  - [x] With a stub voice and a recorded fake log, `measure.run` writes the expected p50, p95 and routes, and the JSON says `wake: "stub"`.
+  - [x] Importing `pipeline.measure` loads no heavy library.
+  - [x] `.venv/bin/python -m pytest -q` is green and `.venv/bin/ruff check .` is clean.
 - **Test command:** `.venv/bin/python -m pytest -q tests/test_pipeline_measure.py tests/test_colab_scripts.py tests/test_bench_report.py`
 - **Gate:** none
 - **Depends on:** D2, T10, T16c, T22
