@@ -78,17 +78,23 @@ Training data, where the source states it:
 | faster-whisper | STT `whisper-small-ct2` | MIT | ✅ | https://github.com/SYSTRAN/faster-whisper | 1.2.1 (PyPI) | 2026-11-28 |
 | PyAV | Audio decoding inside faster-whisper; installed and imported by STT `whisper-small-ct2`, not called after F-04 (Colab only) | BSD-3-Clause wrapper, bundling FFmpeg (LGPL-3.0-or-later build) and x264 and x265 (GPL-2.0-or-later upstream; the wheel states none) | ⚠️ copyleft via the bundled x264 and x265 | https://github.com/PyAV-Org/PyAV | 19.0.2 (PyPI) | 2026-11-29 |
 | transformers | Decision backbone, reference ASR | Apache-2.0 | ✅ | https://github.com/huggingface/transformers | 5.24.1 (PyPI) | 2026-11-28 |
+| tokenizers | Tokenization inside `transformers`, for the decision backbone and the reference ASR | Apache-2.0 | ✅ | https://github.com/huggingface/tokenizers | 0.23.3 (observed in the first T08b attempt, 2026-11-28; not pinned by `pyproject.toml`) | 2026-11-29 |
+| safetensors | Weight loading inside `transformers` | Apache-2.0 | ✅ | https://github.com/huggingface/safetensors | 0.8.0 (observed in the first T08b attempt, 2026-11-28; not pinned by `pyproject.toml`) | 2026-11-29 |
+| protobuf | Serialization inside `onnxruntime`; a `transformers` optional extra | BSD-3-Clause | ✅ | https://github.com/protocolbuffers/protobuf | 6.33.6 (in the Colab image of the first T08b attempt, 2026-11-28; not pinned by `pyproject.toml`) | 2026-11-29 |
 | PyTorch | Decision backbone, reference ASR | BSD-3-Clause | ✅ | https://github.com/pytorch/pytorch | 2.15.0 (PyPI) | 2026-11-28 |
 | kokoro-onnx | TTS `kokoro-pt-pf_dora`, `kokoro-pt-pm_alex` | MIT | ✅ | https://github.com/thewh1teagle/kokoro-onnx | 0.6.1 (PyPI) | 2026-11-28 |
 | misaki | Not used: Kokoro G2P alternative | Apache-2.0 | ✅ (not used: requires Python < 3.13) | https://github.com/hexgrad/misaki | 0.9.4 (PyPI) | 2026-11-28 |
 | kokoro | Kokoro PyTorch runtime | Apache-2.0 | ✅ (not used: requires Python < 3.13) | https://github.com/hexgrad/kokoro | 0.9.4 (PyPI) | 2026-11-28 |
 | piper-tts | TTS `piper-pt-faber`, `piper-pt-cadu` | GPL-3.0-or-later | ⚠️ copyleft; measurement runs only (the T09 benchmark and the T23 measurement), never shipped | https://github.com/OHF-Voice/piper1-gpl | 1.8.0 (PyPI) | 2026-11-28 |
-| espeak-ng | Phonemizer for Kokoro and Piper | GPL-3.0 | ⚠️ copyleft; measurement runs only (the T09 benchmark and the T23 measurement), never shipped | https://github.com/espeak-ng/espeak-ng | 1.52.0 | 2026-11-28 |
+| pathvalidate | Filename validation inside `piper-tts` (Colab only) | MIT | ✅ | https://github.com/thombashi/pathvalidate | 3.3.1 (pip, first T08b attempt; not pinned by `pyproject.toml`) | 2026-11-29 |
+| espeak-ng | Phonemizer for Kokoro and Piper | GPL-3.0-or-later | ⚠️ copyleft; measurement runs only (the T09 benchmark and the T23 measurement), never shipped | https://github.com/espeak-ng/espeak-ng | 1.52.0 | 2026-11-28 |
 | phonemizer | Kokoro G2P inside `kokoro-onnx` (Colab only) | GPL-3.0-or-later | ⚠️ copyleft; measurement runs only (the T09 benchmark and the T23 measurement), never shipped | https://github.com/bootphon/phonemizer | 3.6.0 (PyPI) | 2026-11-28 |
-| espeakng-loader | espeak-ng library and data used by `phonemizer` (Colab only) | MIT wrapper, bundling espeak-ng (GPL-3.0) | ⚠️ copyleft via the bundled espeak-ng; measurement runs only (the T09 benchmark and the T23 measurement), never shipped | https://github.com/thewh1teagle/espeakng-loader | 0.2.4 (PyPI) | 2026-11-28 |
+| dlinfo | Shared-library loading inside `phonemizer` (Colab only) | MIT | ✅ | https://github.com/fphammerle/python-dlinfo | 2.0.0 (pip, first T08b attempt; not pinned by `pyproject.toml`) | 2026-11-29 |
+| espeakng-loader | espeak-ng 1.52.0 library and data used by `phonemizer` (Colab only) | MIT wrapper, bundling espeak-ng 1.52.0 (GPL-3.0-or-later) | ⚠️ copyleft via the bundled espeak-ng; measurement runs only (the T09 benchmark and the T23 measurement), never shipped | https://github.com/thewh1teagle/espeakng-loader | 0.2.4 (PyPI) | 2026-11-28 |
 | numpy | Package dependency | BSD-3-Clause | ✅ | https://github.com/numpy/numpy | 2.5.5 (local `.venv`) | 2026-11-28 |
 | pytest | Tests | MIT | ✅ | https://github.com/pytest-dev/pytest | 9.2.0 (local `.venv`) | 2026-11-28 |
 | ruff | Lint | MIT | ✅ | https://github.com/astral-sh/ruff | 0.17.6 (local `.venv`) | 2026-11-28 |
+| setuptools | Build backend of `pyproject.toml` (`[build-system].requires`); not imported at runtime | MIT | ✅ | https://github.com/pypa/setuptools | `>= 77` (build requirement of `pyproject.toml`; no version observed) | 2026-11-29 |
 | CPython | Interpreter | PSF-2.0 | ✅ | https://github.com/python/cpython | 3.11 to 3.13 | 2026-11-28 |
 
 ## Host tools for the phone measurement
