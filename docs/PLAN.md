@@ -966,6 +966,50 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
 
   So every row of every voice stays in the plain call, with a `hypothesis` and no `score_error`, and no clip reaches the flag cut or the long-form cut. The flagged and long-form paths stay `not run`, as F-03 says they would if no clip passed the cut. No row has a `score_error`, so the F-03 rule about an ambiguous error message does not apply here. These counts agree with the executor's report, which gave the same 100 plain rows, 0 flagged, 0 long, 100 with a `hypothesis` and 0 `score_error` per voice, and the same longest clip, 21.07 s in `piper-pt-cadu`.
 
+  The command that generated the maxima and the counts, re-run on 2026-11-29 on the local machine (Linux x86_64, 8 CPUs, `.venv` Python 3.12.3), reading only the four committed JSONs, no inference:
+
+  ```bash
+  .venv/bin/python - <<'PY'
+  import json
+
+  PATHS = (
+      "benchmarks/results/tts-kokoro-pt-pf_dora.json",
+      "benchmarks/results/tts-kokoro-pt-pm_alex.json",
+      "benchmarks/results/tts-piper-pt-faber.json",
+      "benchmarks/results/tts-piper-pt-cadu.json",
+  )
+
+  for path in PATHS:
+      data = json.load(open(path))
+      rows = data["utterances"]
+      c = [round(round(r["audio_s"] * r["sample_rate"]) * 16000 / r["sample_rate"]) for r in rows]
+      bands = {
+          "plain": [i for i, n in enumerate(c) if n <= 480_000],
+          "flagged": [i for i, n in enumerate(c) if 480_000 < n < 480_160],
+          "long": [i for i, n in enumerate(c) if n >= 480_160],
+      }
+      cells = []
+      for name in ("plain", "flagged", "long"):
+          idx = bands[name]
+          if not idx:
+              cells.append("not run")
+          else:
+              cells.append(f"{sum('hypothesis' in rows[i] for i in idx)} / {sum('score_error' in rows[i] for i in idx)}")
+      print(data["voice"], len(rows), "|", " | ".join(cells), "|", f"{max(c):,}", "|", max(r["audio_s"] for r in rows))
+  PY
+  ```
+
+  It printed, one line per voice:
+
+  ```
+  kokoro-pt-pf_dora 100 | 100 / 0 | not run | not run | 316,501 | 19.781333333333333
+  kokoro-pt-pm_alex 100 | 100 / 0 | not run | not run | 317,323 | 19.832666666666668
+  piper-pt-faber 100 | 100 / 0 | not run | not run | 305,203 | 19.075192743764173
+  piper-pt-cadu 100 | 100 / 0 | not run | not run | 337,154 | 21.072108843537414
+  ```
+
+  Every cell equals the table above.
+
   - `piper-pt-cadu` is the one voice whose full-run WER equals its floor WER exactly, 0.033761. That is what the JSON says, with `scored` 100 and `failures` 0; this Status does not read more into it.
   - `time_to_first_audio_s` is `null` on every row and in the `synth` summary of both Kokoro JSONs, and present on every row and in the `synth` summary of both Piper JSONs (0.745421 for `piper-pt-cadu`, 0.721165 for `piper-pt-faber`). This differs from the executor's report, which said the field is `null` in every TTS JSON. The JSONs are committed as they are, and `docs/BENCHMARKS.md` of T10 reads this column from them.
   - No synthesized audio is committed: only the four JSONs above. Re-checked on 2026-11-29 on the local machine (Linux x86_64, 8 CPUs) after the copy: `.venv/bin/python -m pytest -q` gave 591 passed, and `.venv/bin/ruff check .` was clean. No code changed, so the suite is the one of `2733f34`.
