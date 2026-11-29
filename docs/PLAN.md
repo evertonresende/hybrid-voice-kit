@@ -100,6 +100,7 @@ flowchart TD
   F02["F-02 Tokenizer config of the reference ASR<br/>none"]
   F03["F-03 Reference ASR on clips over 30 s<br/>none"]
   F04["F-04 Whisper small CT2 audio without PyAV<br/>none"]
+  F05["F-05 Refusal of the loop's parser and the whole-log redaction<br/>none"]
   T01 --> T02
   T01 --> T04
   T01 --> T05
@@ -181,6 +182,9 @@ flowchart TD
   T06 --> F04
   T27 --> F04
   F04 --> T08b
+  T23a --> F05
+  T23b --> F05
+  F05 --> T25
 ```
 
 The "Depends on" column below is the source of truth; the graph is drawn from it. The order in which the open tasks run is in "Execution order" below the table.
@@ -223,12 +227,13 @@ The "Depends on" column below is the source of truth; the graph is drawn from it
 | T23b | M4 run on Colab | B4 | GPU | T23a | see the estimate |
 | T23c | M4 results into the repo | B4 | none | T23b | 1 h |
 | T24 | README state and `THIRD_PARTY.md` audit | B5 | none | T10, T11, T17, T23c, T27 | 2 h |
-| T25 | Leak sweep | B6 | none | T24, T28 | 1 h |
+| T25 | Leak sweep | B6 | none | T24, T28, F-05 | 1 h |
 | T26 | Final check of B1–B6 | all | none | T25 | 1 h |
 | F-01 | Colab setup without stale torch extensions | B2, B3 | none | T08a, T16a | 1 h |
 | F-02 | Tokenizer config of the reference ASR | B2 | none | T07, T08a, F-01 | 0.5 h |
 | F-03 | Reference ASR on clips over 30 s | B2 | none | T07, F-02 | 0.5 h |
 | F-04 | Whisper small CT2 audio without PyAV | B2 | none | T06, T27 | 0.5 h |
+| F-05 | Refusal of the loop's parser and the whole-log redaction | B4, B6 | none | T23a, T23b | 1 h, plus the review |
 
 Effort is implementation time. The GPU parts are in hours of a connected Colab runtime, in the estimate below; none of them has been measured.
 
@@ -259,6 +264,7 @@ Done: T01–T07, T11–T15, T18–T22, T28 and T16a. The first T16b attempt (at 
 | 12 | editing child | T23a, review, push; the GPL reading of T23 is confirmed first. Pushed on 2026-11-29 at `1ef36cc`; run `46301180795` on `1ef36cce90390ca5396dcebff3b2a70df245a346` is `success` for both `tests (3.11)` and `tests (3.13)` | green CI |
 | 13 | GPU executor | a runtime session of its own: T23b | the hand-over file and the cell log |
 | 14 | editing child | T23c, review, push | green CI |
+| 14a | editing child | F-05, review, push. Not during order 13: the T23b executor reads the local checkout until it hands over. Not before order 14 either: if T23b fails, its fix (principle 7) comes first and may edit `measure.py` too, and T23c brings the numbers in while the hand-over is fresh; F-05 changes no number T23b measures. Before order 15, because T24 puts the CLI into the README's Quick start, and before order 16, because the T25 sweep needs this leak class closed | green CI on a tip that holds F-05 |
 | 15 | editing child | T24, review, push | green CI |
 | 16 | Reviewer | T25 | the sweep report |
 | 17 | editing child | T26 | the final check |
@@ -1726,7 +1732,7 @@ The T23b row counts one CLI process per turn and repetition: 3 turns × 1 repeti
 - **Test command:** run by the Reviewer.
 - **Note:** after T28, GitHub may still serve the old commits by their SHA (T28 step 9). The sweep reports what T28 recorded, and a purge stays an owner item. The owner decided `sem suporte GitHub` on 2026-11-28: no GitHub Support ticket is opened for now to purge them, so the sweep states the SHAs that still resolve and leaves the purge as an open owner item.
 - **Gate:** none
-- **Depends on:** T24, T28
+- **Depends on:** T24, T28, F-05
 
 ## T26. Final check of B1–B6
 
@@ -2045,6 +2051,298 @@ The T23b row counts one CLI process per turn and repetition: 3 turns × 1 repeti
 - **Test command:** `.venv/bin/python -m pytest -q tests/test_bench_stt.py`
 - **Gate:** none
 - **Depends on:** T06, T27 (both edit `bench/stt.py` and `tests/test_bench_stt.py`)
+
+## F-05. Refusal of the loop's parser and the whole-log redaction
+
+- **Status:** planned on 2026-11-29 on top of `5df8b37`, not started. The planner built Files on a copy and ran every count below there (Facts 7). The implementer's own counts go here and replace them.
+- **Goal:** the loop's CLI writes no part of the server URL, in any form, and an error of `measure.run` quotes the CLI output only after redacting all of it (B4, B6). Two changes do it:
+  - the loop's parser refuses a command line with its usage and one fixed line, as the measurement's parser has done since `29b11f6`;
+  - `run` redacts the CLI output whole before it cuts the tail.
+
+  This closes items 1–3, which "Round 4 of T23a" left to F-05 ("The loop's own CLI", and note 4 of "Re-check of the plan fix: the parser's refusal"). It also decides item 4, the spawn window.
+- **Where it comes from.** In T23a, the class "argparse quotes argv on stderr" was closed at its cause for the measurement's parser (`29b11f6`). The planner and the reviewer left four items, each reproduced with synthetic markers:
+  1. the loop's CLI, `python -m hybrid_voice_kit.pipeline --server-=URL`, prints the URL when argparse refuses the word;
+  2. a direct call of `measure.run` with the word `-h--URL` in `cli_args` lets the user and part of the password through, because `_redact_text` redacts the loop's output by case (`measure.py:669` at `29b11f6`). Through `main`, the values tried did not leak, and T23b does not take this path;
+  3. `_tail` runs before the redaction, so a URL with a literal newline, printed with `%s`, leaves fragments in the error (`measure.py:457` at `f58337b`);
+  4. the SIGTERM window between the spawn of a CLI and the wait in `communicate` (`measure.py:633` at `9f25728`), which "The spawn window" in "Round 4 of T23a" describes.
+- **Facts.** The planner ran these on 2026-11-29 on the local machine (Linux x86_64, 8 CPUs, Python 3.12.3).
+  - Each ran on a clean copy of `git archive 5df8b37`, with `PYTHONPATH=<copy>/src`, `PYTHONDONTWRITEBYTECODE=1` and, for pytest, `-p no:cacheprovider`. The CLI that `measure.run` starts inherits that `PYTHONPATH`, so it loads the copy too.
+  - Every URL, user, password, host and path is a synthetic marker:
+    - `<URL>` is `https://usuario-sintetico:senha'sintetica@host-sintetico.invalid/v1/caminho"sintetico`, with a single quote in the password and a double quote in the path;
+    - `<NL>` is `https://usuario-sintetico:senha-sintetica`, then a newline, then `resto-sintetico@host-sintetico.invalid/v1/caminho-sintetico`.
+  1. **The loop's parser.** The base command was `python -m hybrid_voice_kit.pipeline --in a.wav --out b.wav --server-model m`, with one more word that holds `<URL>`. Ten words were tried: `--server-=<URL>`, then, each after `--server-url x`: `--serverurl=<URL>`, `<URL>` alone, `--tau <URL>`, `--threads <URL>`, `--backends <URL>`, `--help=<URL>`, `-h--<URL>`, `-` followed by `<URL>` without its scheme, and `--server-url<URL>`. Each exited 2, and its last stderr line held the user, the password, the host and the path. Three of those lines:
+     - `error: ambiguous option: --server-=https://usuario-sintetico:senha'sintetica@host-sintetico.invalid/v1/caminho"sintetico could match --server-url, --server-model`;
+     - `error: argument --tau: invalid float value: 'https://usuario-sintetico:senha\'sintetica@host-sintetico.invalid/v1/caminho"sintetico'`;
+     - `error: argument -h/--help: ignored explicit argument '--https://usuario-sintetico:senha\'sintetica@host-sintetico.invalid/v1/caminho"sintetico'`.
+  2. **`run` with `-h--<URL>`.** `measure.run` ran with one turn, one repetition and no `runner`, so the real `_run_cli` started the real CLI. `cli_args` was `--stt a --tts b --server-model m --server-url x -h--<URL>`.
+     - The CLI exited 2, and the `RuntimeError` ended with `argument -h/--help: ignored explicit argument '--https://usuario-sintetico:senha\'sintetica@<redacted>/<redacted>'`.
+     - The host and the path were hidden; the user and the password were not. argparse wrote the suffix `--<URL>` with `repr`, which escapes the single quote because the suffix also holds a double quote. So neither the value nor its netloc matched.
+     - The same call with `--serverurl=<URL>`, which argparse quotes with `%s`, gave `unrecognized arguments: --serverurl=<redacted>`.
+  3. **`_tail` before the redaction.**
+     - (a) The same call with `--serverurl=<NL>` in `cli_args` ended with `unrecognized arguments: --serverurl=https://usuario-sintetico:senha-sintetica | resto-sintetico@<redacted>/<redacted>`.
+     - (b) A `runner` returned exit 2 and the log `ERROR refused <NL>`, with `cli_args` `--server-url <NL>`. The error was `ERROR refused https://usuario-sintetico:senha-sintetica | resto-sintetico@<redacted>/<redacted>`.
+     - `_tail` cuts the text into lines and joins them with ` | `. So the value and its netloc are no longer whole when `_redact_text` runs, and only the host and the path match.
+     - (a) also goes through the loop's parser, so fix 1 alone closes it. (b) comes from a `runner`, and only putting the redaction before the cut closes it.
+  4. **What the loop still quotes after its parse.** The same `python -m hybrid_voice_kit.pipeline` command was run valid, except for `<URL>` as the value of one other flag. Each case below exited 2:
+     - `--in` gave `[Errno 2] No such file or directory: 'https:/usuario-sintetico:senha\'sintetica@host-sintetico.invalid/v1/caminho"sintetico'`;
+     - `--out` gave `--out: https:/usuario-sintetico:senha'sintetica@host-sintetico.invalid/v1 is not a directory`;
+     - with `--backends real`: `--stt` gave `unknown STT backend '…'`, `--tts` gave `unknown voice '…'`, each quoting `<URL>` as `repr` writes it, and `--decision-dir` gave `--decision-dir: https:/usuario-sintetico:senha'sintetica@host-sintetico.invalid/v1/caminho"sintetico is not a directory`.
+
+     `--server-model <URL>` exited 0, with no marker in the output. `grep -rn 'server_url\|base_url' src/hybrid_voice_kit/pipeline/*.py`, filtered to the lines that format, print or log, found only a docstring line of `llm.py`. So, once the parse succeeds, the loop quotes the values of `--in`, `--out`, `--stt`, `--tts` and `--decision-dir`, and never the `--server-url` value. It sometimes quotes them in a form of its own: a `Path` collapses `//`, and `--out` names only the parent.
+  5. **The spawn window.**
+     - (a) `subprocess.Popen` of `python -m hybrid_voice_kit.pipeline --help` returned after a median of 0.64 ms, at most 0.95 ms, over 20 runs. That time covers the fork, the exec and the read of the exec pipe.
+     - (b) `measure._stop_on_signal` was installed for SIGTERM. `subprocess.Popen` was replaced by a subclass that starts a stand-in child, `python -c 'import time; time.sleep(30)'` (not the CLI), and then calls `signal.raise_signal(signal.SIGTERM)` at the end of its `__init__`. `measure._run_cli(["--help"])` raised `SystemExit(143)`, and the child was still alive afterwards. This hits the half of the window inside `Popen.__init__` ("Round 4 of T23a", Facts 4). In the other half, between `with Popen(...)` and its `try`, `__exit__` waits for the child instead of leaving it.
+     - (c) The loop's CLI ran on the stub path: a request for the server, `--server-url` on a closed loopback port. It was started with both pipes, and their read ends were closed at once, as a dead parent leaves them. It exited 120 after 0.37 s and wrote its reply wav. So an orphan runs its one turn and ends by itself, and its reply lands in the audio directory of the run. With `--backends real` the turn also loads the models, ≈ 20 s at A7; that is `not run` here.
+     - (d) `signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGTERM})`, then a `subprocess.run` of `grep SigBlk /proc/self/status`: the child printed `0000000000004000` (SIGTERM) in place of `0000000000000000`. So a child inherits the blocked signal.
+  6. **The other parsers.** `grep -rn 'ArgumentParser(' src` finds the loop's parser and seven in `bench/` and `decision/`. Their flags, from `grep -ohE '"--[a-z0-9-]+"'` over `bench/*.py` and `decision/*.py`, name ids, paths, counts and seeds. None is a URL, a token or a key.
+  7. **The build.** A script applied Files to a copy. It checked that each string it replaced occurs exactly once, and it gave the same tree as Files. Each count below comes from `.venv/bin/python -m pytest -q -p no:cacheprovider`:
+     - **Commit 1, red:** only `REFUSED` added to `__main__.py`, plus the tests of commit 1. `tests/test_pipeline_e2e.py tests/test_pipeline_measure.py` gave 28 failed, 146 passed. All 26 refused lines put a credential marker on stderr at `5df8b37`. The 27 new e2e tests failed on the comparison with the refusal, and the `run` test failed on `usuario-sintetico` in the error.
+     - **Commit 1, green:** 174 passed. The whole suite gave 825 passed, and `ruff check . --no-cache` was clean.
+     - **Commit 2, red:** 1 failed (`usuario-sintetico` in the error), 174 passed.
+     - **Commit 2, green:** 175 passed. The whole suite gave 826 passed (797 at `5df8b37`, plus 29). Ruff was clean, and `bash -n colab/m4_run.sh` passed.
+     - **Four versions of argparse.** The `argparse.py` of 3.11.14, 3.12.12 and 3.13.9 was read from `raw.githubusercontent.com` at its tag and put first on `PYTHONPATH`, so the CLI that `run` starts loads it too; the fourth was the stdlib one of 3.12.3. The red copy holds all 29 new tests and the `REFUSED` constant in `__main__.py`, and no fix. Under each version, the 29 new tests gave 29 failed on the red copy and 29 passed on the built copy, and the whole suite gave 826 passed on the built copy.
+     - **Mutations, each on its own copy of the built tree:**
+       - `build_parser` with `argparse.ArgumentParser` again: 28 of the 29 new tests failed; the one that passed is the test of commit 2;
+       - `RefusingParser.error` writing `f"{self.prog}: error: {message}\n"`: 58 failed in the suite, the 28 plus the 30 refusal tests of T23a;
+       - `_redact_text(_tail(log), cli_args)` again: 1 of the 29 failed, the test of commit 2;
+       - in `measure.py`, `import argparse` back and `_build_parser` with `argparse.ArgumentParser`: 30 failed in the suite, the 30 refusal tests of T23a. Without the import, the same change gave 36 failed, from a `NameError`, so the import is part of this mutation.
+- **Decision, item by item.**
+  1. **Item 1, at the cause.** The class `_Parser` of `measure.py` moves to `__main__.py` as `RefusingParser`, together with `REFUSED`. The loop's `build_parser` builds one, and the measurement imports it from there.
+     - It goes in `__main__.py` because `measure` already reads the loop's parser from it (`_loop_options`), and `__main__` imports nothing of `measure`. So there is no new module and no import cycle.
+     - Its refusal is the usage and one fixed line. So nothing on stderr comes from `argv`, in any form, under any of the four `argparse.py` (Facts 7). The source reading of "Re-check of the plan fix: the parser's refusal", Facts 3, holds for this parser too, because it declares no deprecated argument.
+     - The cost: a person who mistypes a flag of the loop gets the usage and `REFUSED`, not argparse's reason. The measurement made the same trade in T23a.
+  2. **Item 2, closed by item 1.** It has no code of its own: the word reaches the loop's parser, which now writes only its usage and `REFUSED`. Its test runs `run` with the real CLI, and its mutation is item 1's. `_redact_text` stays. Its docstring drops the gap it named and says what it still covers (Facts 4).
+  3. **Item 3, redact before the cut.** `run` raises with `_tail(_redact_text(log, cli_args))`. The whole output is redacted first, so a value that the CLI printed across lines is replaced whole, as it is or as `repr` writes it. The errors of `check_measurement` already go through `_redact_text` whole.
+  4. **Item 4 stays as it is:** see "Item 4, the spawn window" below.
+  - Rejected:
+    - **redact the loop's stderr by the words of `argv`:** that is the redaction by case that never closed in T23a;
+    - **`exit_on_error=False` and a catch of `argparse.ArgumentError`:** the exception carries argparse's message, which is built from `argv`. The caller would have to drop it, as `error` does now, and in more places;
+    - **a new module for the class:** one more file for a class that `__main__.py` can hold;
+    - **quote nothing of the CLI output in `run`:** a failing turn on Colab would then name no failure (principle 7).
+- **What stays by case, and why it is out.** `_redact_text` is still a redaction by case. After F-05, on the real CLI, it covers only what the loop writes after its parse (Facts 4): the value of `--stt`, `--tts`, `--decision-dir` or another flag of `cli_args`, sometimes in a form of its own. A `runner`, the seam of the tests, may return any text, and that text gets the same redaction by case. This is out of F-05, for three reasons:
+  - those values name a file or an id, and the message must name them so that a person can fix the command (`tests/test_pipeline_e2e.py` checks `entrada.txt`, `saida.wav`, `corrompido.wav` and `estereo.wav` in them);
+  - the `--server-url` value is in none of them (Facts 4);
+  - `run` adds `--in` and `--out` itself, after `cli_args`, so its own paths win. And `main` of the measurement passes `--stt` and `--tts` from its own flags, which the loop quotes whole with `repr`, a form that `_redact_text` hides.
+
+  A URL in one of those messages is a URL given to the wrong flag. There, only the strings of six characters or more that `_hidden_strings` gives and that the message holds unchanged are hidden.
+- **Item 4, the spawn window: stays as it is.** The `_run_cli` docstring keeps stating the limit, and "The spawn window" in "Round 4 of T23a" stays as written. Why:
+  - **The window is small.** A T23b run spawns 18 CLIs (3 in the smoke, 15 in the full run). At most 0.95 ms each (Facts 5a), that is ≈ 17 ms per run, against ≈ 540 s of CLI time at A7 (18 × 30 s). So a cancel during the CLI phase lands in the window about 3 times in 100,000. On Colab this is `not run`.
+  - **The harm is bounded.** One CLI outlives the measurement by one turn and ends by itself (Facts 5c). It writes its reply wav into `out/m4-audio/`. It holds what every CLI of the run holds, for one turn more: its argv with the server URL, and the environment of `_child_env`. In T23b that is the URL of the loopback fake, `http://127.0.0.1:<port>`, and no key. Against a real endpoint it is the same URL and key as every other CLI of that run, which writes neither to its output. No result is written, because a cancelled run writes no `m4-run.json`. No number changes.
+  - **The fix costs more than the window.** `_run_cli` would have to leave `subprocess.run` for `Popen`, `communicate` and a kill of its own, with a pending-signal state in `_stop_on_signal`. That re-writes the stdlib kill-and-wait that R2 of T23a relies on. The three tests that patch `measure.subprocess.run` (`tests/test_pipeline_measure.py` lines 654, 682 and 730) would have to patch `Popen` instead. `pthread_sigmask` is not simpler, because the CLI would inherit the block (Facts 5d). That is about 1 h more and one more review round on the cancellation path, to close ≈ 17 ms per run.
+  - **No run is waiting for it.** T23b runs now, from `5df8b37`, before F-05. Round 1 plans no other M4 run, except a re-run of T23b after a failure (principle 7).
+
+  A later round that cancels long, unattended M4 runs can make it a task of its own, with Facts 5b as its red test.
+- **Files:**
+  - `src/hybrid_voice_kit/pipeline/__main__.py`:
+    - in the module docstring, the paragraph that starts with `The exit status is 0` becomes:
+
+      ```text
+      The exit status is 0 when the turn ran, including a turn whose server stage
+      failed: that turn speaks the fallback reply and logs ``route=server_error``.
+      A command line the parser refuses is exit status 2 with the usage and one
+      fixed line on stderr, neither taken from the command line
+      (:class:`RefusingParser`). An unreadable input or an unusable output is exit
+      status 2 with one line on stderr. Both are reported before the turn runs. The
+      API key comes only from ``HVK_LLM_API_KEY``, read by
+      :mod:`hybrid_voice_kit.pipeline.llm` at request time, and never reaches the
+      log.
+      ```
+
+    - after `LOG_FORMAT = "%(levelname)s %(message)s"` and its blank line, add:
+
+      ```python
+      REFUSED = "the command line was refused; see the usage above, or --help"
+      """The one line a refusal of :class:`RefusingParser` writes after the usage."""
+
+
+      class RefusingParser(argparse.ArgumentParser):
+          """An argparse parser whose refusal takes nothing from the command line.
+
+          argparse builds the message of :meth:`error` from the word it refused, in
+          the form its parsing left it: whole, after an ``=``, or after a one-letter
+          flag (``-h--URL`` quotes ``--URL``), as it is or as :func:`repr` writes it.
+          ``repr`` escapes a single quote only when the piece it quotes holds both
+          quotes, so the form of a value depends on the text around it, and no
+          redaction by the words of ``argv`` can know it. So :meth:`error` drops the
+          message: it writes the usage, which argparse builds from the parser alone,
+          and :data:`REFUSED`, then exits 2 as argparse does.
+
+          The loop's parser and the parser of
+          :mod:`hybrid_voice_kit.pipeline.measure` are of this class, and so are the
+          two commands of the measurement, because ``add_subparsers`` builds them
+          with the class of their parent. In the ``argparse.py`` of 3.11.14, 3.12.3,
+          3.12.12 and 3.13.9, :meth:`error` is the only path to stderr of a parser
+          that, like these, declares no deprecated argument (3.13 warns about
+          those); the help goes to stdout.
+          """
+
+          def error(self, message):
+              self.print_usage(sys.stderr)
+              self.exit(2, f"{self.prog}: error: {REFUSED}\n")
+      ```
+
+    - in `build_parser`, `parser = RefusingParser(` in place of `parser = argparse.ArgumentParser(`.
+  - `src/hybrid_voice_kit/pipeline/measure.py`:
+    - remove `import argparse`, which has no other use (otherwise `ruff` reports `F401`), the `REFUSED` constant with its docstring, and the class `_Parser`;
+    - after `from hybrid_voice_kit.pipeline import audio_io`, add `from hybrid_voice_kit.pipeline.__main__ import RefusingParser`;
+    - in `_build_parser`, `parser = RefusingParser(` in place of `parser = _Parser(`;
+    - in `run`, the raise of a non-zero exit uses `+ _tail(_redact_text(log, cli_args))` in place of `+ _redact_text(_tail(log), cli_args)` (commit 2). In its docstring, the end of the paragraph that starts with `The log is parsed as the CLI wrote it.` becomes:
+
+      ```text
+          ``cli_args``, which hides their values in it, whatever flag carried them.
+          The whole output is redacted before its tail is cut, so a value the CLI
+          printed across two lines is hidden as one.
+      ```
+
+    - in the docstring of `_redact_text`, the paragraph that starts with `It is a redaction by case, and it has a known gap` becomes:
+
+      ```text
+          It is a redaction by case, of what is left after the parsers: a refusal
+          of the loop's parser, like one of the measurement's, takes nothing from
+          ``argv`` (:class:`~hybrid_voice_kit.pipeline.__main__.RefusingParser`), and
+          no message of the loop quotes the ``--server-url`` value. What the loop
+          still quotes is the value of another flag, a path or an id, at times in a
+          form of its own (a path with ``//`` collapsed, or only its parent), and
+          there only the strings above that it holds are hidden.
+      ```
+
+    - nothing else changes: not `_hidden_strings`, `_hidden_values`, `_url_parts`, `_tail`, `_run_cli`, `_stop_on_signal` nor the run record.
+  - `tests/test_pipeline_e2e.py`: after `test_a_bad_server_url_names_no_part_of_it_on_stderr`, add:
+
+    ```python
+    PLAIN_URL = "https://texto.private.invalid/v1/marcador-sintetico-de-segredo"
+
+    HOSTILE_URL = (
+        "https://usuario-sintetico:senha-sintetica'\\\n\x07resto-sintetico"
+        '@texto.private.invalid/v1/marcador-sintetico-de-segredo"caminho'
+    )
+    """A synthetic URL with a backslash, a newline, a control character and both quotes."""
+
+    LOOP_ARGV = ["--in", "entrada.wav", "--out", "saida.wav", "--server-model", MODEL]
+    """Every required flag of the loop but the server URL, so each case fails on its URL word."""
+
+    REFUSED_LOOP_LINES = {
+        "ambiguous-prefix": lambda url: LOOP_ARGV + ["--server-=" + url],
+        "unknown-flag-equals": lambda url: LOOP_ARGV + ["--server-url", "x", "--serverurl=" + url],
+        "unknown-flag": lambda url: LOOP_ARGV + ["--server-url", "x", "--serverurl", url],
+        "extra-word": lambda url: LOOP_ARGV + ["--server-url", "x", url],
+        "invalid-float": lambda url: LOOP_ARGV + ["--server-url", "x", "--tau", url],
+        "invalid-int-after-equals": lambda url: LOOP_ARGV + ["--server-url", "x", "--threads=" + url],
+        "invalid-choice": lambda url: LOOP_ARGV + ["--server-url", "x", "--backends", url],
+        "ignored-explicit-argument": lambda url: LOOP_ARGV + ["--server-url", "x", "--help=" + url],
+        "suffix-of-h": lambda url: LOOP_ARGV + ["--server-url", "x", "-h--" + url],
+        "single-dash": lambda url: LOOP_ARGV + ["--server-url", "x", "-" + url.split("://", 1)[1]],
+        "double-dash": lambda url: LOOP_ARGV + ["--server-url", "x", "--" + url],
+        "glued-to-the-flag": lambda url: LOOP_ARGV + ["--server-url", "x", "--server-url" + url],
+        "after-double-dash": lambda url: LOOP_ARGV + ["--server-url", "x", "--", url],
+    }
+    """Command lines the loop's parser refuses, each on a word that holds the URL."""
+
+
+    def _loop_refusal():
+        """Return what a refusal of the loop's parser writes to stderr: its usage and one line."""
+        parser = cli.build_parser()
+        return parser.format_usage() + f"{parser.prog}: error: {cli.REFUSED}\n"
+
+
+    def test_the_loop_parser_prints_none_of_the_message_argparse_built(capsys):
+        """argparse builds the message of ``error`` from the words it refused, in forms of its own."""
+        with pytest.raises(SystemExit) as info:
+            cli.build_parser().error(f"argument --tau: invalid float value: {HOSTILE_URL!r}")
+
+        captured = capsys.readouterr()
+        assert info.value.code == 2
+        assert captured.err == _loop_refusal()
+        assert captured.out == ""
+
+
+    @pytest.mark.parametrize("url", [PLAIN_URL, HOSTILE_URL], ids=["plain", "hostile"])
+    @pytest.mark.parametrize("argv_of", REFUSED_LOOP_LINES.values(), ids=REFUSED_LOOP_LINES.keys())
+    def test_a_refused_loop_command_line_is_reported_with_nothing_taken_from_it(capsys, argv_of, url):
+        """The refusal is the usage and a fixed line, so no form of the URL can reach stderr."""
+        with pytest.raises(SystemExit) as info:
+            cli.main(argv_of(url))
+
+        captured = capsys.readouterr()
+        assert info.value.code == 2
+        assert captured.err == _loop_refusal()
+        assert captured.out == ""
+    ```
+
+  - `tests/test_pipeline_measure.py`:
+    - add `from hybrid_voice_kit.pipeline import __main__ as cli` before `from hybrid_voice_kit.pipeline import audio_io, measure`. In `_refusal`, read `cli.REFUSED` in place of `measure.REFUSED`, which is gone;
+    - after `test_a_refused_run_shows_the_usage_with_every_flag_of_run`, add this test (commit 1). It runs the real CLI in a subprocess, as `test_a_bad_server_url_leaks_no_host_to_the_result_or_the_error` already does:
+
+      ```python
+      def test_a_word_the_loop_parser_refuses_reaches_no_error_of_run(tmp_path):
+          """The real CLI refuses ``-h--URL`` with its usage and a fixed line, so ``run`` quotes no part.
+
+          argparse quotes the suffix ``--URL`` with :func:`repr`, which escapes the single quote of
+          the URL because the suffix also holds a double quote: no string of the redaction matches it.
+          """
+          turns = [{"turn": 1, "text": "a", "expected_route": "local", "path": str(tmp_path / "t1.wav")}]
+          cli_args = ["--stt", "a", "--tts", "b", "--server-url", "x", "--server-model", "m"]
+
+          with pytest.raises(RuntimeError, match="exited 2") as info:
+              measure.run(turns, 1, [*cli_args, "-h--" + HOSTILE_URL], tmp_path / "m4-run.json")
+
+          for marker in CREDENTIAL_MARKERS:
+              assert marker not in str(info.value)
+          assert cli.REFUSED in str(info.value)
+      ```
+
+    - right after it, add this constant and test (commit 2):
+
+      ```python
+      NEWLINE_URL = (
+          "https://usuario-sintetico:senha-sintetica\nresto-sintetico"
+          "@texto.private.invalid/v1/marcador-sintetico-de-segredo"
+      )
+      """A synthetic URL with a newline in its password, which ``%s`` and an f-string print as it is."""
+
+
+      def test_a_failed_turn_hides_a_value_the_cli_printed_across_two_lines(tmp_path):
+          """The whole output is redacted before its tail is cut, so the two halves are hidden as one."""
+          turns = [{"turn": 1, "text": "a", "expected_route": "local", "path": "t1.wav"}]
+          log = f"ERROR refused {NEWLINE_URL}\n"
+
+          with pytest.raises(RuntimeError, match="exited 2") as info:
+              measure.run(
+                  turns, 1, ["--server-url", NEWLINE_URL], tmp_path / "m4-run.json", runner=_logs([(2, log)])
+              )
+
+          for marker in CREDENTIAL_MARKERS:
+              assert marker not in str(info.value)
+          assert measure.REDACTED in str(info.value)
+      ```
+
+  - `docs/PLAN.md`: the F-05 Status and boxes.
+  - No change to `colab/`, `tests/test_colab_scripts.py`, `tests/fake_llm.py`, `pyproject.toml`, `llm.py`, `real.py`, `bench/`, `decision/` or `docs/BENCHMARKS.md`.
+  - Lines of earlier tasks that this changes: `measure.REFUSED` and `measure._Parser` are gone, and the tests read `cli.REFUSED`. The "Re-check rule of the plan fix" of T23a changed a box of "Acceptance of round 4 of T23a" to `grep -cF 'class _Parser(argparse.ArgumentParser)' src/hybrid_voice_kit/pipeline/measure.py` printing `1`. After F-05 that grep prints `0`, and `class RefusingParser(argparse.ArgumentParser)` is in `__main__.py` once instead. "Round 4 of T23a" stays as written, because it records the state at T23a.
+- **Commits,** in order, on top of the `docs(plan)` commit that adds this section, called `<plan>` below. Each commit has its red step before its code and its green step after:
+  1. `fix(pipeline): refuse a loop command line without quoting it`: the `__main__.py` and `measure.py` changes of item 1 (the docstring paragraph of `_redact_text` included), the e2e tests, the `cli` import, `_refusal`, and `test_a_word_the_loop_parser_refuses_reaches_no_error_of_run`. Red: add `REFUSED` to `__main__.py` and the tests first. `.venv/bin/python -m pytest -q tests/test_pipeline_e2e.py tests/test_pipeline_measure.py` gives 28 failed, 146 passed. Green: 174 passed.
+  2. `fix(pipeline): redact the whole CLI output before cutting its tail`: `NEWLINE_URL` and `test_a_failed_turn_hides_a_value_the_cli_printed_across_two_lines` first, then the `run` change and its docstring. Red: 1 failed, 174 passed. Green: 175 passed.
+  3. `docs(plan): record F-05 in its Status`.
+
+  The counts are those of `5df8b37` (Facts 7). If a commit between `5df8b37` and `<plan>` changes these two test files, every count moves by the same amount, and the differences stay the same: 28 tests that fail and then pass in commit 1, and 1 in commit 2. The whole suite gains 28 in commit 1 and 1 in commit 2: 825 and 826 on top of `5df8b37`. Each message gives the why. No push: the orchestrator orders it.
+- **Proof:**
+  - The e2e tests prove that every refusal of the loop's parser is exactly its usage and `REFUSED`, on 13 refused lines with a plain URL and with one that holds a backslash, a newline, a control character and both quotes, and on a direct call of `error`.
+  - The `run` tests prove the two paths of items 2 and 3: the real CLI behind `run`, and a `runner` whose log splits a value across lines.
+  - The CI runs the suite on 3.11 and 3.13 only. The four `argparse.py` of Facts 7 ran only on the local machine.
+  - Nothing here runs on Colab, and no model runs.
+- **Not in scope:** item 4 (above); the by-case remainder of `_redact_text` (above); the six-character floor; the parsers of `bench/` and `decision/`, which take no URL, token or key (Facts 6); the run record (`redact_command_line`); any change to `colab/m4_run.sh`, the T23b block, or anything T23b reads; a Colab run; the push.
+- **Acceptance:**
+  - [ ] Commit 1's 28 new tests fail before its code and pass after it. Commit 2's test fails before its change and passes after it. Any other count is a BLOQUEIO for the orchestrator, and nothing more is committed.
+  - [ ] The four mutations of Facts 7, each run on the tip as written there (the fourth with `import argparse` back) and then undone with `git checkout -- <file>`, give 28 failed of the 29 new tests, 58 failed in the suite, 1 failed of the 29, and 30 failed in the suite.
+  - [ ] `grep -rnF --include='*.py' 'argparse.ArgumentParser(' src/hybrid_voice_kit/pipeline/` prints nothing. `grep -cF 'class RefusingParser(argparse.ArgumentParser)' src/hybrid_voice_kit/pipeline/__main__.py` and `grep -cF '_tail(_redact_text(log, cli_args))' src/hybrid_voice_kit/pipeline/measure.py` print `1`. `grep -cE 'class _Parser|^REFUSED' src/hybrid_voice_kit/pipeline/measure.py` prints `0`.
+  - [ ] `git diff --stat <plan>` lists only `src/hybrid_voice_kit/pipeline/__main__.py`, `src/hybrid_voice_kit/pipeline/measure.py`, `tests/test_pipeline_e2e.py`, `tests/test_pipeline_measure.py` and `docs/PLAN.md`. `git diff <plan> -- colab tests/test_colab_scripts.py tests/fake_llm.py pyproject.toml` prints nothing.
+  - [ ] `.venv/bin/python -m pytest -q` is green, with 29 more passed than at `<plan>`. `.venv/bin/ruff check .` is clean, and `bash -n colab/m4_run.sh` passes.
+  - [ ] Each commit has a blank line after its title, and `git log -1 --format=%B <sha> | grep -ciE 'co-authored'` prints `0` for each.
+  - [ ] The CI run of the pushed tip is `success` for `tests (3.11)` and `tests (3.13)`.
+- **Test command:** `.venv/bin/python -m pytest -q tests/test_pipeline_e2e.py tests/test_pipeline_measure.py`, then `.venv/bin/python -m pytest -q`, `.venv/bin/ruff check .` and `bash -n colab/m4_run.sh`.
+- **Gate:** none
+- **Effort:** 1 h, plus the review. The code is one move and two small changes, and the tests are already built (Facts 7).
+- **Depends on:** T23a (the code it changes); T23b (its executor reads the local checkout until it hands over)
 
 ## Round 4 of F-03, T16c and T17
 
