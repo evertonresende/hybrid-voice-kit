@@ -385,7 +385,7 @@ def _host_label_too_long(monkeypatch):
     which the clause of the encoding error answers. The host here is ASCII, so in
     3.13 ``Codec.encode`` raises it itself, with the whole host, the long label and
     ``.invalid``, as its ``object``, and on the path that is not ASCII it raises a new
-    one over that same whole host in place of the error of ``ToASCII``. ``ToASCII``,
+    one over the whole original non-ASCII hostname in place of the error of ``ToASCII``. ``ToASCII``,
     which ``Codec.encode`` calls label by label for a host that is not ASCII, may raise
     one whose ``object`` is the normalized label, after ``nameprep``, not the one it
     received.
