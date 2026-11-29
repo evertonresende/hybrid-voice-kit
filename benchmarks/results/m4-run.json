@@ -1,0 +1,154 @@
+{
+  "wake": "stub",
+  "reps": 5,
+  "stages": {
+    "wake": {
+      "n": 15,
+      "p50_ms": 0.002,
+      "p95_ms": 0.003
+    },
+    "vad": {
+      "n": 15,
+      "p50_ms": 34.56,
+      "p95_ms": 49.33
+    },
+    "stt": {
+      "n": 15,
+      "p50_ms": 485.678,
+      "p95_ms": 961.707
+    },
+    "decide": {
+      "n": 15,
+      "p50_ms": 745.452,
+      "p95_ms": 1305.461
+    },
+    "server": {
+      "n": 10,
+      "p50_ms": 33.293,
+      "p95_ms": 37.302
+    },
+    "tts": {
+      "n": 15,
+      "p50_ms": 1619.183,
+      "p95_ms": 2409.827
+    }
+  },
+  "turns": [
+    {
+      "turn": 1,
+      "text": "coloca um timer de cinco minutos",
+      "expected_route": "local",
+      "repetitions": [
+        {
+          "rep": 1,
+          "route": "local",
+          "total_ms": 3468.803
+        },
+        {
+          "rep": 2,
+          "route": "local",
+          "total_ms": 2651.811
+        },
+        {
+          "rep": 3,
+          "route": "local",
+          "total_ms": 2644.506
+        },
+        {
+          "rep": 4,
+          "route": "local",
+          "total_ms": 2747.811
+        },
+        {
+          "rep": 5,
+          "route": "local",
+          "total_ms": 4382.735
+        }
+      ]
+    },
+    {
+      "turn": 2,
+      "text": "qual é a previsão do tempo",
+      "expected_route": "server",
+      "repetitions": [
+        {
+          "rep": 1,
+          "route": "server",
+          "total_ms": 2818.686
+        },
+        {
+          "rep": 2,
+          "route": "server",
+          "total_ms": 2816.184
+        },
+        {
+          "rep": 3,
+          "route": "server",
+          "total_ms": 3652.121
+        },
+        {
+          "rep": 4,
+          "route": "server",
+          "total_ms": 3695.08
+        },
+        {
+          "rep": 5,
+          "route": "server",
+          "total_ms": 2812.597
+        }
+      ]
+    },
+    {
+      "turn": 3,
+      "text": "o timer de cinco minutos não funcionou",
+      "expected_route": "server",
+      "repetitions": [
+        {
+          "rep": 1,
+          "route": "server",
+          "total_ms": 2888.54
+        },
+        {
+          "rep": 2,
+          "route": "server",
+          "total_ms": 3786.287
+        },
+        {
+          "rep": 3,
+          "route": "server",
+          "total_ms": 3570.277
+        },
+        {
+          "rep": 4,
+          "route": "server",
+          "total_ms": 2948.209
+        },
+        {
+          "rep": 5,
+          "route": "server",
+          "total_ms": 2910.765
+        }
+      ]
+    }
+  ],
+  "run": {
+    "utc": "2026-11-29T19:44:20Z",
+    "command": "-m hybrid_voice_kit.pipeline.measure run --turns out/turns/turns.json --reps 5 --result out/results/m4-run.json --stt parakeet-v3-int8 --tts kokoro-pt-pf_dora --server-url '<redacted>' --server-model modelo-de-teste --threads 2",
+    "git_sha": "5df8b37b752fd1e15b5a9256b9e221edd2c88089",
+    "git_dirty": false,
+    "python": "3.13.16",
+    "platform": "Linux-6.6.159+-x86_64-with-glibc2.39",
+    "cpu": "Intel(R) Xeon(R) CPU @ 2.00GHz",
+    "cores": 2,
+    "ram_mb": 12975,
+    "gpu": "Tesla T4",
+    "packages": {
+      "sherpa-onnx": "2.0.3",
+      "onnxruntime": "1.32.0",
+      "kokoro-onnx": "0.6.1",
+      "torch": "2.15.0",
+      "transformers": "5.24.1",
+      "silero-vad": "6.3"
+    }
+  }
+}

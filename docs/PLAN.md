@@ -1664,6 +1664,16 @@ The T23b row counts one CLI process per turn and repetition: 3 turns × 1 repeti
 
 ### T23b. M4 run on Colab
 
+- **Status:** done. Ran on 2026-11-29 in a Colab runtime of its own, on the pushed tip `5df8b37b752fd1e15b5a9256b9e221edd2c88089`, whose CI run `46301392982` of `tests.yml` is `success`. `setup`, `smoke` and `full` each exited 0, and every repetition took the route it was expected to take.
+  - **Machine.** A Tesla T4 (Colab, T4 standard; 15,360 MiB, driver 580.82.07, CUDA 13.0 as `nvidia-smi` reports it, torch built for cu132 and reporting CUDA 13.2), an `Intel(R) Xeon(R) CPU @ 2.00GHz` with 2 vCPUs (1 core × 2 threads), 12 GiB of RAM (`ram_mb` 12975, no swap), Python 3.13.16 and platform `Linux-6.6.159+-x86_64-with-glibc2.39`. The loop ran on the CPU with `THREADS=2`, as the `command` of each record holds.
+  - **Bundle and checkout.** Bundle sha256 `14b00f3f7d059fc271fe09ef29cb839bc10c689944029724c1d9eea013fc3672`, the same on the local machine and in the runtime (t23b.log line 3). `git rev-parse HEAD` printed `5df8b37b752fd1e15b5a9256b9e221edd2c88089`, and `git status --porcelain` printed nothing before the run (`[end status before]`) and after it (`[end status after]`).
+  - **Setup** ran 19:35:52Z–19:39:29Z. It uninstalled `torchaudio-2.11.0+cu130`, `torchvision-0.29.1+cu130` and `torchao-0.10.0` (F-01), then printed `import check: torch 2.15.0+cu132 cuda 13.2 transformers 5.24.1` and `cuda check: Tesla T4 2.0` before any download. It then downloaded `parakeet-v3-int8`, `kokoro-pt-pf_dora` and the decision backbone, wrote `wrote 3 turns to out/turns/turns.json`, and printed `nproc 2`, `cpu Intel(R) Xeon(R) CPU @ 2.00GHz` and `GPU 0: Tesla T4`.
+  - **`pip list --format=freeze`** exited 0 with 733 entries (lines 327–1060 of the log); the main ones are `av==19.0.2`, `faster-whisper==1.2.1`, `ctranslate2==4.9.1`, `kokoro-onnx==0.6.1`, `onnxruntime==1.32.0`, `sherpa-onnx-core==2.0.3`, `silero-vad==6.3`, `torch==2.15.0`, `transformers==5.24.1`, `phonemizer==3.6.0`, `piper-tts==1.8.0`, `espeakng-loader==0.2.4`, `huggingface_hub==1.33.0`, `numpy==2.4.6` and `hybrid-voice-kit==0.1.0`. `openwakeword` is not installed, because `setup` installs no `wake` extra (D2).
+  - **Smoke** ran 19:39:30Z–19:40:20Z and wrote `out/smoke/m4-run.json: 3 turn(s) x 1 repetition(s), wake stub`, rc=0. **Full** ran 19:40:20Z–19:44:20Z and wrote `out/results/m4-run.json: 3 turn(s) x 5 repetition(s), wake stub`, rc=0. Both files load with `json.load`, with the keys `['reps', 'run', 'stages', 'turns', 'wake']`. Their `sha256sum`, as the log's line at 19:44:20Z gives it: smoke `2db577bb839f44d8db4d49818f35d6bed173699ebdf39b093ae72beed2d809f4`, full `7b70bfe80f332fc31a7916dcba55414fb0f49f2d3e4bfcbcb2bbd784e43cb828`.
+  - **Routes.** In the full run, rep 1–5 of turn 1 (`coloca um timer de cinco minutos`) took `local` 5/5 against the expected `local`; turn 2 (`qual é a previsão do tempo`) took `server` 5/5 against `server`; turn 3 (`o timer de cinco minutos não funcionou`) took `server` 5/5 against `server`. The smoke's one repetition per turn took the same three routes. No repetition failed, and no stage the route predicts is missing.
+  - **GPU time.** The runtime was created at 2026-11-29T19:35:29Z (requested 19:35:22Z) and deleted at 19:45:25Z, about 9 min 56 s ≈ 0.17 h. `delete_runtime` returned ok, and `list_runtimes` afterwards returned `{}`.
+  - **No leak.** Only the log and the two JSONs left the runtime, and the log has 0 matches for `.wav`, so no audio did. In all three files, `https?://`, `127.0.0.1`, `colab.dev` and `eyJ` have 0 matches; the only `token` matches are the package names `tokenizers` and `tiktoken` and the HF note "Please set a HF_TOKEN", which carries no value; the only `secret` match is `SecretStorage`. The text server was the loopback fake, and `--server-url` is `'<redacted>'` in both records.
+  - **`not run`:** the real wake word stage, which is the stub's (D2). The smoke's numbers are not committed and go into neither this Status nor `docs/BENCHMARKS.md`.
 - **Who:** a GPU executor, in a new runtime session. It edits nothing in the repo.
 - **Before, locally:** CI is `success` on `<SHA>`, the pushed tip that holds T23a and `artifacts/decision_v0/` from T16c.
 - **Colab, GPU runtime, from the root of a clone made as in T08b:**
@@ -1679,22 +1689,31 @@ The T23b row counts one CLI process per turn and repetition: 3 turns × 1 repeti
 
 - **Hand-over:** `out/results/m4-run.json` and the cell log. No audio.
 - **Acceptance:**
-  - [ ] The smoke run wrote its JSON under `out/smoke/`, and the full run wrote `out/results/m4-run.json`, both valid JSON with the run record.
-  - [ ] The cell log holds the lines of the three commands.
-  - [ ] No audio file leaves the runtime.
+  - [x] The smoke run wrote its JSON under `out/smoke/`, and the full run wrote `out/results/m4-run.json`, both valid JSON with the run record. The log's `wrote` lines and the two `json.load` checks give it.
+  - [x] The cell log holds the lines of the three commands. Lines 51, 1061 and 1067 are the `+ bash colab/m4_run.sh setup|smoke|full …` lines, each followed by its `[rc=0 …]`.
+  - [x] No audio file leaves the runtime. The hand-over was the log and the two JSONs, and the log has 0 `.wav` matches.
 - **Gate:** GPU
 - **Depends on:** T23a
 
 ### T23c. M4 results into the repo
 
+- **Status:** done. Ran on 2026-11-29 on the local machine (Linux x86_64, 8 CPUs, Python 3.12.3), on top of `f9c4295`, with no code change.
+  - **The copy.** `benchmarks/results/m4-run.json` was copied unchanged from the T23b hand-over, and its `sha256sum` equals the one in the T23b cell log (t23b.log line 1077 at 19:44:20Z): `7b70bfe80f332fc31a7916dcba55414fb0f49f2d3e4bfcbcb2bbd784e43cb828`, 3,279 B. `cmp` against the hand-over copy is byte-identical. The smoke JSON stays in the hand-over directory and is not committed.
+  - **No `report.py` change was needed.** The JSON already carries `p50_ms` and `p95_ms` for each of the six stages, and `route` for each repetition, so `m4_stage_table` and `m4_turns_table` render it as it is. T23c asks for no percentile of the total, and the JSON holds no total percentile, so none is written: the `total_ms` of each repetition stays in the JSON, and the page reports no p50 or p95 of it. `.venv/bin/python -m hybrid_voice_kit.bench.report` was run after the copy, and the §6 block of `docs/BENCHMARKS.md` is byte for byte its output.
+  - **Red then green.** With `benchmarks/results/m4-run.json` in place and `docs/BENCHMARKS.md` still holding the `not run` block, `tests/test_bench_report.py` gave 1 failed, 44 passed, the failure being `test_the_doc_holds_the_rendered_blocks_of_the_committed_json` on the pipeline block. After pasting the rendered block, 45 passed.
+  - **The numbers.** Stage p50 / p95 in ms over 15 repetitions each (`server` over 10, because only turns 2 and 3 take the server stage; turn 1 is `local` and has none): `wake` 0.002 / 0.003, `vad` 34.56 / 49.33, `stt` 485.678 / 961.707, `decide` 745.452 / 1305.461, `server` 33.293 / 37.302, `tts` 1619.183 / 2409.827. The routes were as expected in all 15 repetitions: turn 1 `local` 5/5, turn 2 `server` 5/5, turn 3 `server` 5/5.
+  - **The run record** of `m4-run.json` has `git_sha` `5df8b37b752fd1e15b5a9256b9e221edd2c88089` (the T23b `<SHA>`), `git_dirty` false, `cpu` `Intel(R) Xeon(R) CPU @ 2.00GHz`, `gpu` `Tesla T4`, `utc` `2026-11-29T19:44:20Z`, and `--server-url '<redacted>'` in its `command`.
+  - **Wake word.** The JSON says `wake: "stub"`, and §6 of `docs/BENCHMARKS.md` says the wake word stage is the stub and the real one is `not run`.
+  - **No leak, no audio.** Both hand-over JSONs were grepped before the copy: 0 matches for `https?://`, `127.0.0.1`, `colab.dev`, `eyJ`, `/content` and a home-directory path, and no `token`, `secret` or `api_key` word. No audio is committed; `git ls-files` holds no `.wav`.
+  - **Checks.** `.venv/bin/python -m pytest -q` gave 797 passed, `.venv/bin/ruff check .` was clean and `bash -n colab/m4_run.sh` passed; the counts are the pre-commit run of this Status and are repeated in the commit message.
 - **Files:** `benchmarks/results/m4-run.json` (new, copied unchanged); `docs/BENCHMARKS.md`, whose "Pipeline (M4)" section is rendered by `bench/report.py`; `docs/PLAN.md` (the T23 Status).
 - **Acceptance:**
-  - [ ] The JSON has p50 and p95 for every stage that ran, and the route of each turn.
-  - [ ] A turn that routes in an unexpected way is reported as it is, not tuned away.
-  - [ ] The run record has `git_sha` equal to the T23b `<SHA>`, `git_dirty` false, the CPU and GPU models and the date.
-  - [ ] `docs/BENCHMARKS.md` says the wake word stage is the stub and the real one is `not run`.
-  - [ ] Output audio is not committed.
-  - [ ] `.venv/bin/python -m pytest -q` is green (the report test now covers the M4 section).
+  - [x] The JSON has p50 and p95 for every stage that ran, and the route of each turn. The six stages each carry `p50_ms` and `p95_ms`, and each of the 15 repetitions carries its `route`.
+  - [x] A turn that routes in an unexpected way is reported as it is, not tuned away. Here no turn did: every repetition took its expected route, and `m4_turns_table` prints the seen routes one by one, so a different one would show.
+  - [x] The run record has `git_sha` equal to the T23b `<SHA>`, `git_dirty` false, the CPU and GPU models and the date.
+  - [x] `docs/BENCHMARKS.md` says the wake word stage is the stub and the real one is `not run`.
+  - [x] Output audio is not committed. `git ls-files` holds no `.wav`, and the runtime handed over no audio.
+  - [x] `.venv/bin/python -m pytest -q` is green (the report test now covers the M4 section). 797 passed.
 - **Test command:** `.venv/bin/python -m pytest -q tests/test_bench_report.py`
 - **Gate:** none
 - **Depends on:** T23b

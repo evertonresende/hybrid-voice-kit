@@ -1,9 +1,11 @@
 # Benchmarks (M2)
 
-Status: **B2, measured on 2026-11-29.** One Colab session exists, and every
-measured number below comes from the committed result JSON files in
-`benchmarks/results/`, written by the runs T08b (speech to text) and T09b (text
-to speech) and copied unchanged by T08c and T09c. The blocks of §1, §2, §3, §6
+Status: **B2 and the M4 pipeline (§6), measured on 2026-11-29.** Two Colab
+sessions exist, and every measured number below comes from the committed result
+JSON files in `benchmarks/results/`: the M2 session, written by the runs T08b
+(speech to text) and T09b (text to speech) and copied unchanged by T08c and
+T09c, and the M4 session, written by T23b and copied unchanged by T23c.
+The blocks of §1, §2, §3, §6
 and §7 are rendered, in that page order, by `src/hybrid_voice_kit/bench/report.py`
 from those files; `tests/test_bench_report.py` fails when a block in this page
 and the output of that module disagree.
@@ -207,13 +209,20 @@ stage is `not run`. The three fixed texts and their expected routes are in
 
 | Stage | p50 ms | p95 ms | Repetitions |
 |---|---|---|---|
-| not run | not run | not run | not run |
+| `wake` | 0.002 | 0.003 | 15 |
+| `vad` | 34.56 | 49.33 | 15 |
+| `stt` | 485.678 | 961.707 | 15 |
+| `decide` | 745.452 | 1305.461 | 15 |
+| `server` | 33.293 | 37.302 | 10 |
+| `tts` | 1619.183 | 2409.827 | 15 |
 
 | Turn | Text | Expected route | Routes seen | Repetitions |
 |---|---|---|---|---|
-| not run | not run | not run | not run | not run |
+| 1 | coloca um timer de cinco minutos | `local` | `local`, `local`, `local`, `local`, `local` | 5 |
+| 2 | qual é a previsão do tempo | `server` | `server`, `server`, `server`, `server`, `server` | 5 |
+| 3 | o timer de cinco minutos não funcionou | `server` | `server`, `server`, `server`, `server`, `server` | 5 |
 
-- The pipeline has not been measured: M4 (`m4-run.json`) is `not run`. The reference loop is built in T18 to T23.
+- The M4 numbers come from the run of `m4-run.json`, stamped `5df8b37b752fd1e15b5a9256b9e221edd2c88089` at `2026-11-29T19:44:20Z`, on `Intel(R) Xeon(R) CPU @ 2.00GHz` with `Tesla T4`. The wake word is the stub (`stub`, D2 option 2); the real wake word stage is `not run`. Each stage is the CLI's own `stage=<name> ms=<float>` line, pooled over every repetition of every turn; the route is the CLI's `route=` line, reported as it came out.
 
 <!-- pipeline:end -->
 
