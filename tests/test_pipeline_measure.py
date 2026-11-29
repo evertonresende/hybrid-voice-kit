@@ -252,6 +252,47 @@ def test_run_refuses_to_override_the_backends_or_the_wake_flag(tmp_path):
             measure.run(turns, 1, [flag, "x"], tmp_path / "m4-run.json", runner=_logs([]))
 
 
+@pytest.mark.parametrize(
+    "arg",
+    [
+        "--wake=real",
+        "--wake=stub",
+        "--backends=stub",
+        "--backends=real",
+        "--back=stub",
+        "--backends",
+        "--wake",
+    ],
+)
+def test_run_refuses_every_spelling_of_the_reserved_flags(tmp_path, arg):
+    """The real parser accepts ``--wake=real`` and the unique prefix ``--back``."""
+    turns = [{"turn": 1, "text": "a", "expected_route": "local", "path": "t1.wav"}]
+
+    with pytest.raises(ValueError, match="reserved"):
+        measure.run(turns, 1, [arg, "x"], tmp_path / "m4-run.json", runner=_logs([]))
+
+
+@pytest.mark.parametrize("arg", ["--wak=real", "--wa=real"])
+def test_run_refuses_an_ambiguous_reserved_prefix(tmp_path, arg):
+    """``--wak`` matches four options, so the loop itself would refuse it."""
+    turns = [{"turn": 1, "text": "a", "expected_route": "local", "path": "t1.wav"}]
+
+    with pytest.raises(ValueError, match="ambiguous"):
+        measure.run(turns, 1, [arg, "x"], tmp_path / "m4-run.json", runner=_logs([]))
+
+
+@pytest.mark.parametrize("arg", ["--stt=x", "--wake-head", "--wake-head=x"])
+def test_run_accepts_a_flag_that_is_not_reserved(tmp_path, arg):
+    """``--wake-head`` is its own option, not a spelling of ``--wake``."""
+    turns = [{"turn": 1, "text": "a", "expected_route": "local", "path": "t1.wav"}]
+
+    document = measure.run(
+        turns, 1, [arg], tmp_path / "m4-run.json", runner=_logs([(0, _local_log())])
+    )
+
+    assert document["turns"][0]["repetitions"][0]["route"] == "local"
+
+
 def test_run_refuses_zero_repetitions(tmp_path):
     with pytest.raises(ValueError, match="reps"):
         measure.run([], 0, [], tmp_path / "m4-run.json", runner=_logs([]))

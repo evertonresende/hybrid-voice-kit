@@ -176,6 +176,61 @@ def _names(stages):
     return ", ".join(stages) if stages else "(none)"
 
 
+def _check_reserved(cli_args):
+    """Refuse any argument the loop's own parser would read as a reserved flag.
+
+    A plain ``in`` test is not enough: the loop's parser also takes
+    ``--wake=real`` and the unambiguous prefix ``--back real``, so the loop would
+    run the real wake word while the JSON still said ``stub``. Each argument is
+    resolved the way the parser resolves it, against the parser's own option
+    table: an exact name, else a unique prefix. A flag that merely starts with
+    the same letters (``--wake-head``) is a different option and passes; an
+    ambiguous prefix (``--wak``) is refused here too, because the loop could not
+    run it either.
+    """
+    options = _loop_options()
+    for arg in cli_args:
+        if not arg.startswith("--"):
+            continue
+        option = _resolve_option(arg.split("=", 1)[0], options)
+        if option in _RESERVED_FLAGS:
+            raise ValueError(
+                f"{option} is reserved: it is set by this measurement and must not be "
+                f"passed in cli_args (got {arg!r})"
+            )
+
+
+def _resolve_option(name, options):
+    """Return the option ``name`` names, ``None`` when it names none.
+
+    This is the rule of :meth:`argparse.ArgumentParser.parse_known_args`: an
+    exact option string wins, otherwise a unique prefix of one; a prefix of two
+    or more options is ambiguous and is refused.
+    """
+    if name in options:
+        return name
+    matches = [option for option in options if option.startswith(name)]
+    if len(matches) == 1:
+        return matches[0]
+    if len(matches) > 1:
+        raise ValueError(
+            f"ambiguous argument {name!r}, it could match {', '.join(sorted(matches))}"
+        )
+    return None
+
+
+def _loop_options():
+    """Return the option strings of the loop's own parser.
+
+    The parser of :mod:`hybrid_voice_kit.pipeline.__main__` holds the flags, and
+    importing it loads no model, so it is read here instead of being copied: a
+    new flag is then covered without a second list to keep in sync.
+    """
+    from hybrid_voice_kit.pipeline.__main__ import build_parser
+
+    return tuple(build_parser()._option_string_actions)
+
+
 def redact_command_line(command):
     """Return ``command`` with the value of every :data:`SECRET_FLAGS` replaced.
 
@@ -296,11 +351,7 @@ def run(turns, reps, cli_args, result_path, *, runner=None):
     if not isinstance(reps, int) or isinstance(reps, bool) or reps < 1:
         raise ValueError(f"reps must be an integer of one or more, got {reps!r}")
     cli_args = [str(arg) for arg in cli_args]
-    for flag in _RESERVED_FLAGS:
-        if flag in cli_args:
-            raise ValueError(
-                f"{flag} is set by this measurement and must not be passed in cli_args"
-            )
+    _check_reserved(cli_args)
     if not turns:
         raise ValueError("the run needs at least one turn")
 
