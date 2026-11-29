@@ -99,6 +99,7 @@ flowchart TD
   F01["F-01 Colab setup without stale torch extensions<br/>none"]
   F02["F-02 Tokenizer config of the reference ASR<br/>none"]
   F03["F-03 Reference ASR on clips over 30 s<br/>none"]
+  F04["F-04 Whisper small CT2 audio without PyAV<br/>none"]
   T01 --> T02
   T01 --> T04
   T01 --> T05
@@ -177,6 +178,9 @@ flowchart TD
   F02 --> F03
   F02 --> T08b
   F03 --> T08b
+  T06 --> F04
+  T27 --> F04
+  F04 --> T08b
 ```
 
 The "Depends on" column below is the source of truth; the graph is drawn from it. The order in which the open tasks run is in "Execution order" below the table.
@@ -196,7 +200,7 @@ The "Depends on" column below is the source of truth; the graph is drawn from it
 | T27 | Whisper small int8 for sherpa-onnx | B2 | none; the DONO licence confirmation is in (owner, 2026-11-28) | D3, T06, T11 | 2 h |
 | T28 | History rewrite of D1 | B6 | none; the force-push is DONO (decided in D1) | D1 | 1 h, plus the review |
 | T08a | M2 Colab script | B2 | none | T05, T06, T07 | 2–3 h |
-| T08b | STT run on Colab | B2 | GPU | T02, T08a, T27, T28, F-01, F-02, F-03 | see the estimate |
+| T08b | STT run on Colab | B2 | GPU | T02, T08a, T27, T28, F-01, F-02, F-03, F-04 | see the estimate |
 | T08c | STT results into the repo | B2 | none | T08b | 0.5 h |
 | T09b | TTS run on Colab | B2 | GPU | T08b (same runtime session and script) | see the estimate |
 | T09c | TTS results into the repo | B2 | none | T09b | 0.5 h |
@@ -224,6 +228,7 @@ The "Depends on" column below is the source of truth; the graph is drawn from it
 | F-01 | Colab setup without stale torch extensions | B2, B3 | none | T08a, T16a | 1 h |
 | F-02 | Tokenizer config of the reference ASR | B2 | none | T07, T08a, F-01 | 0.5 h |
 | F-03 | Reference ASR on clips over 30 s | B2 | none | T07, F-02 | 0.5 h |
+| F-04 | Whisper small CT2 audio without PyAV | B2 | none | T06, T27 | 0.5 h |
 
 Effort is implementation time. The GPU parts are in hours of a connected Colab runtime, in the estimate below; none of them has been measured.
 
@@ -247,6 +252,8 @@ Done: T01–T07, T11–T15, T18–T22, T28 and T16a. The first T16b attempt (at 
 | 7 | editing child | T17, review, push | green CI |
 | 8 | editing child | T27 once the owner answers, review, push. On a no, the orchestrator drops `whisper-small-int8` from D3-A and T08 instead, and T08b measures the other two ids. The owner answered `whisper ok` on 2026-11-28, so the id stays | green CI |
 | 9 | GPU executor | one runtime session at a green tip that holds orders 1, 2, 3, 4 and 8: T08b, then T09b | the hand-over files and the cell log |
+| 9a | editing child | F-04, review, push. It edits `bench/stt.py` and `tests/test_bench_stt.py`, which T27 (order 8) also edits | green CI on a tip that holds F-04 |
+| 9b | GPU executor | a new runtime session at a green tip that holds orders 1, 2, 3, 4, 8 and 9a: T08b again from the start, then T09b in the same session (≈ 2.4 h, "Colab runtime estimate") | the hand-over files and the cell log |
 | 10 | editing child | T08c and T09c, one commit each, review, push | green CI |
 | 11 | editing child | T10, review, push | green CI |
 | 12 | editing child | T23a, review, push; the GPL reading of T23 is confirmed first | green CI |
@@ -820,14 +827,15 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
 ### T08b. STT run on Colab
 
 - **Who:** a GPU executor. It edits nothing in the repo.
-- **Before the session, locally:** `gh run list --workflow tests.yml --commit <SHA> --json conclusion -q '.[0].conclusion'` prints `success`, where `<SHA>` is on `origin/main` and holds T08a, F-01, F-02, F-03 and T27, or T08a, F-01, F-02, F-03 and the owner's no to T27 (order 9 of "Execution order").
+- **Before the session, locally:** `gh run list --workflow tests.yml --commit <SHA> --json conclusion -q '.[0].conclusion'` prints `success`, where `<SHA>` is on `origin/main` and holds T08a, F-01, F-02, F-03, F-04 and T27 (order 9b of "Execution order"). The owner said yes to T27 (`whisper ok`) and to the run (`M2 ok`).
 - **Colab, GPU runtime.** Bring the code in as in T16b: a git bundle of `main`, with the same sha256 on both sides, so no GitHub token reaches the runtime. Then, from the clone root:
 
   ```bash
   git checkout --detach <SHA> && git rev-parse HEAD       # <SHA>
   git status --porcelain                                  # nothing
   bash colab/m2_bench.sh setup
-  python -c 'import sherpa_onnx; print("onnxruntime:", sherpa_onnx.onnxruntime_version)'   # expected: onnxruntime: 1.28.2 (not run on Colab yet)
+  python -m pip freeze --all                              # every installed version, for the record (F-04)
+  python -c 'import sherpa_onnx; print("onnxruntime:", sherpa_onnx.onnxruntime_version)'   # expected: onnxruntime: 1.28.2 (the first attempt printed it)
   python -c 'from transformers import AutoProcessor; t = AutoProcessor.from_pretrained("models/asr/whisper-large-v3", local_files_only=True).tokenizer; print("asr tokenizer:", len(t.all_special_ids), t.convert_tokens_to_ids("<|pt|>") in t.all_special_ids)'   # asr tokenizer: 108 True (F-02)
   bash colab/m2_bench.sh stt --limit 5                    # smoke: out/smoke/stt-<id>.json, n = 5 each
   bash colab/m2_bench.sh tts --limit 5                    # the T09b smoke, moved here by F-02: out/smoke/tts-<id>.json
@@ -844,6 +852,8 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
 
   The T09b smoke runs here, before the full `stt`. So the first real load of the reference ASR, and its first `generate` on the GPU, come about 12 min into the session instead of about 85 min (A1–A3, not measured). If the `asr tokenizer:` line does not print `108 True`, or the smoke fails, the executor stops and hands the log and the smoke JSONs over (principle 7). Here the smoke means both `--limit 5` commands of the block, `stt` and `tts`. It fails when one of them exits non-zero, or when one of their `wrote` lines gives a failure count other than 0 (`0 failure(s)`): `bench.stt`, `synth` and `score` count a failed row and still exit 0, so the exit code alone does not show it.
 
+  The M2 JSON files (`stt-<id>.json` and `tts-<id>.json`, smoke and full) have no `warnings` field (F-04), so this block prints none. Only `decision_v0.json` of T16b has that list, and a line that reads `["warnings"]` from an M2 JSON raises `KeyError`, which would stop a runner right after the full `stt`. The failures of a run are in the `wrote` lines and in the `failures` counts of each JSON.
+
 - **Hand-over** (to the directory the orchestrator names, outside the repo): `out/results/stt-*.json`, `data/fleurs_pt_br/ids.txt`, the smoke JSONs `out/smoke/stt-*.json` and `out/smoke/tts-*.json`, and the log of the cells, which includes the last line above. The smoke boxes of T08b and T09b are checked against those smoke JSONs; they stay in the hand-over directory and are not committed. The file `data/fleurs_pt_br/manifest.jsonl` stays in the runtime, but the STT and TTS JSONs include its reference texts, in their `reference` field. No audio, no model file and no secret leaves the runtime.
 - **Acceptance:**
   - [ ] Each id of `BACKENDS` has a smoke JSON with `n` 5, and then a full JSON.
@@ -852,7 +862,7 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
   - [ ] The `onnxruntime:` line is in the cell log, with the version the wheel carries (`1.28.2` for sherpa-onnx 2.0.3).
   - [ ] The runtime session stays open for T09b.
 - **Gate:** GPU
-- **Depends on:** T02, T08a, T27 (or the owner's no to it, order 8 of "Execution order"), T28, F-01, F-02, F-03
+- **Depends on:** T02, T08a, T27 (or the owner's no to it, order 8 of "Execution order"), T28, F-01, F-02, F-03, F-04
 
 ### T08c. STT results into the repo
 
@@ -886,7 +896,7 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
   bash colab/m2_bench.sh tts                              # full: out/results/tts-<id>.json
   ```
 
-- **Hand-over:** `out/results/tts-*.json` and the cell log; the TTS smoke JSONs go with the T08b hand-over. The synthesized audio stays on the runtime.
+- **Hand-over:** `out/results/tts-*.json` and the cell log; the TTS smoke JSONs go with the T08b hand-over. The synthesized audio stays on the runtime. As in T08b, the TTS JSON files have no `warnings` field, so nothing prints one.
 - **Acceptance:**
   - [ ] Each voice of `VOICES` has a smoke JSON and then a full JSON, both with the `score` fields.
 - **Gate:** GPU
@@ -1780,6 +1790,83 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
 - **Test command:** `.venv/bin/python -m pytest -q tests/test_bench_tts.py`
 - **Gate:** none
 - **Depends on:** T07, F-02 (pushed; both edit `bench/tts.py` and `tests/test_bench_tts.py`)
+
+## F-04. Whisper small CT2 audio without PyAV
+
+- **Status:** to do. Planned on 2026-11-29 from the first T08b attempt (T08b Status). The probe of Facts ran the test of Files against the code of `570658b` and against a patched copy outside the repo; the repo code is unchanged.
+- **Goal:** `whisper-small-ct2` transcribes the FLEURS wav files whatever PyAV version pip picks, so the second T08b attempt scores all three STT ids (B2). This fixes the failure of the first T08b attempt (principle 7).
+- **Facts.**
+  - **The failure.** The first T08b attempt ran on 2026-11-28 on a Colab T4 at `570658b9c9fc46e10981d38cd03a6adc1642d25b`. In the STT smoke, `whisper-small-ct2` wrote `0/5 scored, 5 failure(s)` (log line 399). Every row of its smoke JSON has the `error` `TypeError: open() got an unexpected keyword argument 'metadata_errors'` and a `decode_s` of at most 0.000384 s, while the model load passed (`load_s` 3.602289). So the failure is in the audio input, before any decoding. `pip install -e '.[bench]'` installed `faster-whisper-1.2.1` and `av-19.0.2`. `av` is not pinned: it came from `av>=11`, a requirement of faster-whisper (log lines 81–82 and 274).
+  - **Read on the local machine on 2026-11-29 (Linux x86_64, 8 CPUs).** The PyPI JSON of both packages came from `curl -sS https://pypi.org/pypi/<name>/json`. The files below came from the URLs it lists, and each one matched its PyPI sha256. They were unzipped or untarred into a scratch directory outside the repo and read, never installed or imported:
+    - `faster_whisper-1.2.1-py3-none-any.whl`, 1,118,909 B, sha256 `79a66ad50688c0b794dd501dc340a736992a6342f7f95e5811be60b5224a26a7`;
+    - `av-19.0.2-cp312-abi3-manylinux_2_28_x86_64.whl`, the file of log line 200, 34,990,159 B, sha256 `9c1da7aad0fa6c13b4a5c1e7985be0d13f8526a96284573acaf3d55ead6d3fe8`;
+    - `av-18.1.1-cp311-abi3-manylinux_2_28_x86_64.whl`, 36,598,715 B, sha256 `99c8f12ad952f86376b80e3d3dbb792d76036018d3e25233c34d5f225faf55e1`;
+    - the sdists `av-18.1.0.tar.gz` (`47bfc286e1bc9de7ab4681fc2b575cd2460a66919d31ffe1bd5aa54fae531a28`), `av-18.1.1.tar.gz` (`2e364c39521e10a1599c3cffad3f1039999fe727f56bd8545746beb311a060a2`), `av-19.0.0.tar.gz` (`f04d31a42570cb8ec8216569b94491e91848cdac2ac8e7591c6141fda6cc86ee`), `av-19.0.1.tar.gz` (`08674930eaf1af78a3ed8f93d3ba49383323b3a867e84349d9c399e36f7497da`) and `av-19.0.2.tar.gz` (`bebbc52598886480f4d861c575dc2b020785d6c04e1308680ddcc545e1b94c66`).
+  - **faster-whisper 1.2.1.**
+    - `WhisperModel.transcribe` (`transcribe.py` line 747) takes `audio: Union[str, BinaryIO, np.ndarray]`. When `audio` is not an `np.ndarray`, it calls `decode_audio(audio, sampling_rate=sampling_rate)` (lines 875–876), where `sampling_rate` is `self.feature_extractor.sampling_rate` (line 866), 16,000 Hz. `BatchedInferencePipeline.transcribe` does the same at lines 386–387; `bench.stt` does not use it.
+    - `decode_audio` (`audio.py` line 19) opens the input with `av.open(input_file, mode="r", metadata_errors="ignore")` (line 46).
+    - `av` appears only in `audio.py`: `import av` (line 15), and lines 37, 46, 87 and 92, all inside `decode_audio` and two of its helpers, `_ignore_invalid_frames` and `_group_frames`. So an array input makes no PyAV call. `__init__.py` imports `decode_audio`, so `import faster_whisper` still imports `av`. The model load of the smoke shows that this import works on `av` 19.0.2.
+  - **PyAV.** In `av/container/core.py`, `def open(` takes `metadata_errors="strict"` in 18.1.0 and 18.1.1 (18.1.1: line 512). It does not take it in 19.0.0, 19.0.1 or 19.0.2. In 19.0.2 the parameters are `file, mode, format, options, container_options, buffer_size, timeout, io_open, hwaccel` (lines 479–489), so `metadata_encoding` and `stream_options` are gone too. The wheels agree: `grep -ac metadata_errors` on `av/container/core.abi3.so` gives 0 for 19.0.2 and 4 for 18.1.1, and `av/container/core.pyi` lists it only in 18.1.1. So faster-whisper 1.2.1 raises exactly the error of the log on any PyAV 19.
+  - **Releases,** from the PyPI JSON on 2026-11-29:
+    - `av` 18.1.0, 19.0.0 and 19.0.1 are yanked, for a double free when decoding audio with custom channel layouts;
+    - `av` 19.0.2 (2026-10-21) is the latest, and 18.1.1 (2026-11-21) is the last release whose `open` takes `metadata_errors`;
+    - `av` 19.x requires Python >= 3.12, and 18.x requires >= 3.11;
+    - `faster-whisper` 1.2.1 (2025-10-31) is the latest faster-whisper, so no release fixes the call.
+  - **Who else is hit.**
+    - `bench.stt._load_whisper_small` passes `str(path)` to `model.transcribe`, so every row of `whisper-small-ct2` would fail in the full run too.
+    - `pipeline.real.stt_stage` calls `bench_stt.load_backend` with the path of a 16 kHz mono 16-bit wav (`real.py` line 254), so T23b with `whisper-small-ct2` would fail the same way. A fix in the loader covers it.
+    - `parakeet-v3-int8` and `whisper-small-int8` read the wav with `_read_wav_float32` and never touch PyAV. `bench.tts` does not use faster-whisper.
+  - **The probe. Run on the local machine on 2026-11-29 (Linux x86_64, 8 CPUs).** The test of Files was written to a scratch file outside the repo:
+    - `.venv/bin/python -m pytest -q -p no:cacheprovider <file>`, on the repo code at `570658b`, failed with the fake's `TypeError: open() got an unexpected keyword argument 'metadata_errors'`;
+    - in a copy of `570658b` made by `git archive`, with the change of Files and the copy's `src` on `PYTHONPATH`, the same test passed. `.venv/bin/python -m pytest -q` in that copy, with the test added, gave 591 passed; the repo gives 590.
+- **Decision:** the `transcribe` of `_load_whisper_small` reads the wav with `_read_wav_float32(path)`, as the other two STT ids do, and passes the float32 samples to `model.transcribe(samples, language="pt")`. Then faster-whisper never calls `decode_audio`, and no PyAV call is left in the benchmark, whatever `av` pip installs.
+  - `_read_wav_float32` already refuses a wav that is not 16 kHz mono 16-bit, and 16 kHz is the rate faster-whisper assumes for an array (line 866).
+  - The three ids now read the audio the same way, inside the timed `transcribe` call, so `decode_s` holds the same wav read for all three.
+  - The PyAV path would resample the same 16 kHz mono 16-bit samples to `s16` mono at 16 kHz and divide by 32768.0 (`audio.py` lines 37–41 and 66–69); `_read_wav_float32` divides the same `int16` samples by 32768.0. Whether PyAV's resampler leaves every sample as it is was not run. No number of `whisper-small-ct2` exists from the PyAV path, so nothing is compared.
+  - Rejected:
+    - **pin `av==18.1.1` in `bench`.** It keeps a decode path that no other backend uses, and it pins a package that the repo never calls. That package would need its own row in `THIRD_PARTY.md` and a licence check of the FFmpeg build that its wheel bundles (principle 8); `THIRD_PARTY.md` has no PyAV row today. Its only local test would read the pin text in `pyproject.toml`, so it would not reproduce the failure;
+    - **`av<19`:** the same, and the version floats;
+    - **a newer faster-whisper:** 1.2.1 is the latest (Releases);
+    - **a file object instead of a path:** it still goes to `decode_audio` (line 875);
+    - **drop `whisper-small-ct2`:** it is a confirmed backend of T08.
+- **What the smoke did not cover.** Read from the log and the smoke JSONs of the first attempt. Each item says what changes, or why nothing does:
+  1. **The rest of the `whisper-small-ct2` path.** The feature extraction, the CTranslate2 decode and the tokenizer never ran on Colab, because the attempt failed before them. The STT smoke of the second attempt is their first real run, and a failure there stops the session before the full run, as this one did. No change; `not run` until then.
+  2. **Packages without a pin.** Besides `av`, pip took `phonemizer 3.6.0`, `espeakng-loader 0.2.4`, `pathvalidate 3.3.1` and `dlinfo 2.0.0` from PyPI. It kept `numpy 2.4.6`, `huggingface-hub 1.33.0`, `tokenizers 0.23.3`, `safetensors 0.8.0`, `protobuf 6.33.6` and others from the Colab image (log lines 51–274). Every voice and the other two STT ids scored 5/5 with those versions, and a new release between the two sessions can still change one of them. They stay unpinned:
+     - a pin on a transitive package needs its licence row first (principle 8);
+     - freezing the whole Colab image is the fresh-venv option that F-01 keeps as its next step;
+     - the smoke runs before every full run, and stops the session on a failure, as here, for about 10 min of GPU.
+
+     What changes: the T08b block prints `python -m pip freeze --all` right after `setup`. The cell log then records every installed version of the run, because the run record names only the direct packages of each backend. It is a plan line for the executor, so it has no test.
+  3. **The `warnings` field.** No M2 JSON has one. `grep -rn warnings src/hybrid_voice_kit/bench/` finds nothing (2026-11-29), and none of the 7 smoke JSONs has the key. The T08b and T09b blocks print no `warnings`: only T16b does, for `decision_v0.json`, which always has the list. The first attempt's runner added a line of its own, `json.load(...).get("warnings")` over the M2 JSONs, which prints `None` for each file. With `["warnings"]` instead, it would raise `KeyError` right after the full `stt` and stop the runner before `git status` and `sha256sum`. What changes: one sentence in the T08b block and one in T09b say that the M2 JSONs have no `warnings` field and where the failures are. No code change.
+  4. **Rows the smoke does not reach.** The smoke takes the first 5 rows, whose FLEURS clips last 8.82–13.86 s. The full `stt` also reaches the 29.64 s row (`12126840954183360354`), which `whisper-small-int8` cuts at 29.5 s (T27). A row that raises is written with its error and counted, and the run goes on (`bench.stt` and `bench.tts`), so no single row can stop the full `stt` or `tts`. T08c and T09c list the failures. No change.
+  5. **Clips over 30 s in T09b.** On the 5 smoke texts the four voices spoke 15.5–19.5 characters per second (`len(reference) / audio_s`, from the smoke JSONs). F-03 Facts put the 30 s line of the longest TTS text, 347 characters, at 11.6 characters per second. So at those speeds no synthesized clip reaches 30 s, and the flagged and long-form paths of F-03 would stay `not run`. The speed on the other 95 texts is `not run`. A long-form call that raises would be a `score_error` of its row (F-03). No change.
+  6. **The `[transformers]` warnings of `score`** (log lines 408–409, 415–416, 422–423 and 429–430). One says that passing `generation_config` together with generation arguments is deprecated. The other says that `clean_up_tokenization_spaces=True` is ignored for the BPE tokenizer of Whisper. `transformers` is pinned at 5.24.1, so the full run behaves like the smoke. `normalize_ptbr` turns punctuation into separators before WER and CER, so a space before a punctuation mark changes neither. No change.
+  7. **The audio folder of each voice.** The smoke and the full `tts` both write `out/tts/<id>/`. `synth` rewrites each wav it makes, and `score` reads only the rows that have an `audio_s` in the JSON of that run. So the full run never scores a smoke wav. No change.
+  8. **The smoke JSONs of this attempt** are at `570658b`, so they close no box of the second attempt, which runs its own smoke at its own SHA. They stay out of `docs/BENCHMARKS.md`.
+- **Files:**
+  - `src/hybrid_voice_kit/bench/stt.py`, `_load_whisper_small`: `transcribe(path)` runs `samples, _sample_rate = _read_wav_float32(path)` and then `model.transcribe(samples, language="pt")`. A short docstring on the loader gives the reason: faster-whisper 1.2.1 decodes a path with `av.open(..., metadata_errors="ignore")`, PyAV 19 no longer takes that argument, and an array skips that decode. Nothing else changes: not `BACKEND_PACKAGES`, not the other loaders, not the JSON fields.
+  - `tests/test_bench_stt.py`: add `_install_fake_faster_whisper` and `test_whisper_small_ct2_gets_the_samples_not_the_path`, next to the `whisper-small-int8` loader test.
+    - The fake `WhisperModel(model_size_or_path, **kwargs)` records its arguments. Its `transcribe(audio, **kwargs)` raises `TypeError("open() got an unexpected keyword argument 'metadata_errors'")` for any input that is not an `np.ndarray`, as faster-whisper 1.2.1 does on PyAV 19. Otherwise it records the dtype, the samples and the kwargs, and returns two segments, `" bom "` and `"dia "`.
+    - The test writes the model files as empty files and a wav of `[0, 16384, -32768]` with `write_pcm16_wav`, then loads the backend with `threads=2`.
+    - It asserts that `WhisperModel` got `str(model_dir)` and `{"device": "cpu", "compute_type": "int8", "cpu_threads": 2, "local_files_only": True}`, that `transcribe` returns `"bom dia"`, and that the fake got `("float32", [0.0, 0.5, -1.0], {"language": "pt"})`.
+    - `test_importing_bench_stt_loads_no_heavy_library` stays as it is.
+  - `docs/PLAN.md`: the F-04 Status and boxes. The graph, the table, the execution order, the T08b and T09b lines and the estimate come in with this section.
+  - No change to `pyproject.toml`, `colab/m2_bench.sh`, `THIRD_PARTY.md` or `docs/BENCHMARKS.md`.
+- **Proof before the GPU:**
+  - **The test** proves that the loader passes 16 kHz float32 samples, not a path, with the same model arguments as today. It proves nothing about faster-whisper or CTranslate2.
+  - **The source reading** (Facts) proves that faster-whisper 1.2.1 calls PyAV only from `decode_audio`, which an array skips, and that every PyAV 19 release rejects the argument.
+  - **On Colab,** the `whisper-small-ct2` line of the STT smoke of the second attempt, with `0 failure(s)`, is the first real decode. It stays `not run` until then.
+- **The second attempt.** After the F-04 push and green CI, T08b runs again from the start in a new runtime: the bundle, `setup`, the checks, both smokes and the full `stt`. T09b follows in the same session (order 9b of "Execution order"). The estimate is ≈ 2.4 h of GPU, or ≈ 4.7 h if A3–A7 double ("Colab runtime estimate", "Spent").
+- **Not in scope:** a pin of `av` or of any other transitive package; a fresh venv on Colab; any change to `colab/m2_bench.sh`, the other loaders, `bench.tts` or the JSON fields; a Colab run.
+- **Acceptance:**
+  - [ ] `test_whisper_small_ct2_gets_the_samples_not_the_path` fails before the `stt.py` change, with the `TypeError` of the fake, and passes after it.
+  - [ ] `.venv/bin/python -m pytest -q` is green and `.venv/bin/ruff check .` is clean.
+  - [ ] No change to `pyproject.toml`, `colab/m2_bench.sh` or `THIRD_PARTY.md`, and no new dependency.
+  - [ ] The CI run of the pushed tip is `success` for `tests (3.11)` and `tests (3.13)`.
+  - [ ] The F-04 Status says that the real decode of `whisper-small-ct2` is `not run` until the STT smoke of the second T08b attempt.
+- **Test command:** `.venv/bin/python -m pytest -q tests/test_bench_stt.py`
+- **Gate:** none
+- **Depends on:** T06, T27 (both edit `bench/stt.py` and `tests/test_bench_stt.py`)
 
 ## Round 4 of F-03, T16c and T17
 
