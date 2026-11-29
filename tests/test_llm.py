@@ -394,14 +394,26 @@ def _an_exception_of_no_other_class(monkeypatch):
     return "http://127.0.0.1:1/v1", (URL_MARKER, SECRET), (f"{OTHER_FAILURE} (TypeError)",)
 
 
+def _a_request_its_constructor_refuses(monkeypatch):
+    """A stand-in for ``Request`` raises, so the build of the request fails inside the ``try``."""
+
+    def refuse(*args, **kwargs):
+        raise ValueError(f"{URL_MARKER} {SECRET}")
+
+    monkeypatch.setattr(llm.urllib.request, "Request", refuse)
+    return "http://127.0.0.1:1/v1", (URL_MARKER, SECRET), (f"{OTHER_FAILURE} (ValueError)",)
+
+
 HTTP_STACK_ERRORS = {
     "proxy-url-with-no-authority": _proxy_with_no_authority,
     "host-label-too-long": _host_label_too_long,
     "an-exception-of-no-other-class": _an_exception_of_no_other_class,
+    "a-request-its-constructor-refuses": _a_request_its_constructor_refuses,
 }
 """Exceptions that no clause for a known failure catches: a ``ValueError``, a
 ``UnicodeError`` and a class that is neither, so that a clause for ``ValueError``
-alone would not pass. Each case returns the URL, the markers and the messages it accepts."""
+alone would not pass, and a ``ValueError`` of the ``Request`` line, the first of the
+``try``. Each case returns the URL, the markers and the messages it accepts."""
 
 
 @pytest.mark.parametrize("arrange", HTTP_STACK_ERRORS.values(), ids=HTTP_STACK_ERRORS.keys())
