@@ -15,9 +15,9 @@ The module writes no log record at all, so neither the key nor any part of
 
 The loop logs the traceback of a failed server stage, and the exceptions of
 ``urllib`` and ``http.client`` quote what they refuse: a tunnel host with a
-control character, a proxy URL with no authority (its password included), a
-malformed ``Location`` (the request path or the bearer, when the server
-reflects them there). Which raise sites quote what changes between patch
+control character, a proxy URL with no authority (its password included), the
+host between brackets of a malformed ``Location`` (the request path or the
+bearer, when the server reflects them there). Which raise sites quote what changes between patch
 releases, so the client does not enumerate them. Everything from the build of
 the request to the read of its answer runs in one ``try``, and every exception
 raised there becomes an :class:`LlmError` with a fixed message:
@@ -38,16 +38,21 @@ too, raised ``from None``: its context, the parse error over the body, stays
 on it, but no traceback prints it.
 
 The encoding error is the ``UnicodeEncodeError`` that ``http.client`` raises
-when it encodes the request line as ASCII. Its ``object`` is that line,
-``POST <path> HTTP/1.1``, which holds the path of the URL and not its host;
-no traceback prints it. Its message, which a traceback prints, names the
-rejected character in its escaped form and its position in the line.
+when it encodes the request line as ASCII. Its ``object`` is that line:
+``POST <path> HTTP/1.1``, with the path of the URL and not its host, or,
+through an HTTP proxy, ``POST <URL> HTTP/1.1``, with the whole URL. No
+traceback prints it. Its message, which a traceback prints, names the
+rejected character in its escaped form and its position in the line. By the
+source of ``encodings/idna.py``, from 3.13 the IDNA codec also raises a
+``UnicodeEncodeError`` for a host label it refuses, with the label as its
+``object``, and the same clause answers it.
 
 A redirect is never followed: the default urllib handler turns a 301/302/303 on
 a POST into a GET and keeps the ``Authorization`` header, which would hand the
 bearer token to whatever host the redirect names. A 3xx here is an
 :class:`LlmError` with that status, and its ``Location`` is never read, because
-urllib's parse of a malformed one raises an error that quotes it. The key is also checked before it reaches a
+urllib's parse of a malformed one raises an error that quotes its host when
+that host is between brackets. The key is also checked before it reaches a
 header, because a token with a line break or a non-ASCII character would make
 ``http.client`` raise an exception whose message carries the raw value.
 """
@@ -78,9 +83,9 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 
     The ``http_error_30x`` methods of the base class parse ``Location`` before
     they ask ``redirect_request`` whether to follow it, and that parse raises a
-    ``ValueError`` that quotes the header when its host is malformed: a server
-    that reflects the request path or the bearer there would put them in the
-    error. Each of the five methods returns ``None`` here, so the error falls
+    ``ValueError`` that quotes the host when it is between brackets and is not
+    an IP address: a server that reflects the request path or the bearer there
+    would put them in the error. Each of the five methods returns ``None`` here, so the error falls
     through to ``HTTPDefaultErrorHandler``: the caller sees the status, no
     request goes to the redirect target, and ``Location`` is never read. The
     base class binds the four other methods to its own ``http_error_302``, so
