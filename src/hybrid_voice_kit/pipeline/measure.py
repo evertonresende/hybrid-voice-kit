@@ -64,7 +64,7 @@ WAKE_STUB = "stub"
 """The wake word of every turn (D2 option 2, T23): the real one is ``not run``."""
 
 REDACTED = "<redacted>"
-"""What the run record keeps of a value that may be a secret."""
+"""What the run record and the diagnostics show in place of a value that may be a secret."""
 
 SECRET_FLAGS = ("--server-url",)
 """The flags whose value may come from Colab Secrets and must not be stamped."""
@@ -229,11 +229,12 @@ def _check_reserved(cli_args):
     for arg in cli_args:
         if not arg.startswith("--"):
             continue
-        option = _resolve_option(arg.split("=", 1)[0], options)
+        name = arg.split("=", 1)[0]
+        option = _resolve_option(name, options)
         if option in _RESERVED_FLAGS:
             raise ValueError(
                 f"{option} is reserved: it is set by this measurement and must not be "
-                f"passed in cli_args (got {arg!r})"
+                f"passed in cli_args (got {name!r})"
             )
 
 
@@ -404,6 +405,11 @@ def run(turns, reps, cli_args, result_path, *, runner=None):
     stage, the run raised instead of returning: a loop that never speaks measured
     nothing of the loop, even though every process exited zero.
 
+    The log is parsed as the CLI wrote it. An error that quotes the CLI output,
+    or what the log measured, goes through :func:`_redact_text` with
+    ``cli_args``, so no URL the caller passed shows in it, whatever flag
+    carried it.
+
     The document pools the milliseconds of every repetition of a stage into its
     p50 and p95, and keeps the expected and the seen route of each repetition.
     """
@@ -442,9 +448,12 @@ def run(turns, reps, cli_args, result_path, *, runner=None):
             if returncode != 0:
                 raise RuntimeError(
                     f"turn {turn['turn']} repetition {repetition} exited {returncode}: "
-                    + _tail(log)
+                    + _redact_text(_tail(log), cli_args)
                 )
-            parsed = check_measurement(parse_log(log), turn)
+            try:
+                parsed = check_measurement(parse_log(log), turn)
+            except RuntimeError as error:
+                raise RuntimeError(_redact_text(str(error), cli_args)) from None
             if "tts" in parsed["stages"]:
                 completed += 1
             for name, milliseconds in parsed["stages"].items():
@@ -599,11 +608,11 @@ def _run_cli(argv):
     instant between the fork of the CLI and that wait is not covered: the CLI
     is then not killed.
 
-    The child's own output is scrubbed of the server URL before it is returned:
-    the CLI prints the message of the error it catches, and a URL the parser
-    refuses used to carry its host there. :func:`_redact_text` removes every
-    spelling of the URL the parent was given, so the error the caller reports
-    carries no part of the endpoint.
+    The output comes back as the CLI wrote it: :func:`run` parses the
+    measurement from it, and quotes it in an error only through
+    :func:`_redact_text`. Redacting it here changed the measurement itself: a
+    server at ``http://server:8000/v1`` turned ``stage=server`` and
+    ``route=server`` into ``<redacted>``, and the turn was refused.
     """
     completed = subprocess.run(
         [sys.executable, "-m", "hybrid_voice_kit.pipeline", *argv],
@@ -612,20 +621,26 @@ def _run_cli(argv):
         check=False,
         env=_child_env(bool(os.environ.get(FAKE_SERVER_ENV))),
     )
-    return completed.returncode, _redact_text(completed.stderr + completed.stdout, argv)
+    return completed.returncode, completed.stderr + completed.stdout
 
 
 def _redact_text(text, argv):
-    """Return ``text`` with every value of a :data:`SECRET_FLAGS` flag removed.
+    """Return ``text`` with the values of ``argv`` replaced by :data:`REDACTED`.
 
-    ``argv`` is the child's argument list, so the values come from the same
-    place the loop read them. Longer values go first, so a path of a URL is
-    replaced before the URL that holds it; a value of a few characters would
-    make the redaction itself meaningless, so only values of six or more are
-    replaced. A URL the loop refused is taken apart too, because the error may
-    quote only the netloc while the value in ``argv`` is the whole URL.
+    This is the one rule for every diagnostic that quotes text this module did
+    not write: the messages of its own parser, and the CLI output or log that
+    an error of :func:`run` quotes. Such a text gives no way to tell which word
+    is the server URL: argparse quotes ``--server-=URL`` as an ambiguous
+    prefix, ``--serverurl=URL`` as an unknown flag and ``--reps URL`` as a bad
+    number. So every value of six characters or more is hidden
+    (:func:`_hidden_values`), whatever flag it came with, and so are its
+    netloc, host and path when they have six characters or more, because the
+    CLI may quote only part of a URL it refused.
+
+    The measurement never goes through here: :func:`run` parses the log as the
+    CLI wrote it.
     """
-    values = _secret_values(argv)
+    values = _hidden_values(argv)
     for value in values:
         text = text.replace(value, REDACTED)
     for value in values:
@@ -633,24 +648,23 @@ def _redact_text(text, argv):
     return text
 
 
-def _secret_values(argv):
-    """Return the values of the :data:`SECRET_FLAGS` flags of ``argv``, longest first."""
-    options = _loop_options()
+def _hidden_values(argv):
+    """Return the values of ``argv`` that a diagnostic hides, longest first.
+
+    A value is a word that does not start with ``-``, or the part after ``=``
+    of a word that does. Values shorter than six characters stay: no http or
+    https URL is that short, and replacing words of a few letters would garble
+    the message. Longer values go first, so a URL is replaced before a shorter
+    value inside it.
+    """
     values = []
-    for index, word in enumerate(argv):
-        if not word.startswith("--"):
-            continue
-        name, separator, inline = word.partition("=")
-        try:
-            option = _resolve_option(name, options)
-        except ValueError:
-            continue
-        if option not in SECRET_FLAGS:
-            continue
-        if separator:
-            values.append(inline)
-        elif index + 1 < len(argv):
-            values.append(argv[index + 1])
+    for word in argv:
+        if word.startswith("-"):
+            _name, separator, value = word.partition("=")
+            if separator:
+                values.append(value)
+        else:
+            values.append(word)
     return sorted({value for value in values if len(value) >= 6}, key=len, reverse=True)
 
 

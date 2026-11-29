@@ -708,11 +708,85 @@ def test_the_scrubber_removes_a_url_the_parent_cannot_parse():
     assert measure.REDACTED in scrubbed
 
 
-def test_the_scrubber_leaves_a_command_without_the_flag_alone():
+def test_the_scrubber_leaves_a_text_that_quotes_no_value_alone():
+    """A text that holds no value of the command line comes back unchanged."""
     argv = ["--stt", "parakeet-v3-int8", "--server-model", "modelo-de-teste"]
     child = "INFO stage=wake ms=1.0\n"
 
     assert measure._redact_text(child, argv) == child
+
+
+def test_a_host_named_like_a_stage_leaves_the_measurement_as_the_cli_logged_it(
+    tmp_path, monkeypatch
+):
+    """The log is parsed as the CLI wrote it, so a host named ``server`` changes nothing."""
+
+    class Completed:
+        returncode = 0
+        stdout = ""
+        stderr = _server_log()
+
+    monkeypatch.setattr(measure.subprocess, "run", lambda argv, **kwargs: Completed())
+    turns = [{"turn": 1, "text": "a", "expected_route": "server", "path": "t1.wav"}]
+
+    document = measure.run(
+        turns, 1, ["--server-url", "http://server:8000/v1"], tmp_path / "m4-run.json"
+    )
+
+    assert document["turns"][0]["repetitions"][0]["route"] == "server"
+    assert document["stages"]["server"]["n"] == 1
+
+
+@pytest.mark.parametrize(
+    "cli_args",
+    [
+        ["--server-url", SECRET_URL],
+        ["--server-url=" + SECRET_URL],
+        ["--server-u", SECRET_URL],
+        ["--serverurl=" + SECRET_URL],
+        ["--stt", SECRET_URL],
+    ],
+)
+def test_a_failed_turn_quotes_the_cli_output_with_every_value_hidden(tmp_path, cli_args):
+    """Whatever flag carried it, no value of ``cli_args`` reaches the error."""
+    turns = [{"turn": 1, "text": "a", "expected_route": "local", "path": "t1.wav"}]
+    log = f"python -m hybrid_voice_kit.pipeline: refused {SECRET_URL}\n"
+
+    with pytest.raises(RuntimeError, match="exited 2") as info:
+        measure.run(turns, 1, cli_args, tmp_path / "m4-run.json", runner=_logs([(2, log)]))
+
+    for marker in SECRET_MARKERS:
+        assert marker not in str(info.value)
+    assert measure.REDACTED in str(info.value)
+
+
+def test_a_refused_measurement_quotes_no_value_of_the_command_line(tmp_path):
+    """The error names the route the log gave, and that word may be the host."""
+    turns = [{"turn": 1, "text": "a", "expected_route": "local", "path": "t1.wav"}]
+    log = _stage_log(wake=1.0, vad=2.0) + "INFO route=hostsintetico total_ms=3.0\n"
+
+    with pytest.raises(RuntimeError, match="no known route") as info:
+        measure.run(
+            turns,
+            1,
+            ["--server-url", "http://hostsintetico:8000/v1"],
+            tmp_path / "m4-run.json",
+            runner=_logs([(0, log)]),
+        )
+
+    assert "hostsintetico" not in str(info.value)
+
+
+def test_a_reserved_flag_is_named_without_its_value(tmp_path):
+    turns = [{"turn": 1, "text": "a", "expected_route": "local", "path": "t1.wav"}]
+
+    with pytest.raises(ValueError, match="--wake is reserved") as info:
+        measure.run(
+            turns, 1, ["--wake=" + SECRET_URL], tmp_path / "m4-run.json", runner=_logs([])
+        )
+
+    for marker in SECRET_MARKERS:
+        assert marker not in str(info.value)
 
 
 @pytest.mark.parametrize("flag", ["--server-url", "--server-url=", "--server-u", "--server-u="])
