@@ -351,6 +351,40 @@ def test_a_missing_input_wav_is_reported_and_exits_two(tmp_path, capsys):
     assert "sem-arquivo.wav" in capsys.readouterr().err
 
 
+@pytest.mark.parametrize(
+    "host",
+    ["texto.private.invalid", "texto.private.invalid\u2100"],
+)
+def test_a_bad_server_url_names_no_part_of_it_on_stderr(tmp_path, capsys, host):
+    """The URL may come from Colab Secrets, so the error must not quote it.
+
+    ``\\u2100`` is incompatible with NFKC, and :func:`urllib.parse.urlsplit`
+    raises a ``ValueError`` that quotes the netloc for it. The CLI must print a
+    fixed sentence instead, whether the URL is simply not http or is refused by
+    the parser itself.
+    """
+    in_path = _write_input(tmp_path / "entrada.wav")
+    in_path.with_suffix(".txt").write_text(LOCAL_REQUEST + "\n", encoding="utf-8")
+
+    code = cli.main(
+        [
+            "--in",
+            str(in_path),
+            "--out",
+            str(tmp_path / "saida.wav"),
+            "--server-url",
+            f"ftp://{host}/v1",
+            "--server-model",
+            MODEL,
+        ]
+    )
+
+    written = capsys.readouterr().err
+    assert code == 2
+    assert host not in written
+    assert "texto.private.invalid" not in written
+
+
 def test_the_key_from_the_environment_never_reaches_the_log(tmp_path, monkeypatch, caplog):
     secret = "sk-test-nao-vaze-esta-chave"
     monkeypatch.setenv("HVK_LLM_API_KEY", secret)
