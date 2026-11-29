@@ -30,6 +30,7 @@ FULL_RESULT="out/results/m4-run.json"
 SERVER_READY="out/server-url"
 SERVER_SECONDS=3600
 FAKE_SERVER_PID=""
+MEASURE_PID=""
 
 # Every download is pinned to the full revision (or the release tag, for the
 # GitHub bundle) recorded in THIRD_PARTY.md.
@@ -222,7 +223,9 @@ start_server() {
   # the loopback fake keeps the headers it receives in memory, and a real
   # endpoint given through Colab Secrets needs the token instead.
   export HVK_FAKE_SERVER=1
-  trap stop_server EXIT INT TERM
+  trap stop_server EXIT
+  trap 'interrupt 130' INT
+  trap 'interrupt 143' TERM
   local tries=0
   while [ ! -s "$SERVER_READY" ]; do
     tries=$((tries + 1))
@@ -236,7 +239,12 @@ start_server() {
 }
 
 run_measure() {
-  local reps="$1" result="$2"
+  local reps="$1" result="$2" status=0
+  # The measurement runs in the background so the INT and TERM traps can reach
+  # it: a signal that only stopped the shell would let the measurement finish,
+  # the fake be reaped and the script exit 0, reporting an interrupted run as a
+  # success. `wait` returns at once when a trapped signal arrives, so the loop
+  # keeps waiting for the child to end and collects its real status.
   python -m hybrid_voice_kit.pipeline.measure run \
     --turns "$TURNS_DIR/turns.json" \
     --reps "$reps" \
@@ -245,7 +253,32 @@ run_measure() {
     --tts "$TTS" \
     --server-url "$SERVER_URL" \
     --server-model "modelo-de-teste" \
-    --threads "$THREADS"
+    --threads "$THREADS" &
+  MEASURE_PID="$!"
+  while :; do
+    status=0
+    wait "$MEASURE_PID" || status="$?"
+    if [ "$status" -eq 0 ] || ! kill -0 "$MEASURE_PID" 2>/dev/null; then
+      break
+    fi
+  done
+  MEASURE_PID=""
+  return "$status"
+}
+
+interrupt() {
+  # A signal is a cancellation, never a success: stop the measurement this run
+  # started, reap it, and exit with the status the signal maps to (128 + number).
+  local code="$1"
+  trap '' INT TERM
+  if [ -n "$MEASURE_PID" ]; then
+    kill -TERM "$MEASURE_PID" 2>/dev/null || true
+    wait "$MEASURE_PID" 2>/dev/null || true
+    MEASURE_PID=""
+  fi
+  stop_server
+  echo "colab/m4_run.sh: interrupted, exiting $code" >&2
+  exit "$code"
 }
 
 if [ ! -f src/hybrid_voice_kit/pipeline/measure.py ]; then

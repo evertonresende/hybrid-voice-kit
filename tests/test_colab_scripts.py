@@ -1,6 +1,8 @@
+import contextlib
 import os
 import re
 import shutil
+import signal
 import subprocess
 import time
 import tomllib
@@ -1234,6 +1236,118 @@ def _alive(pid):
     except OSError:
         return False
     return True
+
+
+INTERRUPT_STUB = """#!/bin/sh
+name=${0##*/}
+{
+  printf '%s' "$name"
+  for arg in "$@"; do
+    printf '\\t%s' "$arg"
+  done
+  printf '\\n'
+} >> "$STUB_LOG"
+if [ "$name" = python ]; then
+  case " $* " in
+    *" tests/fake_llm.py "*)
+      echo $$ > "$STUB_LOG.server.pid"
+      prev=""
+      for arg in "$@"; do
+        if [ "$prev" = "--ready-file" ]; then
+          printf 'http://127.0.0.1:9999\\n' > "$arg"
+        fi
+        prev="$arg"
+      done
+      while :; do sleep 0.2; done
+      ;;
+    *" hybrid_voice_kit.pipeline.measure "*)
+      echo $$ > "$STUB_LOG.measure.pid"
+      # Bounded on purpose: the bug is a script that lets this work finish and
+      # then exits 0, so a stub that never ends would only hide it behind a
+      # timeout instead of showing the status the run reported.
+      sleep "${STUB_MEASURE_SECONDS:-2}"
+      ;;
+  esac
+fi
+exit 0
+"""
+
+
+def _wait_for(path, timeout=20.0):
+    """Wait until ``path`` holds a pid, and return it."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if path.is_file() and path.read_text(encoding="utf-8").strip():
+            return int(path.read_text(encoding="utf-8").strip())
+        time.sleep(0.05)
+    raise AssertionError(f"{path} never received a pid")
+
+
+def _wait_dead(pid, timeout=10.0):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if not _alive(pid):
+            return True
+        time.sleep(0.05)
+    return False
+
+
+@contextlib.contextmanager
+def _running_m4(repo, bin_dir, argv, stub):
+    """Start the script with an interrupting stub, and yield its ``Popen``."""
+    stub.write_text(INTERRUPT_STUB, encoding="utf-8")
+    stub.chmod(0o755)
+    ready = repo / "out" / "server-url"
+    ready.parent.mkdir(parents=True, exist_ok=True)
+    ready.write_text("http://127.0.0.1:9999\n", encoding="utf-8")
+    env = dict(os.environ)
+    env["PATH"] = f"{bin_dir}{os.pathsep}{env.get('PATH', '')}"
+    env["STUB_LOG"] = str(repo / "stub.log")
+    env.pop("THREADS", None)
+    process = subprocess.Popen(
+        [BASH, str(repo / "colab" / "m4_run.sh"), *argv],
+        cwd=str(repo),
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        start_new_session=True,
+    )
+    try:
+        yield process
+    finally:
+        if process.poll() is None:
+            try:
+                os.killpg(process.pid, signal.SIGKILL)
+            except OSError:
+                process.kill()
+        process.wait(timeout=10)
+
+
+@pytest.mark.skipif(BASH is None, reason="bash is not installed")
+@pytest.mark.parametrize("subcommand", ["smoke", "full"])
+@pytest.mark.parametrize("signal_name,status", [("SIGINT", 130), ("SIGTERM", 143)])
+def test_m4_run_reports_an_interrupted_measurement_as_a_cancellation(
+    m4_clone, subcommand, signal_name, status
+):
+    """A signal mid-measurement must stop it and exit non-zero, never 0."""
+    repo, bin_dir = m4_clone
+    argv = [subcommand, "--stt", M4_STT, "--tts", M4_TTS]
+    with _running_m4(repo, bin_dir, argv, bin_dir / "python") as process:
+        measure_pid = _wait_for(repo / "stub.log.measure.pid")
+        server_pid = _wait_for(repo / "stub.log.server.pid")
+        process.send_signal(getattr(signal, signal_name))
+        try:
+            _stdout, stderr = process.communicate(timeout=30)
+        except subprocess.TimeoutExpired:
+            raise AssertionError("the script did not end after the signal") from None
+
+        assert _wait_dead(measure_pid), "the measurement outlived the interrupted script"
+        assert _wait_dead(server_pid), "the fake text server outlived the interrupted script"
+
+    assert process.returncode == status, (
+        f"{signal_name} during {subcommand} exited {process.returncode}: {stderr}"
+    )
 
 
 @pytest.mark.skipif(BASH is None, reason="bash is not installed")
