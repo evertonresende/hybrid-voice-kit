@@ -1087,11 +1087,14 @@ def _t23b_cell():
 def _cell_commands(cell):
     """Return each non-blank line of ``cell`` without its indent and its comment.
 
-    The shell starts a comment only at a ``#`` that starts a word: at the start
-    of the line, or after a space or a tab. A ``#`` glued to a word is part of
-    that word, so it stays in the line. Lines end only at ``\\n``, and only
-    spaces and tabs are stripped, because those are the only ones the shell
-    treats so.
+    This is the rule by which the literal commands of the cell are compared,
+    not the grammar of the shell: a comment starts at a ``#`` at the start of
+    the line or after a space or a tab. A ``#`` glued to a word, as in
+    ``--format=freeze#``, stays in the line, because the shell takes it as part
+    of that word. The shell also starts a comment after an operator such as
+    ``;``; this rule keeps that text in the line, so such a line differs from
+    every literal command and fails the comparison. Lines end only at
+    ``\\n``, and only spaces and tabs are stripped.
     """
     lines = (
         re.sub(r"(?:^|[ \t])#.*", "", line.strip(" \t")).rstrip(" \t")
@@ -1112,15 +1115,22 @@ def test_the_t23b_cell_records_every_installed_package_between_setup_and_smoke()
     assert _cell_commands(_t23b_cell()) == T23B_COMMANDS
 
 
-def test_a_hash_glued_to_the_t23b_pip_list_is_part_of_its_command():
-    """``--format=freeze#`` is one word to the shell, and the comment text runs as arguments."""
-    cell = _t23b_cell()
-    glued = re.sub(r"--format=freeze[ \t]+#", "--format=freeze#", cell)
-    tabbed = re.sub(r"--format=freeze[ \t]+#", "--format=freeze\t#", cell)
-    assert glued != cell and tabbed != cell
+SYNTHETIC_CELL = "  git status --porcelain\n  python -m pip list --format=freeze   # for the record\n"
+"""A fixed cell with one commented command, so the cases below do not depend on the plan."""
 
-    assert _cell_commands(glued) != T23B_COMMANDS
-    assert _cell_commands(tabbed) == T23B_COMMANDS
+
+def test_a_hash_glued_to_a_word_of_the_cell_is_part_of_its_command():
+    """``--format=freeze#`` is one word to the shell, and the comment text runs as arguments."""
+    glued = SYNTHETIC_CELL.replace("freeze   #", "freeze#")
+    tabbed = SYNTHETIC_CELL.replace("freeze   #", "freeze\t#")
+    commands = ["git status --porcelain", "python -m pip list --format=freeze"]
+
+    assert _cell_commands(SYNTHETIC_CELL) == commands
+    assert _cell_commands(tabbed) == commands
+    assert _cell_commands(glued) == [
+        "git status --porcelain",
+        "python -m pip list --format=freeze# for the record",
+    ]
 
 
 def test_m4_run_setup_writes_the_turns_and_no_fleurs_sample(m4_clone):
