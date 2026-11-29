@@ -978,6 +978,28 @@ def test_a_word_the_loop_parser_refuses_reaches_no_error_of_run(tmp_path):
     assert cli.REFUSED in str(info.value)
 
 
+NEWLINE_URL = (
+    "https://usuario-sintetico:senha-sintetica\nresto-sintetico"
+    "@texto.private.invalid/v1/marcador-sintetico-de-segredo"
+)
+"""A synthetic URL with a newline in its password, which ``%s`` and an f-string print as it is."""
+
+
+def test_a_failed_turn_hides_a_value_the_cli_printed_across_two_lines(tmp_path):
+    """The whole output is redacted before its tail is cut, so the two halves are hidden as one."""
+    turns = [{"turn": 1, "text": "a", "expected_route": "local", "path": "t1.wav"}]
+    log = f"ERROR refused {NEWLINE_URL}\n"
+
+    with pytest.raises(RuntimeError, match="exited 2") as info:
+        measure.run(
+            turns, 1, ["--server-url", NEWLINE_URL], tmp_path / "m4-run.json", runner=_logs([(2, log)])
+        )
+
+    for marker in CREDENTIAL_MARKERS:
+        assert marker not in str(info.value)
+    assert measure.REDACTED in str(info.value)
+
+
 @pytest.mark.parametrize("escaped", ESCAPED_CHARACTERS.values(), ids=ESCAPED_CHARACTERS.keys())
 def test_the_scrubber_hides_a_value_and_its_netloc_as_repr_quotes_them(escaped):
     """The CLI output may quote the URL, or only its netloc, with ``%r`` as well."""

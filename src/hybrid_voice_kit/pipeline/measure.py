@@ -410,8 +410,9 @@ def run(turns, reps, cli_args, result_path, *, runner=None):
 
     The log is parsed as the CLI wrote it. An error that quotes the CLI output,
     or what the log measured, goes through :func:`_redact_text` with
-    ``cli_args``, which hides their values in it, whatever flag carried them,
-    with the gap that function names.
+    ``cli_args``, which hides their values in it, whatever flag carried them.
+    The whole output is redacted before its tail is cut, so a value the CLI
+    printed across two lines is hidden as one.
 
     The document pools the milliseconds of every repetition of a stage into its
     p50 and p95, and keeps the expected and the seen route of each repetition.
@@ -451,7 +452,7 @@ def run(turns, reps, cli_args, result_path, *, runner=None):
             if returncode != 0:
                 raise RuntimeError(
                     f"turn {turn['turn']} repetition {repetition} exited {returncode}: "
-                    + _redact_text(_tail(log), cli_args)
+                    + _tail(_redact_text(log, cli_args))
                 )
             try:
                 parsed = check_measurement(parse_log(log), turn)
