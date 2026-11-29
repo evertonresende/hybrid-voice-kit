@@ -1720,6 +1720,13 @@ The T23b row counts one CLI process per turn and repetition: 3 turns × 1 repeti
 
 ## T24. README state and `THIRD_PARTY.md` audit
 
+- **Status:** done, in commits `57e98b4` (the `THIRD_PARTY.md` audit), `d123d51` (the new test) and `3d6d0f9` (the `README.md`), on 2026-11-29 on the local machine (Linux x86_64, 8 CPUs, Python 3.12.3), on top of `231c20d`. They are local commits: this child does not push.
+  - **The audit.** The sources were read from the extras of `pyproject.toml` (base, `dev`, `bench`, `train`, `pipeline` and `wake`), from `colab/m2_bench.sh`, `colab/m3_train.sh` and `colab/m4_run.sh`, and from `BACKEND_FILES` of `bench.stt` and `bench.tts` plus `BACKENDS`, `VOICES` and `BACKBONES`. Every model, voice, dataset, runtime and library they name has a row with its licence and its pinned version or revision. The `PyAV` row was already in, from F-04.
+  - **`THIRD_PARTY.md`.** The openWakeWord and TFLite Runtime rows moved to *Runtimes and phonemizers*. The ONNX Runtime "Used for" cell now names sherpa-onnx (`parakeet-v3-int8`, `whisper-small-int8`), kokoro-onnx, Piper, Silero VAD and the openWakeWord ONNX path of the `wake` extra. The four GPL rows (`piper-tts`, `espeak-ng`, `phonemizer`, `espeakng-loader`) say they serve only the measurement runs (the T09 benchmark and the T23 measurement), never shipped. The audit also added the `huggingface_hub` row: `colab/m4_run.sh` imports it for `snapshot_download`; its licence is Apache-2.0, 1.33.0, read from the PyPI JSON on 2026-11-29 without downloading a model. No owner decision was added.
+  - **Red, then green.** With the new `tests/test_third_party.py` and the table before the audit, `.venv/bin/python -m pytest -q tests/test_third_party.py` gave 3 failed, 2 passed: the reds were `test_openwakeword_and_tflite_are_runtimes`, `test_onnx_runtime_names_every_user` and `test_gpl_rows_serve_the_measurement_only`. The dependency and backend-id tests were green before and after, because those rows already existed. After the `THIRD_PARTY.md` change, the same command gave 5 passed.
+  - **`README.md`.** The status line is `round 1, in progress`; the milestone table gives M0–M5 a state and a link each (`M1` links to its own repository, which is outside this one); the building blocks table lists the choices confirmed in T03; the Quick start runs the venv, the tests and the CLI with `--backends stub`; the measured table names its run and links its page; the phone runs and the real wake word stage are `not run`. The Quick start was run once on the local machine with a 1 s synthetic 16 kHz wav and the loopback fake: rc 0, `route=local`, a reply wav written. No model ran.
+  - **Checks.** Each commit ran `.venv/bin/python -m pytest -q` (870 passed, the 865 before this task plus the 5 new tests), `.venv/bin/ruff check .` (clean) and `bash -n colab/m4_run.sh` (passed).
+  - **`not run`:** the phone measurements, the real wake word stage, the mobile app and M5, as the README says.
 - **Goal:** the README claims only what ran, and every source is listed with its licence (B5).
 - **Files:**
   - `README.md`:
@@ -1733,11 +1740,11 @@ The T23b row counts one CLI process per turn and repetition: 3 turns × 1 repeti
     - the GPL rows say they serve only the measurement runs — the benchmark (T09; and T23 if the owner confirmed the T23 GPL reading) — never anything that ships (owner, 2026-11-28);
   - `tests/test_third_party.py` (new): every dependency in `pyproject.toml` (the `wake` extra too) and every backend id in the registries has a row in `THIRD_PARTY.md`.
 - **Acceptance:**
-  - [ ] Every milestone has a state, and every "done" or "partial" links to a doc or a result JSON.
-  - [ ] Every number in the README is also in a committed JSON; everything else that did not run says `not run`, the real wake word stage and the phone runs included.
-  - [ ] Every model, voice, dataset, runtime and library named in the code or in the docs has a row in `THIRD_PARTY.md`.
-  - [ ] The three `THIRD_PARTY.md` changes above are in.
-  - [ ] `.venv/bin/python -m pytest -q` is green.
+  - [x] Every milestone has a state, and every "done" or "partial" links to a doc or a result JSON. M0 links to `docs/PLAN.md`, M2 to `docs/BENCHMARKS.md`, M3 to `docs/DECISION_MODEL.md` and `decision_v0.json`, and M4 to `docs/BENCHMARKS.md` §6 and `m4-run.json`. M1 is done in its own repository, outside this one, so its evidence is that repository.
+  - [x] Every number in the README is also in a committed JSON; everything else that did not run says `not run`, the real wake word stage and the phone runs included. The measured table of the README copies the values of `docs/BENCHMARKS.md` §2, §3 and §6 and `docs/DECISION_MODEL.md` §5, each from the JSON of its run. The only other numbers are the Python version of `pyproject.toml`, the wav format and the `--seconds` timeout of the Quick start, none of them a measurement.
+  - [x] Every model, voice, dataset, runtime and library named in the code or in the docs has a row in `THIRD_PARTY.md`. The audit added the `huggingface_hub` row; `tests/test_third_party.py` pins the dependencies and the backend ids.
+  - [x] The three `THIRD_PARTY.md` changes above are in: the two rows moved to the runtimes table, the ONNX Runtime cell names every user, and the four GPL rows say measurement only.
+  - [x] `.venv/bin/python -m pytest -q` is green. 870 passed; `tests/test_third_party.py` alone passed 5.
 - **Test command:** `.venv/bin/python -m pytest -q tests/test_third_party.py`
 - **Gate:** none
 - **Depends on:** T10, T11, T17, T23c (or T23's BLOQUEIO, written as `not run`), T27
