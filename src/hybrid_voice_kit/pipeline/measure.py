@@ -68,8 +68,32 @@ PIPELINE_PACKAGES = ("torch", "transformers", "silero-vad")
 STAGE_ORDER = ("wake", "vad", "stt", "decide", "server", "tts")
 """The stage names the CLI logs, in the order they run."""
 
-_STAGE_LINE = re.compile(r"stage=(\w+) ms=([0-9]+(?:\.[0-9]+)?)")
-_ROUTE_LINE = re.compile(r"route=(\w+) total_ms=([0-9]+(?:\.[0-9]+)?)")
+LOCAL_ROUTE = "local"
+SERVER_ROUTE = "server"
+SERVER_ERROR_ROUTE = "server_error"
+STOPPED_ROUTE = "stopped"
+"""The four routes the loop logs, the same names of :mod:`hybrid_voice_kit.pipeline.core`."""
+
+_LOCAL_STAGES = ("wake", "vad", "stt", "decide", "tts")
+_SERVER_STAGES = ("wake", "vad", "stt", "decide", "server", "tts")
+
+ROUTE_STAGES = {
+    STOPPED_ROUTE: (("wake",), ("wake", "vad")),
+    LOCAL_ROUTE: (_LOCAL_STAGES,),
+    SERVER_ROUTE: (_SERVER_STAGES,),
+    SERVER_ERROR_ROUTE: (_SERVER_STAGES,),
+}
+"""Per route, the stage sequences a log of it may carry, in the CLI order.
+
+A stopped turn ended at the wake word or at the VAD and never reaches the STT;
+a ``local`` turn runs every stage but the server, and a ``server`` turn runs all
+six. ``server_error`` is a server turn whose call raised and is still timed. The
+stage names all come from :data:`STAGE_ORDER`.
+"""
+
+_STAGE_LINE = re.compile(r"stage=(\w+) ms=([0-9]+(?:\.[0-9]+)?)$")
+_ROUTE_LINE = re.compile(r"route=(\w+) total_ms=([0-9]+(?:\.[0-9]+)?)$")
+"""The two lines, anchored at the end: a prefix such as ``1.2oops`` is not ``1.2``."""
 
 _RESERVED_FLAGS = ("--backends", "--wake")
 """The two flags the loop's own measurement sets; a caller must not override them."""
@@ -82,6 +106,9 @@ def parse_log(text):
     name logged twice in one process keeps the last value, which is the one the
     turn ended with. ``route=<route> total_ms=<float>`` becomes ``route`` and
     ``total_ms``, and both stay ``None`` when the line is absent.
+
+    Both patterns are anchored at the end of the line, and the number is a plain
+    decimal, so ``ms=1.2oops`` and ``ms=1.2e3`` are not read as ``1.2``.
     """
     stages = {}
     route = None
@@ -95,6 +122,47 @@ def parse_log(text):
             route = match.group(1)
             total_ms = float(match.group(2))
     return {"stages": stages, "route": route, "total_ms": total_ms}
+
+
+def check_measurement(parsed, turn):
+    """Return ``parsed`` if it is a complete measurement of ``turn``, or raise.
+
+    A zero exit status is not a measurement. The turn needs a route line with a
+    total, the route must be one the loop logs, and its stage lines must be one
+    of the sequences :data:`ROUTE_STAGES` gives that route, in the CLI order. A
+    missing stage is a log that stopped early; an extra one, such as a ``server``
+    stage on a ``local`` turn, or a stage out of order, is a line from another
+    process. Either way the run stops instead of stamping an empty or a mixed
+    result.
+
+    The route is only compared against the routes the loop logs, never against
+    the expected one: a turn that routed another way is a result, and it is
+    reported as it came out.
+    """
+    route = parsed["route"]
+    stages = tuple(parsed["stages"])
+    if route is None or parsed["total_ms"] is None:
+        raise RuntimeError(
+            f"turn {turn['turn']}: the log has no measurement (no route/total_ms line)"
+        )
+    if route not in ROUTE_STAGES:
+        raise RuntimeError(
+            f"turn {turn['turn']}: the log has no known route, got {route!r}; "
+            f"known: {sorted(ROUTE_STAGES)}"
+        )
+    allowed = ROUTE_STAGES[route]
+    if stages not in allowed:
+        expected = " or ".join(_names(sequence) for sequence in allowed)
+        raise RuntimeError(
+            f"turn {turn['turn']}: route {route} needs the stages {expected} "
+            f"in that order, and the log measured {_names(stages)}"
+        )
+    return parsed
+
+
+def _names(stages):
+    """Return a stage sequence as ``wake, vad, ...`` for an error message."""
+    return ", ".join(stages) if stages else "(none)"
 
 
 def make_turns(voice_id, out_dir, *, threads=1, load=None):
@@ -175,6 +243,12 @@ def run(turns, reps, cli_args, result_path, *, runner=None):
     :class:`RuntimeError` that carries the tail of the log, so a failing turn
     stops the run and names the failure (plan principle 7).
 
+    A non-zero exit is not the only failure: a turn whose log has no route line,
+    no total, or not the stages its route runs is refused by
+    :func:`check_measurement`. And when no turn of the whole run reached the TTS
+    stage, the run raised instead of returning: a loop that never speaks measured
+    nothing of the loop, even though every process exited zero.
+
     The document pools the milliseconds of every repetition of a stage into its
     p50 and p95, and keeps the expected and the seen route of each repetition.
     """
@@ -187,6 +261,8 @@ def run(turns, reps, cli_args, result_path, *, runner=None):
             raise ValueError(
                 f"{flag} is set by this measurement and must not be passed in cli_args"
             )
+    if not turns:
+        raise ValueError("the run needs at least one turn")
 
     result_path = Path(result_path)
     audio_dir = result_path.parent / AUDIO_DIR
@@ -195,6 +271,7 @@ def run(turns, reps, cli_args, result_path, *, runner=None):
 
     records = []
     collected = {}
+    completed = 0
     for turn in turns:
         repetitions = []
         for repetition in range(1, reps + 1):
@@ -216,7 +293,9 @@ def run(turns, reps, cli_args, result_path, *, runner=None):
                     f"turn {turn['turn']} repetition {repetition} exited {returncode}: "
                     + _tail(log)
                 )
-            parsed = parse_log(log)
+            parsed = check_measurement(parse_log(log), turn)
+            if "tts" in parsed["stages"]:
+                completed += 1
             for name, milliseconds in parsed["stages"].items():
                 collected.setdefault(name, []).append(milliseconds)
             repetitions.append(
@@ -233,6 +312,12 @@ def run(turns, reps, cli_args, result_path, *, runner=None):
                 "expected_route": turn["expected_route"],
                 "repetitions": repetitions,
             }
+        )
+
+    if completed == 0:
+        raise RuntimeError(
+            f"no turn reached the TTS stage: the {len(turns)} turn(s) stopped before "
+            "the end of the loop, so the run measured no reply"
         )
 
     document = {

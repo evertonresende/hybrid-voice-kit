@@ -70,6 +70,12 @@ def _server_log(wake=1.0, stt=3.0, server=6.0):
     return log + "INFO route=server total_ms=21.0\n"
 
 
+def _stopped_log(with_vad=True):
+    log = _stage_log(wake=1.0, vad=2.0) if with_vad else _stage_log(wake=1.0)
+    total = 3.0 if with_vad else 1.0
+    return log + f"INFO route=stopped total_ms={total}\n"
+
+
 def _turns(out_dir):
     return measure.make_turns(
         "kokoro-pt-pf_dora", out_dir, load=lambda *a, **k: StubVoice()
@@ -104,6 +110,40 @@ def test_the_parser_ignores_lines_without_a_stage_or_a_route():
     assert parsed["stages"] == {"wake": 0.5}
     assert parsed["route"] is None
     assert parsed["total_ms"] is None
+
+
+@pytest.mark.parametrize("value", ["1.2e3", "1.2oops", ".5", "1.", "+1.2", "1,2"])
+def test_the_parser_reads_only_a_plain_decimal_and_never_a_prefix(value):
+    """``stage=wake ms=1.2oops`` is not the measurement ``1.2``."""
+    parsed = measure.parse_log(
+        f"INFO stage=wake ms={value}\nINFO route=local total_ms={value}\n"
+    )
+
+    assert parsed["stages"] == {}
+    assert parsed["route"] is None
+    assert parsed["total_ms"] is None
+
+
+def test_a_prefixed_log_line_still_matches_at_the_end_of_the_line():
+    parsed = measure.parse_log(
+        "a) INFO stage=wake ms=1.5\n"
+        "b) INFO route=local total_ms=2.5\n"
+    )
+
+    assert parsed["stages"] == {"wake": 1.5}
+    assert parsed["route"] == "local"
+    assert parsed["total_ms"] == 2.5
+
+
+def test_a_stage_line_with_a_trailing_field_is_not_read():
+    parsed = measure.parse_log(
+        "INFO stage=wake ms=1.5 note=x\n"
+        "INFO stage=vad ms=2.5\n"
+        "INFO route=local total_ms=3.5 extra\n"
+    )
+
+    assert parsed["stages"] == {"vad": 2.5}
+    assert parsed["route"] is None
 
 
 def test_make_turns_writes_the_silence_speech_silence_wav_of_each_text(tmp_path):
@@ -225,6 +265,149 @@ def test_run_stops_when_the_cli_fails(tmp_path):
         measure.run(turns, 1, ["--stt", "x"], tmp_path / "m4-run.json", runner=runner)
 
 
+def test_run_refuses_a_zero_exit_without_any_measurement(tmp_path):
+    """Exit status 0 with no stage and no route line measured nothing."""
+    turns = [{"turn": 1, "text": "a", "expected_route": "local", "path": "t1.wav"}]
+    runner = _logs([(0, "INFO the process ran\n")])
+
+    with pytest.raises(RuntimeError, match="no measurement"):
+        measure.run(turns, 1, ["--stt", "x"], tmp_path / "m4-run.json", runner=runner)
+    assert not (tmp_path / "m4-run.json").exists()
+
+
+def test_run_refuses_a_turn_without_a_route_line(tmp_path):
+    turns = [{"turn": 1, "text": "a", "expected_route": "local", "path": "t1.wav"}]
+    log = _stage_log(wake=1.0, vad=2.0, stt=3.0, decide=4.0, tts=5.0)
+
+    with pytest.raises(RuntimeError, match="route"):
+        measure.run(turns, 1, ["--stt", "x"], tmp_path / "m4-run.json", runner=_logs([(0, log)]))
+
+
+def test_run_refuses_a_local_turn_without_the_tts_stage(tmp_path):
+    turns = [{"turn": 1, "text": "a", "expected_route": "local", "path": "t1.wav"}]
+    log = _stage_log(wake=1.0, vad=2.0, stt=3.0, decide=4.0) + "INFO route=local total_ms=10.0\n"
+
+    with pytest.raises(RuntimeError, match="tts"):
+        measure.run(turns, 1, ["--stt", "x"], tmp_path / "m4-run.json", runner=_logs([(0, log)]))
+
+
+def test_run_refuses_a_server_turn_without_the_server_stage(tmp_path):
+    turns = [{"turn": 1, "text": "a", "expected_route": "server", "path": "t1.wav"}]
+    log = _stage_log(wake=1.0, vad=2.0, stt=3.0, decide=4.0, tts=5.0) + (
+        "INFO route=server total_ms=15.0\n"
+    )
+
+    with pytest.raises(RuntimeError, match="server"):
+        measure.run(turns, 1, ["--stt", "x"], tmp_path / "m4-run.json", runner=_logs([(0, log)]))
+
+
+def test_run_refuses_server_error_without_the_server_stage(tmp_path):
+    """``server_error`` is a server route: the stage ran and raised, so it is timed."""
+    turns = [{"turn": 1, "text": "a", "expected_route": "server", "path": "t1.wav"}]
+    log = _stage_log(wake=1.0, vad=2.0, stt=3.0, decide=4.0, tts=5.0) + (
+        "INFO route=server_error total_ms=15.0\n"
+    )
+
+    with pytest.raises(RuntimeError, match="server"):
+        measure.run(turns, 1, ["--stt", "x"], tmp_path / "m4-run.json", runner=_logs([(0, log)]))
+
+
+def test_run_refuses_a_stage_the_route_never_runs(tmp_path):
+    """A ``local`` turn never calls the server, so a ``server`` stage is bogus."""
+    turns = [{"turn": 1, "text": "a", "expected_route": "local", "path": "t1.wav"}]
+    log = _stage_log(wake=1.0, vad=2.0, stt=3.0, decide=4.0, server=6.0, tts=5.0) + (
+        "INFO route=local total_ms=21.0\n"
+    )
+
+    with pytest.raises(RuntimeError, match="route local needs the stages"):
+        measure.run(turns, 1, ["--stt", "x"], tmp_path / "m4-run.json", runner=_logs([(0, log)]))
+
+
+def test_run_refuses_a_stopped_turn_that_logs_a_stage_past_the_vad(tmp_path):
+    turns = [{"turn": 1, "text": "a", "expected_route": "local", "path": "t1.wav"}]
+    log = _stage_log(wake=1.0, vad=2.0, stt=3.0) + "INFO route=stopped total_ms=6.0\n"
+
+    with pytest.raises(RuntimeError, match="stopped"):
+        measure.run(turns, 1, ["--stt", "x"], tmp_path / "m4-run.json", runner=_logs([(0, log)]))
+
+
+def test_run_accepts_a_complete_stopped_turn_beside_a_completed_one(tmp_path):
+    """A wake word that does not fire is a valid turn; it just stops early."""
+    turns = [
+        {"turn": 1, "text": "a", "expected_route": "local", "path": "t1.wav"},
+        {"turn": 2, "text": "b", "expected_route": "local", "path": "t2.wav"},
+    ]
+    runner = _logs([(0, _stopped_log(False)), (0, _local_log())])
+
+    document = measure.run(turns, 1, ["--stt", "x"], tmp_path / "m4-run.json", runner=runner)
+
+    stopped, completed = document["turns"]
+    assert stopped["repetitions"][0]["route"] == "stopped"
+    assert stopped["repetitions"][0]["total_ms"] == 1.0
+    assert completed["repetitions"][0]["route"] == "local"
+    assert document["stages"]["wake"]["n"] == 2
+    assert document["stages"]["tts"]["n"] == 1
+
+
+def test_run_refuses_stages_out_of_the_cli_order(tmp_path):
+    turns = [{"turn": 1, "text": "a", "expected_route": "local", "path": "t1.wav"}]
+    log = (
+        "INFO stage=wake ms=1.0\n"
+        "INFO stage=stt ms=3.0\n"
+        "INFO stage=vad ms=2.0\n"
+        "INFO stage=decide ms=4.0\n"
+        "INFO stage=tts ms=5.0\n"
+        "INFO route=local total_ms=15.0\n"
+    )
+
+    with pytest.raises(RuntimeError, match="in that order"):
+        measure.run(turns, 1, ["--stt", "x"], tmp_path / "m4-run.json", runner=_logs([(0, log)]))
+
+
+
+def test_run_keeps_a_valid_route_other_than_the_expected_one(tmp_path):
+    """The stop and the server error are valid routes, reported as they came out."""
+    turns = [
+        {"turn": 1, "text": "a", "expected_route": "server", "path": "t1.wav"},
+        {"turn": 2, "text": "b", "expected_route": "server", "path": "t2.wav"},
+    ]
+    server_error = _stage_log(wake=1.0, vad=2.0, stt=3.0, decide=4.0, server=6.0, tts=5.0) + (
+        "INFO route=server_error total_ms=21.0\n"
+    )
+    runner = _logs([(0, _stopped_log()), (0, server_error)])
+
+    document = measure.run(turns, 1, ["--stt", "x"], tmp_path / "m4-run.json", runner=runner)
+
+    assert [turn["repetitions"][0]["route"] for turn in document["turns"]] == [
+        "stopped",
+        "server_error",
+    ]
+
+
+def test_run_fails_when_no_turn_completes_the_pipeline(tmp_path):
+    """Every turn stopping at the wake word measures the loop's start, not the loop."""
+    turns = [
+        {"turn": 1, "text": "a", "expected_route": "local", "path": "t1.wav"},
+        {"turn": 2, "text": "b", "expected_route": "server", "path": "t2.wav"},
+    ]
+    runner = _logs([(0, _stopped_log(False))] * 2)
+
+    with pytest.raises(RuntimeError, match="no turn reached the TTS stage"):
+        measure.run(turns, 1, ["--stt", "x"], tmp_path / "m4-run.json", runner=runner)
+
+
+def test_run_accepts_one_turn_that_completes_the_pipeline(tmp_path):
+    turns = [
+        {"turn": 1, "text": "a", "expected_route": "local", "path": "t1.wav"},
+        {"turn": 2, "text": "b", "expected_route": "server", "path": "t2.wav"},
+    ]
+    runner = _logs([(0, _stopped_log(False)), (0, _local_log())])
+
+    document = measure.run(turns, 1, ["--stt", "x"], tmp_path / "m4-run.json", runner=runner)
+
+    assert document["stages"]["tts"]["n"] == 1
+
+
 def test_the_document_has_every_field_and_the_run_record(tmp_path):
     turns = [{"turn": 1, "text": "a", "expected_route": "local", "path": "t1.wav"}]
 
@@ -250,6 +433,21 @@ def test_the_document_has_every_field_and_the_run_record(tmp_path):
     }
     written = json.loads((tmp_path / "m4-run.json").read_text(encoding="utf-8"))
     assert written == document
+
+
+def test_the_written_json_keeps_the_total_of_every_completed_turn(tmp_path):
+    turns = [
+        {"turn": 1, "text": "a", "expected_route": "local", "path": "t1.wav"},
+        {"turn": 2, "text": "b", "expected_route": "server", "path": "t2.wav"},
+    ]
+    runner = _logs([(0, _local_log()), (0, _server_log())])
+
+    measure.run(turns, 1, ["--stt", "x"], tmp_path / "m4-run.json", runner=runner)
+
+    written = json.loads((tmp_path / "m4-run.json").read_text(encoding="utf-8"))
+    totals = [turn["repetitions"][0]["total_ms"] for turn in written["turns"]]
+    assert totals == [15.0, 21.0]
+    assert None not in totals
 
 
 def test_run_packages_names_the_backends_and_the_decision_stack():
