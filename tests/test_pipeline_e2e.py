@@ -491,10 +491,12 @@ def _tunnel_to_a_host_with_a_control_character():
 
     ``http.client`` checks the tunnel host once the connection to the proxy is
     open, so the proxy must accept it, and raises ``ValueError("Tunnel host
-    can't contain control characters %r")`` with the host. That check is in
-    3.11.18, 3.12.3 and 3.13.18, not in 3.11.14 nor 3.13.9, where the proxy
-    closes the connection instead: the message of the ``LlmError`` is not fixed
-    here, only its class.
+    can't contain control characters %r")`` with the host. By their source, that
+    check is in 3.11.18 and 3.13.18, the versions of the CI, and in a
+    distribution build of 3.12.3, but not in 3.11.14, 3.13.9 nor the upstream
+    3.12.3. Without it the request goes on to the proxy, which closes the
+    connection, and the ``LlmError`` has another message (not run), so only its
+    class is fixed here.
     """
     with _ClosingProxy() as proxy:
         variables = {"https_proxy": f"http://127.0.0.1:{proxy.server_address[1]}"}

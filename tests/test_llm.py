@@ -337,6 +337,9 @@ PROXY_MARKERS = ("usuario-sintetico", "senha-sintetica", "proxy-sintetico")
 LONG_LABEL = "a" * 64
 """A host label one character over the 63 that the IDNA codec accepts."""
 
+OTHER_FAILURE = "the request to the text server failed"
+"""The start of the message for an exception that no other clause names."""
+
 
 class _RaisingOpener:
     """An opener whose ``open`` raises ``error``, for a class no other clause catches."""
@@ -353,17 +356,24 @@ def _proxy_with_no_authority(monkeypatch):
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
         port = probe.getsockname()[1]
-    return f"http://127.0.0.1:{port}/v1", PROXY_MARKERS, "ValueError"
+    return f"http://127.0.0.1:{port}/v1", PROXY_MARKERS, (f"{OTHER_FAILURE} (ValueError)",)
 
 
 def _host_label_too_long(monkeypatch):
-    return f"http://{LONG_LABEL}.invalid/v1", (LONG_LABEL,), "UnicodeError"
+    """The IDNA codec refuses the label before any DNS query.
+
+    By the source of ``encodings/idna.py``, it raises ``UnicodeError`` up to 3.12
+    and, from 3.13, ``UnicodeEncodeError`` with the label as its ``object``, which
+    the clause of the encoding error answers.
+    """
+    messages = (f"{OTHER_FAILURE} (UnicodeError)", "the request could not be encoded")
+    return f"http://{LONG_LABEL}.invalid/v1", (LONG_LABEL,), messages
 
 
 def _an_exception_of_no_other_class(monkeypatch):
     error = TypeError(f"{URL_MARKER} {SECRET}")
     monkeypatch.setattr(llm, "_opener", lambda: _RaisingOpener(error))
-    return "http://127.0.0.1:1/v1", (URL_MARKER, SECRET), "TypeError"
+    return "http://127.0.0.1:1/v1", (URL_MARKER, SECRET), (f"{OTHER_FAILURE} (TypeError)",)
 
 
 HTTP_STACK_ERRORS = {
@@ -373,7 +383,7 @@ HTTP_STACK_ERRORS = {
 }
 """Exceptions that no clause for a known failure catches: a ``ValueError``, a
 ``UnicodeError`` and a class that is neither, so that a clause for ``ValueError``
-alone would not pass. Each case returns the URL, the markers and the class name."""
+alone would not pass. Each case returns the URL, the markers and the messages it accepts."""
 
 
 @pytest.mark.parametrize("arrange", HTTP_STACK_ERRORS.values(), ids=HTTP_STACK_ERRORS.keys())
@@ -381,12 +391,12 @@ def test_any_other_exception_of_the_request_leaves_as_an_llm_error_with_its_clas
     no_key, arrange
 ):
     """Nothing of the exception leaves the client: not its message, cause nor context."""
-    base_url, markers, name = arrange(no_key)
+    base_url, markers, messages = arrange(no_key)
 
     with pytest.raises(llm.LlmError) as info:
         llm.chat_completion(TRANSCRIPT, base_url=base_url, model=MODEL)
 
-    assert str(info.value) == f"the request to the text server failed ({name})"
+    assert str(info.value) in messages
     assert info.value.status is None
     assert info.value.__cause__ is None
     assert info.value.__context__ is None
