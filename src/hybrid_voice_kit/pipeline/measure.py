@@ -30,6 +30,7 @@ import logging
 import os
 import re
 import shlex
+import signal
 import subprocess
 import sys
 from functools import partial
@@ -591,6 +592,13 @@ def _run_cli(argv):
     only when this script started the loopback fake, because that fake keeps the
     headers it receives in memory.
 
+    A SIGTERM to this process ends the child too: :func:`_stop_on_signal` turns
+    it into :class:`SystemExit`, and while :func:`subprocess.run` waits for the
+    CLI in ``communicate``, it kills and reaps the CLI on any exception before
+    re-raising it, so this process exits after its CLI. A SIGTERM in the
+    instant between the fork of the CLI and that wait is not covered: the CLI
+    is then not killed.
+
     The child's own output is scrubbed of the server URL before it is returned:
     the CLI prints the message of the error it catches, and a URL the parser
     refuses used to carry its host there. :func:`_redact_text` removes every
@@ -667,5 +675,20 @@ def _tail(text, lines=5):
     return " | ".join(entries[-lines:]) or "(no output)"
 
 
+def _stop_on_signal(signum, _frame):
+    """Raise :class:`SystemExit` with ``128 + signum`` for the signal received.
+
+    The default action of SIGTERM ends this process at once, and the CLI of the
+    turn then runs on with no parent to wait for it. Raised as an exception
+    while :func:`subprocess.run` waits for a CLI, it makes that call kill and
+    reap the CLI first. The process then exits with 143, the status the shell
+    reports for SIGTERM.
+    """
+    raise SystemExit(128 + signum)
+
+
 if __name__ == "__main__":
+    # Only the process entry installs the handler: the tests call main()
+    # in-process, and the test runner's own SIGTERM handling stays as it is.
+    signal.signal(signal.SIGTERM, _stop_on_signal)
     main()

@@ -1,9 +1,12 @@
 import contextlib
+import errno
+import json
 import os
 import re
 import shutil
 import signal
 import subprocess
+import sys
 import time
 import tomllib
 from pathlib import Path
@@ -1302,9 +1305,9 @@ def _wait_dead(pid, timeout=10.0):
 
 
 @contextlib.contextmanager
-def _running_m4(repo, bin_dir, argv, stub):
+def _running_m4(repo, bin_dir, argv, stub, text=INTERRUPT_STUB):
     """Start the script with an interrupting stub, and yield its ``Popen``."""
-    stub.write_text(INTERRUPT_STUB, encoding="utf-8")
+    stub.write_text(text, encoding="utf-8")
     stub.chmod(0o755)
     ready = repo / "out" / "server-url"
     ready.parent.mkdir(parents=True, exist_ok=True)
@@ -1312,6 +1315,7 @@ def _running_m4(repo, bin_dir, argv, stub):
     env = dict(os.environ)
     env["PATH"] = f"{bin_dir}{os.pathsep}{env.get('PATH', '')}"
     env["STUB_LOG"] = str(repo / "stub.log")
+    env["REAL_PYTHON"] = sys.executable
     env.pop("THREADS", None)
     process = subprocess.Popen(
         [BASH, str(repo / "colab" / "m4_run.sh"), *argv],
@@ -1357,6 +1361,132 @@ def test_m4_run_reports_an_interrupted_measurement_as_a_cancellation(
     assert process.returncode == status, (
         f"{signal_name} during {subcommand} exited {process.returncode}: {stderr}"
     )
+
+
+CANCEL_STUB = """#!/bin/sh
+name=${0##*/}
+if [ "$name" = python ]; then
+  case " $* " in
+    *" tests/fake_llm.py "*)
+      echo $$ > "$STUB_LOG.server.pid"
+      prev=""
+      for arg in "$@"; do
+        if [ "$prev" = "--ready-file" ]; then
+          printf 'http://127.0.0.1:9999\\n' > "$arg"
+        fi
+        prev="$arg"
+      done
+      while :; do sleep 0.2; done
+      ;;
+    *" hybrid_voice_kit.pipeline.measure "*)
+      echo $$ > "$STUB_LOG.measure.pid"
+      exec "$REAL_PYTHON" "$@"
+      ;;
+  esac
+fi
+exit 0
+"""
+"""The fake server of INTERRUPT_STUB, and the real ``measure`` in place of its stub.
+
+``exec`` keeps the pid, so the pid file names the measurement process itself.
+"""
+
+
+def _cli_child(parent, timeout=30.0):
+    """Wait until ``parent`` runs the loop's CLI as a child, and return its pid.
+
+    The child is found in ``/proc`` by its parent pid and its command line, so
+    the test waits on the process and not on a fixed delay.
+    """
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if not _alive(parent):
+            raise AssertionError(f"process {parent} ended before it started the CLI")
+        for entry in Path("/proc").iterdir():
+            if not entry.name.isdigit():
+                continue
+            try:
+                stat = (entry / "stat").read_text(encoding="utf-8")
+                words = (entry / "cmdline").read_bytes().split(b"\0")
+            except OSError:
+                continue
+            if int(stat.rsplit(")", 1)[1].split()[1]) == parent and (
+                b"hybrid_voice_kit.pipeline" in words
+            ):
+                return int(entry.name)
+        time.sleep(0.05)
+    raise AssertionError(f"process {parent} never started the CLI")
+
+
+def _fifo_writer(path, timeout=30.0):
+    """Return a write fd of the FIFO ``path`` once a process holds it for reading.
+
+    ``O_NONBLOCK`` makes the open fail with ``ENXIO`` until the CLI has opened
+    the FIFO, which it does only after its imports, so by then its parent waits
+    for it in ``communicate``. The caller writes nothing and closes the fd only
+    in its ``finally``, so the CLI stays blocked in its read until a signal
+    stops it.
+    """
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        try:
+            return os.open(path, os.O_WRONLY | os.O_NONBLOCK)
+        except OSError as error:
+            if error.errno != errno.ENXIO:
+                raise
+        time.sleep(0.05)
+    raise AssertionError(f"no process opened {path} for reading")
+
+
+@pytest.mark.skipif(BASH is None, reason="bash is not installed")
+@pytest.mark.skipif(not Path("/proc/self/stat").is_file(), reason="needs /proc")
+@pytest.mark.parametrize("subcommand", ["smoke", "full"])
+@pytest.mark.parametrize("signal_name,status", [("SIGINT", 130), ("SIGTERM", 143)])
+def test_m4_run_cancellation_ends_the_measurement_its_cli_and_the_server(
+    m4_clone, subcommand, signal_name, status
+):
+    """A signal to the script ends all three processes before the script exits.
+
+    The measurement is the real ``measure`` module and its child is the real
+    CLI, whose turn is a FIFO: the CLI blocks reading the wav, with no model,
+    until something stops it. The signal goes out only once the CLI holds the
+    FIFO open. Each pid is checked right after the script
+    returns, with no grace period, because the script must have waited for all
+    three.
+    """
+    repo, bin_dir = m4_clone
+    turns_dir = repo / "out" / "turns"
+    fifo = turns_dir / "turn-1.wav"
+    os.mkfifo(fifo)
+    turn = {"turn": 1, "text": "a", "expected_route": "local", "path": "out/turns/turn-1.wav"}
+    (turns_dir / "turns.json").write_text(json.dumps([turn]), encoding="utf-8")
+    argv = [subcommand, "--stt", M4_STT, "--tts", M4_TTS]
+    cli_pid = None
+    writer = None
+    try:
+        with _running_m4(repo, bin_dir, argv, bin_dir / "python", CANCEL_STUB) as process:
+            measure_pid = _wait_for(repo / "stub.log.measure.pid")
+            server_pid = _wait_for(repo / "stub.log.server.pid")
+            cli_pid = _cli_child(measure_pid)
+            writer = _fifo_writer(fifo)
+            process.send_signal(getattr(signal, signal_name))
+            try:
+                _stdout, stderr = process.communicate(timeout=30)
+            except subprocess.TimeoutExpired:
+                raise AssertionError("the script did not end after the signal") from None
+
+            assert process.returncode == status, stderr
+            assert not _alive(measure_pid), "the measurement outlived the script"
+            assert not _alive(cli_pid), "the CLI of the measurement outlived the script"
+            assert not _alive(server_pid), "the fake text server outlived the script"
+    finally:
+        # A CLI that outlived the script would block on the FIFO forever.
+        if cli_pid is not None and _alive(cli_pid):
+            with contextlib.suppress(ProcessLookupError):
+                os.kill(cli_pid, signal.SIGKILL)
+        # Closed only here, after every check: an EOF would end the CLI on its own.
+        if writer is not None:
+            os.close(writer)
 
 
 @pytest.mark.skipif(BASH is None, reason="bash is not installed")
