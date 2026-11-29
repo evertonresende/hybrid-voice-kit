@@ -60,6 +60,11 @@ def _text(path):
     return path.read_text(encoding="utf-8")
 
 
+def _is_comment(line):
+    """Return True for a shell comment, the lines bash would not run."""
+    return line.strip().startswith("#")
+
+
 def _joined(path):
     """Return the script with its line continuations folded into one line."""
     return re.sub(r"\\\n\s*", " ", _text(path))
@@ -1065,12 +1070,16 @@ def test_m4_run_setup_installs_the_three_extras_and_uninstalls_the_stale_torch(m
 
 @pytest.mark.skipif(BASH is None, reason="bash is not installed")
 def test_the_t23b_cell_records_every_installed_package_between_setup_and_smoke():
-    """T23b's hand-over needs the versions it ran, and the cell is where T08b has it."""
+    """T23b's hand-over needs the versions it ran, and the cell is where T08b has it.
+
+    Only the lines bash would run count: a commented command is not a command,
+    so it does not satisfy this test.
+    """
     plan = (ROOT / "docs" / "PLAN.md").read_text(encoding="utf-8")
     section = plan[plan.index("### T23b."):plan.index("### T23c.")]
     cell = section[section.index("```bash"):section.index("```\n\n", section.index("```bash"))]
 
-    lines = cell.splitlines()
+    lines = [line.strip() for line in cell.splitlines() if not _is_comment(line)]
     freeze = [line for line in lines if "pip list --format=freeze" in line]
     assert len(freeze) == 1, cell
     index = lines.index(freeze[0])
