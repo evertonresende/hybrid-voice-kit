@@ -69,6 +69,7 @@ def test_every_result_file_carries_the_same_machine(results):
 
 def test_the_doc_holds_the_rendered_blocks_of_the_committed_json(results):
     stt, tts = results
+    m4 = report.load_m4(RESULTS)
     doc = DOC_PATH.read_text(encoding="utf-8")
 
     for begin, end, block in (
@@ -76,6 +77,7 @@ def test_the_doc_holds_the_rendered_blocks_of_the_committed_json(results):
         (report.STT_BEGIN, report.STT_END, report.stt_block(stt)),
         (report.TTS_BEGIN, report.TTS_END, report.tts_block(tts)),
         (report.LIMITS_BEGIN, report.LIMITS_END, report.limits_block(stt, tts)),
+        (report.PIPELINE_BEGIN, report.PIPELINE_END, report.m4_block(m4)),
     ):
         assert _block(doc, begin, end) == block
 
@@ -523,3 +525,84 @@ def test_fixture_tables_carry_the_same_machine_and_run_rows(tmp_path):
     assert "| `stt-whisper-small-ct2.json` | `stt` | 2026-11-29T00:00:00Z |" in run_table
     assert "| `tts-piper-pt-cadu.json` | `score` | 2026-11-29T00:00:00Z |" in run_table
     assert "fake 1.0" in run_table
+
+
+def _m4_document():
+    """A small M4 document: two stages, two turns, a route per repetition."""
+    return {
+        "wake": "stub",
+        "reps": 2,
+        "stages": {
+            "wake": {"n": 4, "p50_ms": 1.0, "p95_ms": 1.0},
+            "stt": {"n": 4, "p50_ms": 2.0, "p95_ms": 2.9},
+        },
+        "turns": [
+            {
+                "turn": 1,
+                "text": "coloca um timer",
+                "expected_route": "local",
+                "repetitions": [
+                    {"rep": 1, "route": "local", "total_ms": 15.0},
+                    {"rep": 2, "route": "local", "total_ms": 15.0},
+                ],
+            },
+            {
+                "turn": 2,
+                "text": "qual é a previsão",
+                "expected_route": "server",
+                "repetitions": [
+                    {"rep": 1, "route": "server", "total_ms": 21.0},
+                    {"rep": 2, "route": "local", "total_ms": 15.0},
+                ],
+            },
+        ],
+        "run": _run(),
+    }
+
+
+def test_the_m4_block_is_not_run_without_the_result():
+    block = report.m4_block(None)
+
+    assert report.PIPELINE_BEGIN in block
+    assert report.PIPELINE_END in block
+    assert block.count("not run") >= 3
+    assert "The pipeline has not been measured" in block
+
+
+def test_the_m4_stage_table_reads_each_stage_of_the_document():
+    table = report.m4_stage_table(_m4_document())
+
+    assert "| `wake` | 1 | 1 | 4 |" in table
+    assert "| `stt` | 2 | 2.9 | 4 |" in table
+    assert "| `decide`" not in table
+
+
+def test_the_m4_turns_table_reports_each_seen_route():
+    table = report.m4_turns_table(_m4_document())
+
+    assert "| 1 | coloca um timer | `local` | `local`, `local` | 2 |" in table
+    assert "| 2 | qual é a previsão | `server` | `server`, `local` | 2 |" in table
+
+
+def test_the_m4_note_names_the_stub_wake_word():
+    note = report.m4_note(_m4_document())
+
+    assert "`stub`" in note
+    assert "real wake" in note
+    assert "not run" in note
+
+
+def test_m4_is_loaded_from_the_committed_result_or_none(tmp_path):
+    assert report.load_m4(tmp_path) is None
+
+    (tmp_path / report.M4_FILE).write_text(json.dumps(_m4_document()), encoding="utf-8")
+    assert report.load_m4(tmp_path)["wake"] == "stub"
+
+
+def test_a_truncated_m4_result_is_rejected(tmp_path):
+    document = _m4_document()
+    del document["stages"]
+    (tmp_path / report.M4_FILE).write_text(json.dumps(document), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="stages"):
+        report.load_m4(tmp_path)

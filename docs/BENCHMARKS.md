@@ -195,7 +195,27 @@ to measure them on 2 phones is in
 
 ## 6. Pipeline (M4)
 
-not run. The reference pipeline is built in T18 to T23.
+The reference loop — wake word → VAD → STT → decision → local action or text
+server → TTS — runs one turn per process with `--backends real`. The input turns
+are synthesized with a benchmark voice, because no recording of a person may be
+used, and the loop runs with the stub wake word (D2 option 2): the real wake word
+stage is `not run`. The three fixed texts and their expected routes are in
+`hybrid_voice_kit.pipeline.measure`. This section is rendered by
+`bench/report.py` from the committed `m4-run.json`.
+
+<!-- pipeline:begin -->
+
+| Stage | p50 ms | p95 ms | Repetitions |
+|---|---|---|---|
+| not run | not run | not run | not run |
+
+| Turn | Text | Expected route | Routes seen | Repetitions |
+|---|---|---|---|---|
+| not run | not run | not run | not run | not run |
+
+- The pipeline has not been measured: M4 (`m4-run.json`) is `not run`. The reference loop is built in T18 to T23.
+
+<!-- pipeline:end -->
 
 ## 7. Limits
 

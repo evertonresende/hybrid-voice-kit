@@ -16,7 +16,9 @@ section, between markers:
 * :data:`TTS_BEGIN`/:data:`TTS_END`: the text-to-speech results;
 * :data:`LIMITS_BEGIN`/:data:`LIMITS_END`: the limits, including the 29.5 s cut
   of ``whisper-small-int8`` and, per voice, the three modes of the reference
-  ASR call of F-03.
+  ASR call of F-03;
+* :data:`PIPELINE_BEGIN`/:data:`PIPELINE_END`: the M4 pipeline results, from
+  ``benchmarks/results/m4-run.json`` when it exists, and ``not run`` before then.
 
 The model files and their sizes are pinned by ``THIRD_PARTY.md`` (T03 and T27)
 and are not in the result JSON, so they are constants here; a test checks that
@@ -49,9 +51,19 @@ TTS_BEGIN = "<!-- tts:begin -->"
 TTS_END = "<!-- tts:end -->"
 LIMITS_BEGIN = "<!-- limits:begin -->"
 LIMITS_END = "<!-- limits:end -->"
+PIPELINE_BEGIN = "<!-- pipeline:begin -->"
+PIPELINE_END = "<!-- pipeline:end -->"
 
 NO_RUN = "not run"
 NOT_MEASURED = "not measured"
+
+M4_FILE = "m4-run.json"
+"""The M4 result written by T23b and committed by T23c."""
+
+M4_REQUIRED = ("wake", "reps", "stages", "turns", "run")
+
+STAGE_ORDER = ("wake", "vad", "stt", "decide", "server", "tts")
+"""The stage names the loop logs, in the order they run."""
 
 CUT_S = 29.5
 """The recognizer input cut of ``whisper-small-int8``, in seconds (T27)."""
@@ -103,9 +115,24 @@ def load_results(results_dir=DEFAULT_RESULTS_DIR):
     return stt, tts
 
 
-def render(stt, tts):
+def load_m4(results_dir=DEFAULT_RESULTS_DIR):
+    """Return the M4 result document, or ``None`` when it has not run.
+
+    The pipeline section is ``not run`` until T23b writes and T23c commits
+    ``m4-run.json``; a present file is checked for the keys the tables read, so
+    a truncated one fails here and not inside a table.
+    """
+    path = Path(results_dir) / M4_FILE
+    if not path.is_file():
+        return None
+    return _load(path, M4_REQUIRED)
+
+
+def render(stt, tts, m4=None):
     """Return every rendered block, in page order, separated by blank lines."""
-    return "\n\n".join([run_block(stt, tts), stt_block(stt), tts_block(tts), limits_block(stt, tts)])
+    return "\n\n".join(
+        [run_block(stt, tts), stt_block(stt), tts_block(tts), limits_block(stt, tts), m4_block(m4)]
+    )
 
 
 def run_block(stt, tts):
@@ -150,6 +177,82 @@ def limits_block(stt, tts):
             LIMITS_END,
         ]
     )
+
+
+def m4_block(m4):
+    """Return the pipeline block of the M4 run, markers included."""
+    return "\n\n".join(
+        [PIPELINE_BEGIN, m4_stage_table(m4), m4_turns_table(m4), m4_note(m4), PIPELINE_END]
+    )
+
+
+def m4_stage_table(m4):
+    """Return the per-stage latency table of the M4 run, or ``not run``."""
+    if m4 is None:
+        return (
+            "| Stage | p50 ms | p95 ms | Repetitions |\n"
+            "|---|---|---|---|\n"
+            f"| {NO_RUN} | {NO_RUN} | {NO_RUN} | {NO_RUN} |"
+        )
+    lines = ["| Stage | p50 ms | p95 ms | Repetitions |", "|---|---|---|---|"]
+    for name in _m4_stage_order(m4):
+        summary = m4["stages"][name]
+        lines.append(
+            f"| `{name}` | {_num(summary['p50_ms'])} | {_num(summary['p95_ms'])} "
+            f"| {summary['n']} |"
+        )
+    if len(lines) == 2:
+        lines.append(f"| {NO_RUN} | {NO_RUN} | {NO_RUN} | {NO_RUN} |")
+    return "\n".join(lines)
+
+
+def m4_turns_table(m4):
+    """Return the per-turn table of the M4 run: the expected and the seen route."""
+    header = (
+        "| Turn | Text | Expected route | Routes seen | Repetitions |"
+    )
+    if m4 is None:
+        return f"{header}\n|---|---|---|---|---|\n| {NO_RUN} | {NO_RUN} | {NO_RUN} | {NO_RUN} | {NO_RUN} |"
+    lines = [header, "|---|---|---|---|---|"]
+    for turn in m4["turns"]:
+        routes = [repetition["route"] for repetition in turn["repetitions"]]
+        seen = ", ".join("none" if route is None else f"`{route}`" for route in routes)
+        lines.append(
+            f"| {turn['turn']} | {_cell_text(turn['text'])} | `{turn['expected_route']}` "
+            f"| {seen} | {len(turn['repetitions'])} |"
+        )
+    return "\n".join(lines)
+
+
+def m4_note(m4):
+    """Return the bullet that names the stub wake word and the machine of the run."""
+    if m4 is None:
+        return (
+            "- The pipeline has not been measured: M4 (`m4-run.json`) is `not run`. "
+            "The reference loop is built in T18 to T23."
+        )
+    run = m4["run"]
+    gpu = f"`{run['gpu']}`" if run["gpu"] else NO_RUN
+    return (
+        f"- The M4 numbers come from the run of `m4-run.json`, stamped "
+        f"`{run['git_sha']}` at `{run['utc']}`, on `{run['cpu']}` with {gpu}. "
+        f"The wake word is the stub (`{m4['wake']}`, D2 option 2); the real wake "
+        "word stage is `not run`. Each stage is the CLI's own `stage=<name> ms=<float>` "
+        "line, pooled over every repetition of every turn; the route is the CLI's "
+        "`route=` line, reported as it came out."
+    )
+
+
+def _m4_stage_order(m4):
+    """Return the stages in the CLI order, then any other the run logged."""
+    known = [name for name in STAGE_ORDER if name in m4["stages"]]
+    extra = [name for name in m4["stages"] if name not in known]
+    return known + extra
+
+
+def _cell_text(text):
+    """Return ``text`` as one table cell: pipes escaped, newlines flattened."""
+    return " ".join(str(text).splitlines()).replace("|", "\\|")
 
 
 def sample_note(stt, tts):
@@ -442,7 +545,7 @@ def main(argv=None):
     )
     args = parser.parse_args(argv)
     stt, tts = load_results(args.results_dir)
-    print(render(stt, tts))
+    print(render(stt, tts, load_m4(args.results_dir)))
 
 
 def _load(path, required):
