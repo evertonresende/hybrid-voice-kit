@@ -1,9 +1,11 @@
 """Tests of the OpenAI-compatible text client and its loopback fake server."""
 
+import http.client
 import logging
 import socket
 import time
 import traceback
+import urllib.error
 from pathlib import Path
 
 import pytest
@@ -417,6 +419,135 @@ def test_any_other_exception_of_the_request_leaves_as_an_llm_error_with_its_clas
     assert info.value.__cause__ is None
     assert info.value.__context__ is None
     for marker in markers:
+        assert _leaks(info.value, marker) == []
+
+
+CALLER_MARKER = "marcador-sintetico-do-chamador"
+"""A synthetic value in the exception a caller is handling when it calls the client."""
+
+STACK_MESSAGE = f"{URL_MARKER} {SECRET}"
+"""The message of each exception a stand-in of the HTTP stack raises: the path and the key."""
+
+TIMEOUT_FAILURE = "the text server did not answer within the timeout"
+UNREACHABLE_FAILURE = "the text server could not be reached"
+NO_CONTENT_FAILURE = "the text server answer has no usable choices[0].message.content"
+
+
+def _open_raises(make_error):
+    """A call whose ``open`` raises the exception that ``make_error`` builds."""
+
+    def call(monkeypatch):
+        monkeypatch.setattr(llm, "_opener", lambda: _RaisingOpener(make_error()))
+        llm.chat_completion(TRANSCRIPT, base_url="http://127.0.0.1:1/v1", model=MODEL)
+
+    return call
+
+
+def _server_answers(**options):
+    """A call, with the key set, to a loopback fake that answers as ``options`` say."""
+
+    def call(monkeypatch):
+        monkeypatch.setenv(llm.API_KEY_ENV, SECRET)
+        with fake_llm.FakeLlmServer(echo_auth=True, **options) as server:
+            _call(server)
+
+    return call
+
+
+def _calls_with(base_url=None, key=None):
+    """A call with ``base_url`` or with the key ``key``, which the client refuses."""
+
+    def call(monkeypatch):
+        if key is not None:
+            monkeypatch.setenv(llm.API_KEY_ENV, key)
+        llm.chat_completion(
+            TRANSCRIPT, base_url=base_url or "http://127.0.0.1:1/v1", model=MODEL
+        )
+
+    return call
+
+
+RAISE_SITES = {
+    "http-error": (_server_answers(mode=500), llm.LlmError, "the text server returned HTTP 500"),
+    "timeout-error": (_open_raises(lambda: TimeoutError(STACK_MESSAGE)), llm.LlmError, TIMEOUT_FAILURE),
+    "url-error-of-a-timeout": (
+        _open_raises(lambda: urllib.error.URLError(TimeoutError(STACK_MESSAGE))),
+        llm.LlmError,
+        TIMEOUT_FAILURE,
+    ),
+    "url-error": (
+        _open_raises(lambda: urllib.error.URLError(STACK_MESSAGE)),
+        llm.LlmError,
+        UNREACHABLE_FAILURE,
+    ),
+    "http-exception": (
+        _open_raises(lambda: http.client.HTTPException(STACK_MESSAGE)),
+        llm.LlmError,
+        "the text server sent an invalid HTTP response",
+    ),
+    "unicode-encode-error": (
+        _open_raises(lambda: UnicodeEncodeError("ascii", STACK_MESSAGE + "", 0, 1, "x")),
+        llm.LlmError,
+        "the request could not be encoded",
+    ),
+    "os-error": (_open_raises(lambda: OSError(STACK_MESSAGE)), llm.LlmError, UNREACHABLE_FAILURE),
+    "other-class": (
+        _open_raises(lambda: TypeError(STACK_MESSAGE)),
+        llm.LlmError,
+        f"{OTHER_FAILURE} (TypeError)",
+    ),
+    "invalid-key": (
+        _calls_with(key=SECRET + "\n"),
+        llm.LlmError,
+        "HVK_LLM_API_KEY contains invalid characters",
+    ),
+    "body-not-json": (
+        _server_answers(mode=fake_llm.BAD_JSON),
+        llm.LlmError,
+        "the text server answer is not valid JSON",
+    ),
+    "body-with-no-choice": (
+        _server_answers(mode=fake_llm.MISSING_FIELD),
+        llm.LlmError,
+        NO_CONTENT_FAILURE,
+    ),
+    "content-not-a-string": (_server_answers(reply=5), llm.LlmError, NO_CONTENT_FAILURE),
+    "base-url-not-http": (
+        _calls_with(base_url=f"ftp://{URL_MARKER}.invalid/v1"),
+        ValueError,
+        "base_url must be an http or https URL",
+    ),
+    "base-url-with-user-information": (
+        _calls_with(base_url=f"http://{CALLER_MARKER}:{SECRET}@127.0.0.1:1/v1"),
+        ValueError,
+        "base_url must not embed user information",
+    ),
+}
+"""One case per ``except`` clause of the request and per other raise site of the client: the
+exception it must raise and its message. ``body-not-json`` gets the bearer back in the body."""
+
+
+@pytest.mark.parametrize(("call", "kind", "message"), RAISE_SITES.values(), ids=RAISE_SITES.keys())
+def test_an_error_raised_while_the_caller_handles_another_has_no_context(
+    no_key, call, kind, message
+):
+    """``raise`` sets ``__context__`` to the exception being handled, the caller's one included.
+
+    The caller here handles an exception that quotes the path marker and the key, as one
+    raised while building the URL could. The error of the client must leave with no cause, no
+    context, and nothing of that exception, nor of the one it replaces, in its traceback.
+    """
+    with pytest.raises(kind) as info:
+        try:
+            raise RuntimeError(f"{CALLER_MARKER} {STACK_MESSAGE}")
+        except RuntimeError:
+            call(no_key)
+
+    assert type(info.value) is kind
+    assert str(info.value) == message
+    assert info.value.__cause__ is None
+    assert info.value.__context__ is None
+    for marker in (CALLER_MARKER, URL_MARKER, SECRET):
         assert _leaks(info.value, marker) == []
 
 

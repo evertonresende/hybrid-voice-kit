@@ -30,12 +30,13 @@ raised there becomes an :class:`LlmError` with a fixed message:
 * any other exception names only its class, as in ``the request to the text
   server failed (ValueError)``.
 
-That :class:`LlmError` is raised once the ``except`` clause is over, so it has
-no ``__cause__`` and no ``__context__``: nothing of the exception it replaces
-leaves with it. A body that is not JSON, or has no usable
-``choices[0].message.content``, is an :class:`LlmError` with a fixed message
-too, raised ``from None``: its context, the parse error over the body, stays
-on it, but no traceback prints it.
+A body that is not JSON, or has no usable ``choices[0].message.content``, is
+an :class:`LlmError` with a fixed message too. ``raise`` sets ``__context__``
+to the exception being handled, so every exception this module raises goes
+through ``_raise_alone``, which clears it. Each one leaves with no
+``__cause__`` and no ``__context__``: not the exception it replaces (the parse
+error of a body holds the body), and not one the caller is handling when it
+calls the client.
 
 The encoding error is the ``UnicodeEncodeError`` that ``http.client`` raises
 when it encodes the request line as ASCII. Its ``object`` is that line:
@@ -189,8 +190,25 @@ def chat_completion(
         failure = LlmError(f"the request to the text server failed ({type(error).__name__})")
     else:
         return _content(body)
-    # Raised once the except clause is over, so it has no cause and no context.
-    raise failure
+    # Raised once the except clause is over, so the exception it replaces is not its context.
+    _raise_alone(failure)
+
+
+def _raise_alone(error):
+    """Raise ``error`` with no ``__context__``.
+
+    ``raise error`` sets ``__context__`` to the exception being handled at that
+    point: the one of the ``except`` clause it runs in, or, when the client is
+    called inside an ``except`` clause of its caller, the caller's exception,
+    which may quote the URL or the key. So ``error`` is raised, its context is
+    cleared, and it goes on with a bare ``raise``, which does not set the
+    context again. Every exception this module raises goes through here.
+    """
+    try:
+        raise error
+    except BaseException:
+        error.__context__ = None
+        raise
 
 
 def server_stage(
@@ -231,17 +249,18 @@ def _completions_url(base_url):
     character NFKC normalization rejects, and the CLI prints the message of the
     error it catches: a host given through Colab Secrets would reach stderr
     there. The caller gets the same fixed sentence for every bad URL instead,
-    raised once the ``except`` clause is over, so the error of ``urlsplit`` is
-    not its context either.
+    raised after the ``except`` clause and through :func:`_raise_alone`, so
+    neither the error of ``urlsplit`` nor one the caller is handling is its
+    context.
     """
     try:
         parts = urllib.parse.urlsplit(base_url)
     except ValueError:
         parts = None
     if parts is None or parts.scheme not in ("http", "https") or not parts.netloc:
-        raise ValueError("base_url must be an http or https URL")
+        _raise_alone(ValueError("base_url must be an http or https URL"))
     if parts.username is not None or parts.password is not None:
-        raise ValueError("base_url must not embed user information")
+        _raise_alone(ValueError("base_url must not embed user information"))
     return base_url.rstrip("/") + "/chat/completions"
 
 
@@ -255,21 +274,28 @@ def _validated_key(key):
     if not isinstance(key, str) or any(
         not 0x21 <= ord(character) <= 0x7E for character in key
     ):
-        raise LlmError("HVK_LLM_API_KEY contains invalid characters")
+        _raise_alone(LlmError("HVK_LLM_API_KEY contains invalid characters"))
     return key
 
 
+_NO_CONTENT = "the text server answer has no usable choices[0].message.content"
+
+
 def _content(body):
+    """Return the reply text of ``body``, or raise an :class:`LlmError` with no context.
+
+    The parse error of a body that is not JSON holds the body in its ``doc``,
+    and a server may echo the bearer or the path there, so it is not the
+    context of the :class:`LlmError` (:func:`_raise_alone`).
+    """
     try:
         document = json.loads(body)
     except (UnicodeDecodeError, ValueError):
-        raise LlmError("the text server answer is not valid JSON") from None
+        _raise_alone(LlmError("the text server answer is not valid JSON"))
     try:
         content = document["choices"][0]["message"]["content"]
     except (KeyError, IndexError, TypeError):
-        raise LlmError(
-            "the text server answer has no usable choices[0].message.content"
-        ) from None
+        _raise_alone(LlmError(_NO_CONTENT))
     if not isinstance(content, str):
-        raise LlmError("the text server answer has no usable choices[0].message.content")
+        _raise_alone(LlmError(_NO_CONTENT))
     return content
