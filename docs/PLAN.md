@@ -895,7 +895,7 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
 
 ### T08c. STT results into the repo
 
-- **Status:** done. The second attempt ran on 2026-11-29 on a Colab Tesla T4 at `8e0b223ec21f737060bec8551f48d1fd8843096b`, whose CI run `46208320898` of `tests.yml` is `success` for both `tests (3.11)` and `tests (3.13)`. The machine was a Tesla T4 (Colab, T4 standard), an `Intel(R) Xeon(R) CPU @ 2.00GHz` with 2 vCPUs (1 core × 2 threads), 12 GiB of RAM (`ram_mb` 12975) and Python 3.13.16. The command is the `stt` branch of `colab/m2_bench.sh` at `THREADS=2`, so `python -m hybrid_voice_kit.bench.stt --backend <id> --manifest data/fleurs_pt_br/manifest.jsonl --out out/results/stt-<id>.json --threads 2`; the run records carry that `command`, `threads` 2, `gpu` `Tesla T4` and `git_dirty` false. The T08b Status records the run itself.
+- **Status:** done. The second attempt ran on 2026-11-29 on a Colab Tesla T4 at `8e0b223ec21f737060bec8551f48d1fd8843096b`, whose CI run `46208320898` of `tests.yml` is `success` for both `tests (3.11)` and `tests (3.13)`. The machine was a Tesla T4 (Colab, T4 standard), an `Intel(R) Xeon(R) CPU @ 2.00GHz` with 2 vCPUs (1 core × 2 threads), 12 GiB of RAM (`ram_mb` 12975) and Python 3.13.16. The command is the `stt` branch of `colab/m2_bench.sh` at `THREADS=2`, so `python -m hybrid_voice_kit.bench.stt --backend <id> --manifest data/fleurs_pt_br/manifest.jsonl --out out/results/stt-<id>.json --threads 2`; the run records carry that `command`, `threads` 2 in their `summary` (the `run` object carries `--threads 2` in `command`), `gpu` `Tesla T4` and `git_dirty` false. The T08b Status records the run itself.
   - The four hand-over files were copied unchanged, and `sha256sum` of each copied file equals the value in the T08b cell log (t08b.log, `sha256sum` line at 12:25:14Z):
     - `benchmarks/results/stt-parakeet-v3-int8.json`, 92,126 B, `7f8e59b7932cd4f1a1358684ebd73a8a78a2e4525d41fcdae964a3b490833139`;
     - `benchmarks/results/stt-whisper-small-ct2.json`, 92,234 B, `e568e6d59f6d3fe613217dcdbaf616712993f7103203fb77b89299ec1a87a53e`;
@@ -912,7 +912,7 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
   The files are copied unchanged; `sha256sum` of each committed file equals the hand-over copy.
 - **Acceptance:**
   - [x] Every backend of `BACKENDS` has a JSON with 200 utterances, or its failures are listed in it.
-  - [x] Each run record has `git_sha` equal to the T08b `<SHA>`, `git_dirty` false, the CPU model, the thread count and the date, and CI was green on that SHA.
+  - [x] Each run record has `git_sha` equal to the T08b `<SHA>`, `git_dirty` false, the CPU model, the thread count in `summary.threads` (the `run` object records `--threads 2` in `command`) and the date, and CI was green on that SHA.
   - [x] The Status gives the date, the SHA, the CPU and GPU models, the threads, the failures, and the count of manifest rows at or over 29.5 s from the hand-over log.
   - [x] No audio and no secret is committed.
   - [x] `.venv/bin/python -m pytest -q` is green.
