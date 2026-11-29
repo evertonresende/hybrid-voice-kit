@@ -7,6 +7,7 @@ import types
 import wave
 from pathlib import Path
 
+import numpy
 import pytest
 
 from hybrid_voice_kit.bench import stt
@@ -394,6 +395,55 @@ def test_whisper_small_int8_names_the_file_that_is_missing(tmp_path):
 
     with pytest.raises(FileNotFoundError, match="small-encoder.int8.onnx"):
         stt.load_backend("whisper-small-int8", model_dir=tmp_path)
+
+
+def _install_fake_faster_whisper(monkeypatch):
+    """A fake ``faster_whisper`` that fails on a path the way PyAV 19 does.
+
+    ``WhisperModel.transcribe`` records its arguments and returns two segments.
+    For any input that is not an ``np.ndarray`` it raises the error that
+    faster-whisper 1.2.1 raises on PyAV 19, where ``av.open`` no longer takes
+    ``metadata_errors``.
+    """
+    calls = {}
+    module = types.ModuleType("faster_whisper")
+
+    class WhisperModel:
+        def __init__(self, model_size_or_path, **kwargs):
+            calls["WhisperModel"] = (model_size_or_path, kwargs)
+
+        def transcribe(self, audio, **kwargs):
+            if not isinstance(audio, numpy.ndarray):
+                raise TypeError("open() got an unexpected keyword argument 'metadata_errors'")
+            calls["transcribe"] = (audio.dtype.name, audio.tolist(), kwargs)
+            segments = [types.SimpleNamespace(text=" bom "), types.SimpleNamespace(text="dia ")]
+            return segments, types.SimpleNamespace(language="pt")
+
+    module.WhisperModel = WhisperModel
+    monkeypatch.setitem(sys.modules, "faster_whisper", module)
+    return calls
+
+
+def test_whisper_small_ct2_gets_the_samples_not_the_path(tmp_path, monkeypatch):
+    calls = _install_fake_faster_whisper(monkeypatch)
+    for name in stt.BACKEND_FILES["whisper-small-ct2"]:
+        (tmp_path / name).write_bytes(b"")
+    audio = tmp_path / "a.wav"
+    write_pcm16_wav(audio, struct.pack("<3h", 0, 16384, -32768))
+
+    transcribe = stt.load_backend("whisper-small-ct2", threads=2, model_dir=tmp_path)
+
+    assert calls["WhisperModel"] == (
+        str(tmp_path),
+        {
+            "device": "cpu",
+            "compute_type": "int8",
+            "cpu_threads": 2,
+            "local_files_only": True,
+        },
+    )
+    assert transcribe(audio) == "bom dia"
+    assert calls["transcribe"] == ("float32", [0.0, 0.5, -1.0], {"language": "pt"})
 
 
 def test_read_wav_float32_gives_samples_between_minus_one_and_one(tmp_path):

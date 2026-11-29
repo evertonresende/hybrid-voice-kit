@@ -78,6 +78,15 @@ def _check_model_files(model_dir, names):
 
 
 def _load_whisper_small(model_dir, threads):
+    """Load Whisper small through faster-whisper, from 16 kHz float32 samples.
+
+    faster-whisper 1.2.1 decodes a path with
+    ``av.open(..., metadata_errors="ignore")``, and PyAV 19 no longer takes that
+    argument, so a path fails on every PyAV 19 release. An array skips
+    ``decode_audio`` and the PyAV call with it, so the wav is read here the same
+    way as for the sherpa-onnx loaders, and 16 kHz is the rate faster-whisper
+    assumes for an array.
+    """
     _check_model_files(model_dir, BACKEND_FILES["whisper-small-ct2"])
 
     from faster_whisper import WhisperModel
@@ -91,7 +100,8 @@ def _load_whisper_small(model_dir, threads):
     )
 
     def transcribe(path):
-        segments, _info = model.transcribe(str(path), language="pt")
+        samples, _sample_rate = _read_wav_float32(path)
+        segments, _info = model.transcribe(samples, language="pt")
         return " ".join(segment.text.strip() for segment in segments).strip()
 
     return transcribe
