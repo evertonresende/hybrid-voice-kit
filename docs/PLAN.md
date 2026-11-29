@@ -253,7 +253,7 @@ Done: T01–T07, T11–T15, T18–T22, T28 and T16a. The first T16b attempt (at 
 | 8 | editing child | T27 once the owner answers, review, push. On a no, the orchestrator drops `whisper-small-int8` from D3-A and T08 instead, and T08b measures the other two ids. The owner answered `whisper ok` on 2026-11-28, so the id stays | green CI |
 | 9 | GPU executor | one runtime session at a green tip that holds orders 1, 2, 3, 4 and 8: T08b, then T09b. Ran on 2026-11-28 at `570658b`: the smoke failed, so T09b did not run (T08b Status) | the hand-over files and the cell log |
 | 9a | editing child | F-04, review, push. It edits `bench/stt.py` and `tests/test_bench_stt.py`, which T27 (order 8) also edits | green CI on a tip that holds F-04 |
-| 9b | GPU executor | a new runtime session at a green tip that holds orders 1, 2, 3, 4, 8 and 9a: T08b again from the start, then T09b in the same session (≈ 2.4 h, "Colab runtime estimate"). It waits for the owner's answer on PyAV (F-04 Facts, Licence of PyAV). On a no, it also waits for another green tip: one that holds the change that removes `whisper-small-ct2` from `BACKENDS` and from the downloads and leaves `av` out of `setup` (F-04 Facts) | the hand-over files and the cell log |
+| 9b | GPU executor | a new runtime session at a green tip that holds orders 1, 2, 3, 4, 8 and 9a: T08b again from the start, then T09b in the same session (≈ 2.4 h, "Colab runtime estimate"). It waits for the owner's answer on PyAV (F-04 Facts, Licence of PyAV). On a no, it also waits for another green tip: one that holds the change that removes `whisper-small-ct2` from `BACKENDS`, from the downloads and from `STT_IDS` (the list the `stt` loop of `colab/m2_bench.sh`, line 137, walks in the smoke and in the full run), and leaves `av` out of `setup` (F-04 Facts) | the hand-over files and the cell log |
 | 10 | editing child | T08c and T09c, one commit each, review, push | green CI |
 | 11 | editing child | T10, review, push | green CI |
 | 12 | editing child | T23a, review, push; the GPL reading of T23 is confirmed first | green CI |
@@ -789,7 +789,7 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
 
 ## T08. STT benchmark on Colab
 
-- **Goal:** real STT numbers for every confirmed backend: `whisper-small-ct2`, `parakeet-v3-int8` and `whisper-small-int8` (B2).
+- **Goal:** real STT numbers for every confirmed backend: `whisper-small-ct2`, `parakeet-v3-int8` and `whisper-small-int8` (B2). On a no from the owner on PyAV, `whisper-small-ct2` leaves `BACKENDS` at the SHA of order 9b, so the goal is the numbers of `parakeet-v3-int8` and `whisper-small-int8`, and the CT2 numbers stay `not run` (F-04 Facts, Licence of PyAV).
 - **Parts:** T08a writes the script, T08b runs it, T08c brings the results in (principle 1). `colab/m2_bench.sh` also holds the TTS phase of T09, so T09 has no script part.
 
 ### T08a. M2 Colab script
@@ -1887,7 +1887,7 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
 - **Proof before the GPU:**
   - **The test** proves that the loader passes 16 kHz float32 samples, not a path, with the same model arguments as today. It proves nothing about faster-whisper or CTranslate2.
   - **The source reading** (Facts) proves that faster-whisper 1.2.1 calls PyAV only from `decode_audio`, which an array skips, and that every PyAV 19 release rejects the argument.
-  - **On Colab,** the `whisper-small-ct2` line of the STT smoke of the second attempt, with `0 failure(s)`, is the first real decode. It stays `not run` until then.
+  - **On Colab,** the `whisper-small-ct2` line of the STT smoke of the second attempt, with `0 failure(s)`, is the first real decode. It stays `not run` until then. On a no from the owner on PyAV, order 9b runs the smoke without that id, so the first real decode of this path stays `not run` (F-04 Facts, Licence of PyAV).
 - **The second attempt.** After the F-04 push and green CI, and after the owner's answer on PyAV (Facts); on a no, only after the green tip of the change that order 9b requires. T08b runs again from the start in a new runtime: the bundle, `setup`, the checks, both smokes and the full `stt`. T09b follows in the same session (order 9b of "Execution order"). The estimate is ≈ 2.4 h of GPU, or ≈ 4.7 h if A3–A7 double ("Colab runtime estimate", "Spent").
 - **Not in scope:** a pin of `av` or of any other transitive package; the owner's answer on PyAV, and rows for the other transitive packages (T24); a fresh venv on Colab; any change to `colab/m2_bench.sh`, the other loaders, `bench.tts` or the JSON fields; a Colab run.
 - **Acceptance:**
