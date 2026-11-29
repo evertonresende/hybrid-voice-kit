@@ -13,13 +13,35 @@ the key out of the process environment can pass ``environ`` explicitly.
 The module writes no log record at all, so neither the key nor any part of
 ``base_url`` can reach a log through it, at any level.
 
-Every failure mode that the loop must survive (a timeout, an HTTP status of 400
-or more, a body that is not JSON, a body without the expected field, and a
-request whose URL the HTTP stack cannot encode) raises :class:`LlmError`, which
-carries the HTTP status when there is one. A failure that reaches the caller as
-another exception type would be logged by the loop as a traceback, and the
-traceback of the request path holds the request URL, so the encoding error is
-caught here and replaced by a fixed message with no cause.
+The loop logs the traceback of a failed server stage, and the exceptions of
+``urllib`` and ``http.client`` quote what they refuse: a tunnel host with a
+control character, a proxy URL with no authority (its password included), a
+malformed ``Location`` (the request path or the bearer, when the server
+reflects them there). Which raise sites quote what changes between patch
+releases, so the client does not enumerate them. Everything from the build of
+the request to the read of its answer runs in one ``try``, and every exception
+raised there becomes an :class:`LlmError` with a fixed message:
+
+* an answer whose status is not 2xx keeps that status;
+* a timeout, an unreachable server, an answer that is not valid HTTP and a
+  request the stack cannot encode each have one sentence; the sentence of an
+  answer that is not valid HTTP also covers the ``InvalidURL`` that
+  ``http.client`` raises for a host, a port or a path it refuses;
+* any other exception names only its class, as in ``the request to the text
+  server failed (ValueError)``.
+
+That :class:`LlmError` is raised once the ``except`` clause is over, so it has
+no ``__cause__`` and no ``__context__``: nothing of the exception it replaces
+leaves with it. A body that is not JSON, or has no usable
+``choices[0].message.content``, is an :class:`LlmError` with a fixed message
+too, raised ``from None``: its context, the parse error over the body, stays
+on it, but no traceback prints it.
+
+The encoding error is the ``UnicodeEncodeError`` that ``http.client`` raises
+when it encodes the request line as ASCII. Its ``object`` is that line,
+``POST <path> HTTP/1.1``, which holds the path of the URL and not its host;
+no traceback prints it. Its message, which a traceback prints, names the
+rejected character in its escaped form and its position in the line.
 
 A redirect is never followed: the default urllib handler turns a 301/302/303 on
 a POST into a GET and keeps the ``Authorization`` header, which would hand the
@@ -96,8 +118,9 @@ class LlmError(RuntimeError):
     """A failed call to the text server.
 
     ``status`` is the HTTP status when the server answered with an error, and
-    ``None`` for a timeout, an unreachable server or a body that could not be
-    used. The message never carries the API key.
+    ``None`` for a timeout, an unreachable server, a request the HTTP stack
+    refused or a body that could not be used. The message never carries the
+    API key nor any part of the URL or of the request.
     """
 
     def __init__(self, message, status=None):
@@ -135,29 +158,34 @@ def chat_completion(
     key = (os.environ if environ is None else environ).get(API_KEY_ENV)
     if key:
         headers["Authorization"] = f"Bearer {_validated_key(key)}"
-    request = urllib.request.Request(url, data=data, headers=headers, method="POST")
 
     try:
+        request = urllib.request.Request(url, data=data, headers=headers, method="POST")
         with _opener().open(request, timeout=timeout) as response:
             body = response.read()
     except urllib.error.HTTPError as error:
         status = error.code
         error.close()
-        raise LlmError(f"the text server returned HTTP {status}", status=status) from None
+        failure = LlmError(f"the text server returned HTTP {status}", status=status)
     except TimeoutError:
-        raise LlmError("the text server did not answer within the timeout") from None
+        failure = LlmError("the text server did not answer within the timeout")
     except urllib.error.URLError as error:
         if isinstance(error.reason, TimeoutError):
-            raise LlmError("the text server did not answer within the timeout") from None
-        raise LlmError("the text server could not be reached") from None
+            failure = LlmError("the text server did not answer within the timeout")
+        else:
+            failure = LlmError("the text server could not be reached")
     except http.client.HTTPException:
-        raise LlmError("the text server sent an invalid HTTP response") from None
+        failure = LlmError("the text server sent an invalid HTTP response")
     except UnicodeEncodeError:
-        raise LlmError("the request could not be encoded") from None
+        failure = LlmError("the request could not be encoded")
     except OSError:
-        raise LlmError("the text server could not be reached") from None
-
-    return _content(body)
+        failure = LlmError("the text server could not be reached")
+    except Exception as error:  # noqa: BLE001 - its message may quote the request
+        failure = LlmError(f"the request to the text server failed ({type(error).__name__})")
+    else:
+        return _content(body)
+    # Raised once the except clause is over, so it has no cause and no context.
+    raise failure
 
 
 def server_stage(

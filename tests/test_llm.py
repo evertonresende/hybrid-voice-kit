@@ -213,6 +213,7 @@ def test_an_http_error_raises_llm_error_with_the_status(no_key, status):
 
     assert info.value.status == status
     assert str(status) in str(info.value)
+    assert info.value.__context__ is None
 
 
 REDIRECT_STATUSES = [301, 302, 303, 307, 308]
@@ -257,6 +258,7 @@ def test_a_redirect_raises_its_status_without_reading_its_location(monkeypatch, 
     assert server.requests[0]["headers"]["authorization"] == f"Bearer {SECRET}"
     assert info.value.status == status
     assert str(info.value) == f"the text server returned HTTP {status}"
+    assert info.value.__context__ is None
     assert _leaks(info.value, marker) == []
 
 
@@ -268,6 +270,7 @@ def test_a_malformed_http_response_raises_llm_error(no_key):
         _call(server)
 
     assert info.value.status is None
+    assert info.value.__context__ is None
     assert "GARBAGE" not in str(info.value)
     assert "GARBAGE" not in repr(info.value)
 
@@ -300,10 +303,12 @@ UNENCODABLE_MARKER = "marcador-sintetico-de-encoding"
     ids=["private-use", "emoji", "accent"],
 )
 def test_a_url_the_request_cannot_encode_raises_without_echoing_it(no_key, caplog, path):
-    """``http.client`` raises ``UnicodeEncodeError``, whose message names the character.
+    """``http.client`` raises ``UnicodeEncodeError`` when it encodes the request line as ASCII.
 
-    Its traceback also holds the whole request URL, so the client must catch it
-    and raise an :class:`llm.LlmError` with a fixed message and no cause.
+    Its message, which a traceback prints, names the rejected character in its
+    escaped form and its position in the line. Its ``object`` is the request line,
+    ``POST <path> HTTP/1.1``, with the path of the URL but not its host. The client
+    must raise an :class:`llm.LlmError` with a fixed message, no cause and no context.
     """
     base_url = f"http://127.0.0.1:0/v1/{path}"
     character = path[-1]
@@ -314,9 +319,79 @@ def test_a_url_the_request_cannot_encode_raises_without_echoing_it(no_key, caplo
     assert str(info.value) == "the request could not be encoded"
     assert info.value.status is None
     assert info.value.__cause__ is None
-    for marker in (UNENCODABLE_MARKER, character):
+    assert info.value.__context__ is None
+    for marker in (UNENCODABLE_MARKER, character, ascii(character)[1:-1]):
         assert _leaks(info.value, marker) == []
         assert marker not in caplog.text
+
+
+PROXY_URL = "http:/usuario-sintetico:senha-sintetica@proxy-sintetico.invalid:3128"
+"""A synthetic proxy URL with one slash after its scheme; never a real proxy.
+
+urllib refuses it with ``ValueError("proxy URL with no authority: %r")``, which
+quotes it whole, password included.
+"""
+
+PROXY_MARKERS = ("usuario-sintetico", "senha-sintetica", "proxy-sintetico")
+
+LONG_LABEL = "a" * 64
+"""A host label one character over the 63 that the IDNA codec accepts."""
+
+
+class _RaisingOpener:
+    """An opener whose ``open`` raises ``error``, for a class no other clause catches."""
+
+    def __init__(self, error):
+        self.error = error
+
+    def open(self, request, timeout):
+        raise self.error
+
+
+def _proxy_with_no_authority(monkeypatch):
+    monkeypatch.setenv("http_proxy", PROXY_URL)
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    return f"http://127.0.0.1:{port}/v1", PROXY_MARKERS, "ValueError"
+
+
+def _host_label_too_long(monkeypatch):
+    return f"http://{LONG_LABEL}.invalid/v1", (LONG_LABEL,), "UnicodeError"
+
+
+def _an_exception_of_no_other_class(monkeypatch):
+    error = TypeError(f"{URL_MARKER} {SECRET}")
+    monkeypatch.setattr(llm, "_opener", lambda: _RaisingOpener(error))
+    return "http://127.0.0.1:1/v1", (URL_MARKER, SECRET), "TypeError"
+
+
+HTTP_STACK_ERRORS = {
+    "proxy-url-with-no-authority": _proxy_with_no_authority,
+    "host-label-too-long": _host_label_too_long,
+    "an-exception-of-no-other-class": _an_exception_of_no_other_class,
+}
+"""Exceptions that no clause for a known failure catches: a ``ValueError``, a
+``UnicodeError`` and a class that is neither, so that a clause for ``ValueError``
+alone would not pass. Each case returns the URL, the markers and the class name."""
+
+
+@pytest.mark.parametrize("arrange", HTTP_STACK_ERRORS.values(), ids=HTTP_STACK_ERRORS.keys())
+def test_any_other_exception_of_the_request_leaves_as_an_llm_error_with_its_class_only(
+    no_key, arrange
+):
+    """Nothing of the exception leaves the client: not its message, cause nor context."""
+    base_url, markers, name = arrange(no_key)
+
+    with pytest.raises(llm.LlmError) as info:
+        llm.chat_completion(TRANSCRIPT, base_url=base_url, model=MODEL)
+
+    assert str(info.value) == f"the request to the text server failed ({name})"
+    assert info.value.status is None
+    assert info.value.__cause__ is None
+    assert info.value.__context__ is None
+    for marker in markers:
+        assert _leaks(info.value, marker) == []
 
 
 def test_a_timeout_raises_llm_error_with_no_status(no_key):
@@ -327,6 +402,7 @@ def test_a_timeout_raises_llm_error_with_no_status(no_key):
         _call(server, timeout=0.1)
 
     assert info.value.status is None
+    assert info.value.__context__ is None
     assert "timeout" in str(info.value)
 
 

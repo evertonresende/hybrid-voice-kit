@@ -20,7 +20,11 @@ The contract, and only it:
 A confident known intent runs a fixed local action and never calls the server.
 Everything else goes to the server, and a server that raises gives a fixed
 fallback reply instead of an interrupted turn: the person always hears
-something, and the error is logged, never spoken. A turn without the wake word,
+something, and the error is logged, never spoken. It is logged with its
+traceback, as the stage raised it, so a stage that holds a secret must raise
+nothing that quotes it: the text client of :mod:`hybrid_voice_kit.pipeline.llm`
+turns every exception of the HTTP stack into one with a fixed message and no
+chained exception. A turn without the wake word,
 or with no speech after it, stops before STT, so the server and TTS never run
 and there is no output audio.
 """

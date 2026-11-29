@@ -10,8 +10,10 @@ import logging
 import os
 import re
 import socket
+import socketserver
 import subprocess
 import sys
+import threading
 import wave
 
 import numpy as np
@@ -397,13 +399,15 @@ UNENCODABLE_CHARACTER = "\ue001"
 
 
 def test_a_server_url_the_request_cannot_encode_writes_nothing_of_it(tmp_path):
-    """The traceback of the encoding error quotes the URL, so the client must drop it.
+    """The traceback of the encoding error names a character of the URL, so the client drops it.
 
     ``http.client`` encodes the request line as ASCII, which raises for the
     private-use character of the path. The loop logs the traceback of a failing
-    server stage, and the message of that exception names the character and
-    holds the whole URL in its ``object``, so that is the path the URL took to
-    stderr.
+    server stage. That traceback prints the message of the exception, which
+    names the rejected character in its escaped form and its position in the
+    request line: that is what reached stderr. The ``object`` of the exception
+    is the request line itself, ``POST <path> HTTP/1.1``, with the path of the
+    URL but not its host; no traceback prints it.
     """
     url = f"http://127.0.0.1:0/v1/{ENCODING_URL_MARKER}{UNENCODABLE_CHARACTER}"
     completed, out_path = _run_cli(
@@ -416,6 +420,7 @@ def test_a_server_url_the_request_cannot_encode_writes_nothing_of_it(tmp_path):
     assert route[0] == core.SERVER_ERROR_ROUTE
     for text in (completed.stderr, completed.stdout):
         assert UNENCODABLE_CHARACTER not in text
+        assert ascii(UNENCODABLE_CHARACTER)[1:-1] not in text
         assert ENCODING_URL_MARKER not in text
         assert "UnicodeEncodeError" not in text
     assert "could not be encoded" in completed.stderr
@@ -429,8 +434,18 @@ PATH_MARKER = "marcador-sintetico-de-caminho"
 BEARER = "sk-test-marcador-sintetico-de-bearer"
 """A synthetic value of ``HVK_LLM_API_KEY``; never a real key."""
 
-REQUEST_MARKERS = (PATH_MARKER, "marcador-sintetico-de-bearer")
-"""The parts of the request that no line of the CLI may hold."""
+PROXY_URL = "http:/usuario-sintetico:senha-sintetica@proxy-sintetico.invalid:3128"
+"""A synthetic proxy URL with one slash after its scheme; never a real proxy."""
+
+REQUEST_MARKERS = (
+    PATH_MARKER,
+    "marcador-sintetico-de-bearer",
+    "host-sintetico",
+    "usuario-sintetico",
+    "senha-sintetica",
+    "proxy-sintetico",
+)
+"""The parts of the request and of the proxy that no line of the CLI may hold."""
 
 LLM_ERROR_LINE = f"{llm.LlmError.__module__}.{llm.LlmError.__qualname__}: "
 """How the traceback of a failed server stage starts its last line, for an ``LlmError``."""
@@ -453,14 +468,58 @@ def _location_reflecting(marker):
     return case
 
 
+class _ClosingProxy(socketserver.ThreadingTCPServer):
+    """A loopback listener that closes each connection it accepts: a proxy that never answers."""
+
+    daemon_threads = True
+
+    def __init__(self):
+        super().__init__(("127.0.0.1", 0), socketserver.BaseRequestHandler)
+
+    def __enter__(self):
+        threading.Thread(target=self.serve_forever, daemon=True).start()
+        return self
+
+    def __exit__(self, *exc_info):
+        self.shutdown()
+        self.server_close()
+
+
+@contextlib.contextmanager
+def _tunnel_to_a_host_with_a_control_character():
+    """``Request`` unquotes the host, so ``%00`` reaches the tunnel as a control character.
+
+    ``http.client`` checks the tunnel host once the connection to the proxy is
+    open, so the proxy must accept it, and raises ``ValueError("Tunnel host
+    can't contain control characters %r")`` with the host. That check is in
+    3.11.18, 3.12.3 and 3.13.18, not in 3.11.14 nor 3.13.9, where the proxy
+    closes the connection instead: the message of the ``LlmError`` is not fixed
+    here, only its class.
+    """
+    with _ClosingProxy() as proxy:
+        variables = {"https_proxy": f"http://127.0.0.1:{proxy.server_address[1]}"}
+        yield "https://host-sintetico%00.invalid/v1", variables, None
+
+
+@contextlib.contextmanager
+def _proxy_url_with_no_authority():
+    """urllib refuses ``http:/…`` with a ``ValueError`` that quotes the proxy URL whole."""
+    variables = {"http_proxy": PROXY_URL}
+    url = f"http://127.0.0.1:{_free_unused_port()}/v1"
+    yield url, variables, "the request to the text server failed (ValueError)"
+
+
 HTTP_STACK_CASES = {
     "location-reflecting-the-path": _location_reflecting(PATH_MARKER),
     "location-reflecting-the-bearer": _location_reflecting(BEARER),
+    "tunnel-to-a-host-with-a-control-character": _tunnel_to_a_host_with_a_control_character,
+    "proxy-url-with-no-authority": _proxy_url_with_no_authority,
 }
 """Requests that the HTTP stack refuses with an exception that quotes a part of them.
 
 Each case yields the server URL, the variables to add to the environment and
-the message of the ``LlmError`` the log must end with.
+the message of the ``LlmError`` the log must end with, or ``None`` when only
+its class is fixed.
 """
 
 
@@ -489,7 +548,9 @@ def test_a_request_the_http_stack_refuses_puts_nothing_of_it_on_stderr(tmp_path,
             assert marker not in text
     assert completed.stderr.count("Traceback (most recent call last)") == 1
     errors = [line for line in completed.stderr.splitlines() if line.startswith(LLM_ERROR_LINE)]
-    assert errors == [LLM_ERROR_LINE + expected]
+    assert len(errors) == 1
+    if expected is not None:
+        assert errors == [LLM_ERROR_LINE + expected]
     samples, _rate = audio_io.read_wav(out_path)
     assert np.any(samples != 0.0)
 
