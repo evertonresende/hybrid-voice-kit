@@ -24,7 +24,8 @@ caught here and replaced by a fixed message with no cause.
 A redirect is never followed: the default urllib handler turns a 301/302/303 on
 a POST into a GET and keeps the ``Authorization`` header, which would hand the
 bearer token to whatever host the redirect names. A 3xx here is an
-:class:`LlmError` with that status. The key is also checked before it reaches a
+:class:`LlmError` with that status, and its ``Location`` is never read, because
+urllib's parse of a malformed one raises an error that quotes it. The key is also checked before it reaches a
 header, because a token with a line break or a non-ASCII character would make
 ``http.client`` raise an exception whose message carries the raw value.
 """
@@ -51,15 +52,23 @@ DEFAULT_MAX_TOKENS = 256
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
-    """Turn every 3xx into an ``HTTPError`` instead of following it.
+    """Turn every 3xx into an ``HTTPError`` before its ``Location`` is read.
 
-    ``redirect_request`` returning ``None`` makes the error fall through to
-    ``HTTPDefaultErrorHandler``, so the caller sees the status and no request
-    ever goes to the redirect target.
+    The ``http_error_30x`` methods of the base class parse ``Location`` before
+    they ask ``redirect_request`` whether to follow it, and that parse raises a
+    ``ValueError`` that quotes the header when its host is malformed: a server
+    that reflects the request path or the bearer there would put them in the
+    error. Each of the five methods returns ``None`` here, so the error falls
+    through to ``HTTPDefaultErrorHandler``: the caller sees the status, no
+    request goes to the redirect target, and ``Location`` is never read. The
+    base class binds the four other methods to its own ``http_error_302``, so
+    each one is rebound below.
     """
 
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
+    def http_error_302(self, req, fp, code, msg, headers):
         return None
+
+    http_error_301 = http_error_303 = http_error_307 = http_error_308 = http_error_302
 
 
 _ssl_context_value = None

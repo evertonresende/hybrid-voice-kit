@@ -215,7 +215,11 @@ def test_an_http_error_raises_llm_error_with_the_status(no_key, status):
     assert str(status) in str(info.value)
 
 
-@pytest.mark.parametrize("status", [301, 302, 303])
+REDIRECT_STATUSES = [301, 302, 303, 307, 308]
+"""Every status that urllib's redirect handler answers, each one a method of its own."""
+
+
+@pytest.mark.parametrize("status", REDIRECT_STATUSES)
 def test_a_redirect_is_not_followed(monkeypatch, status):
     monkeypatch.setenv(llm.API_KEY_ENV, SECRET)
 
@@ -229,6 +233,31 @@ def test_a_redirect_is_not_followed(monkeypatch, status):
     assert info.value.status == status
     assert len(source.requests) == 1
     assert target.requests == []
+
+
+@pytest.mark.parametrize("reflected", ["path", "bearer"])
+@pytest.mark.parametrize("status", REDIRECT_STATUSES)
+def test_a_redirect_raises_its_status_without_reading_its_location(monkeypatch, status, reflected):
+    """urllib parses ``Location`` before it asks whether to follow it, and the parse quotes it.
+
+    The fake answers a ``Location`` with a value of the request between brackets, as a server
+    that reflects the path or the bearer would. ``urlsplit`` takes the brackets for an IPv6 host
+    and raises a ``ValueError`` that quotes what is inside, so the client must not read it.
+    """
+    monkeypatch.setenv(llm.API_KEY_ENV, SECRET)
+    marker = URL_MARKER if reflected == "path" else SECRET
+
+    with (
+        fake_llm.FakeLlmServer(mode=status, redirect_to=f"http://[{marker}]/") as server,
+        pytest.raises(llm.LlmError) as info,
+    ):
+        llm.chat_completion(TRANSCRIPT, base_url=f"{server.url}/v1/{URL_MARKER}", model=MODEL)
+
+    assert server.requests[0]["path"] == f"/v1/{URL_MARKER}/chat/completions"
+    assert server.requests[0]["headers"]["authorization"] == f"Bearer {SECRET}"
+    assert info.value.status == status
+    assert str(info.value) == f"the text server returned HTTP {status}"
+    assert _leaks(info.value, marker) == []
 
 
 def test_a_malformed_http_response_raises_llm_error(no_key):

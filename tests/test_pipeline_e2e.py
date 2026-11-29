@@ -5,6 +5,7 @@ of a person is in the repo or in the test. Every request of the loop goes to
 the loopback fake of :mod:`fake_llm`, so no test reaches the network.
 """
 
+import contextlib
 import logging
 import os
 import re
@@ -18,7 +19,7 @@ import pytest
 
 import fake_llm
 from hybrid_voice_kit.pipeline import __main__ as cli
-from hybrid_voice_kit.pipeline import audio_io, core, stubs
+from hybrid_voice_kit.pipeline import audio_io, core, llm, stubs
 
 OPEN_QUESTION = "quantos dias tem um ano"
 """An open question with no proper noun, so no place, person or brand is named."""
@@ -79,9 +80,12 @@ def _command(in_path, out_path, *, server_url, extra=()):
 
 
 def _run_cli(
-    tmp_path, transcript, *, server_url, extra=(), write_transcript=True, out_path=None
+    tmp_path, transcript, *, server_url, extra=(), write_transcript=True, out_path=None, env=None
 ):
-    """Run the CLI as a subprocess and return ``(completed, out_path)``."""
+    """Run the CLI as a subprocess and return ``(completed, out_path)``.
+
+    ``env`` replaces :func:`_environment`, which removes every proxy variable and the key.
+    """
     in_path = _write_input(tmp_path / "entrada.wav")
     if write_transcript:
         in_path.with_suffix(".txt").write_text(transcript + "\n", encoding="utf-8")
@@ -92,7 +96,7 @@ def _run_cli(
         capture_output=True,
         text=True,
         timeout=120,
-        env=_environment(),
+        env=_environment() if env is None else env,
         check=False,
     )
     return completed, out_path
@@ -415,6 +419,77 @@ def test_a_server_url_the_request_cannot_encode_writes_nothing_of_it(tmp_path):
         assert ENCODING_URL_MARKER not in text
         assert "UnicodeEncodeError" not in text
     assert "could not be encoded" in completed.stderr
+    samples, _rate = audio_io.read_wav(out_path)
+    assert np.any(samples != 0.0)
+
+
+PATH_MARKER = "marcador-sintetico-de-caminho"
+"""A synthetic path segment of the server URL; never a real host or path."""
+
+BEARER = "sk-test-marcador-sintetico-de-bearer"
+"""A synthetic value of ``HVK_LLM_API_KEY``; never a real key."""
+
+REQUEST_MARKERS = (PATH_MARKER, "marcador-sintetico-de-bearer")
+"""The parts of the request that no line of the CLI may hold."""
+
+LLM_ERROR_LINE = f"{llm.LlmError.__module__}.{llm.LlmError.__qualname__}: "
+"""How the traceback of a failed server stage starts its last line, for an ``LlmError``."""
+
+
+def _location_reflecting(marker):
+    """A server that answers 302 with ``marker`` between brackets in ``Location``.
+
+    That is what a server that reflects the request path or the bearer into
+    ``Location`` sends, and ``urlsplit`` takes the brackets for an IPv6 host
+    and raises a ``ValueError`` that quotes what is inside them.
+    """
+
+    @contextlib.contextmanager
+    def case():
+        with fake_llm.FakeLlmServer(mode=302, redirect_to=f"http://[{marker}]/") as server:
+            variables = {llm.API_KEY_ENV: BEARER}
+            yield f"{server.url}/v1/{PATH_MARKER}", variables, "the text server returned HTTP 302"
+
+    return case
+
+
+HTTP_STACK_CASES = {
+    "location-reflecting-the-path": _location_reflecting(PATH_MARKER),
+    "location-reflecting-the-bearer": _location_reflecting(BEARER),
+}
+"""Requests that the HTTP stack refuses with an exception that quotes a part of them.
+
+Each case yields the server URL, the variables to add to the environment and
+the message of the ``LlmError`` the log must end with.
+"""
+
+
+@pytest.mark.parametrize("case", HTTP_STACK_CASES.values(), ids=HTTP_STACK_CASES.keys())
+def test_a_request_the_http_stack_refuses_puts_nothing_of_it_on_stderr(tmp_path, case):
+    """The loop logs the traceback of a failed server stage, so it must end with an ``LlmError``.
+
+    One traceback, whose last line is an ``LlmError``, and no marker anywhere:
+    the exception that the HTTP stack raised is neither chained nor quoted.
+    """
+    with case() as (server_url, variables, expected):
+        completed, out_path = _run_cli(
+            tmp_path,
+            OPEN_QUESTION,
+            server_url=server_url,
+            extra=["--tau", "2"],
+            env={**_environment(), **variables},
+        )
+
+    assert completed.returncode == 0, completed.stderr
+    _stages, route = _stage_lines(completed.stderr)
+    assert route is not None
+    assert route[0] == core.SERVER_ERROR_ROUTE
+    for text in (completed.stderr, completed.stdout):
+        for marker in REQUEST_MARKERS:
+            assert marker not in text
+    assert completed.stderr.count("Traceback (most recent call last)") == 1
+    errors = [line for line in completed.stderr.splitlines() if line.startswith(LLM_ERROR_LINE)]
+    assert errors == [LLM_ERROR_LINE + expected]
     samples, _rate = audio_io.read_wav(out_path)
     assert np.any(samples != 0.0)
 
