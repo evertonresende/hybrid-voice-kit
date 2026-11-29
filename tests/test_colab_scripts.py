@@ -3,6 +3,7 @@ import errno
 import json
 import os
 import re
+import shlex
 import shutil
 import signal
 import subprocess
@@ -61,11 +62,6 @@ exit "${PYTHON_EXIT:-0}"
 
 def _text(path):
     return path.read_text(encoding="utf-8")
-
-
-def _is_comment(line):
-    """Return True for a shell comment, the lines bash would not run."""
-    return line.strip().startswith("#")
 
 
 def _joined(path):
@@ -1075,20 +1071,25 @@ def test_m4_run_setup_installs_the_three_extras_and_uninstalls_the_stale_torch(m
 def test_the_t23b_cell_records_every_installed_package_between_setup_and_smoke():
     """T23b's hand-over needs the versions it ran, and the cell is where T08b has it.
 
-    Only the lines bash would run count: a commented command is not a command,
-    so it does not satisfy this test.
+    Each line of the cell is split into words the way the shell splits it, with
+    its comment dropped, and the whole list is compared, in order, with the
+    commands T23b runs. A commented, echoed, redirected, ``|| true`` or moved
+    ``pip list`` changes that list, so none of them satisfies this test.
     """
     plan = (ROOT / "docs" / "PLAN.md").read_text(encoding="utf-8")
     section = plan[plan.index("### T23b."):plan.index("### T23c.")]
-    cell = section[section.index("```bash"):section.index("```\n\n", section.index("```bash"))]
+    start = section.index("```bash") + len("```bash")
+    cell = section[start:section.index("```", start)]
+    commands = [shlex.split(line, comments=True) for line in cell.splitlines()]
 
-    lines = [line.strip() for line in cell.splitlines() if not _is_comment(line)]
-    freeze = [line for line in lines if "pip list --format=freeze" in line]
-    assert len(freeze) == 1, cell
-    index = lines.index(freeze[0])
-    setup = next(i for i, line in enumerate(lines) if "m4_run.sh setup" in line)
-    smoke = next(i for i, line in enumerate(lines) if "m4_run.sh smoke" in line)
-    assert setup < index < smoke, "pip list must run after setup and before smoke"
+    assert [words for words in commands if words] == [
+        ["git", "checkout", "--detach", "<SHA>", "&&", "git", "rev-parse", "HEAD"],
+        ["git", "status", "--porcelain"],
+        ["bash", "colab/m4_run.sh", "setup", "--stt", "<id>", "--tts", "<id>"],
+        ["python", "-m", "pip", "list", "--format=freeze"],
+        ["bash", "colab/m4_run.sh", "smoke", "--stt", "<id>", "--tts", "<id>"],
+        ["bash", "colab/m4_run.sh", "full", "--stt", "<id>", "--tts", "<id>"],
+    ]
 
 
 def test_m4_run_setup_writes_the_turns_and_no_fleurs_sample(m4_clone):
