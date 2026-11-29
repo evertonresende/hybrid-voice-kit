@@ -1,6 +1,7 @@
 """Tests of the OpenAI-compatible text client and its loopback fake server."""
 
 import logging
+import socket
 import time
 import traceback
 from pathlib import Path
@@ -153,6 +154,26 @@ def test_the_key_never_appears_in_the_log_of_a_failed_turn(monkeypatch, caplog):
     assert result.route == core.SERVER_ERROR_ROUTE
     assert SECRET not in caplog.text
     assert SECRET not in repr(result)
+
+
+URL_MARKER = "marcador-sintetico-de-caminho"
+"""A synthetic path segment of a private endpoint; never a real host or path."""
+
+
+def test_a_refused_connection_logs_no_part_of_the_url(no_key, caplog):
+    """A DEBUG handler sees every record of a failed turn, and none holds the URL."""
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    base_url = f"http://127.0.0.1:{port}/{URL_MARKER}/v1"
+
+    with caplog.at_level(logging.DEBUG, logger="hybrid_voice_kit"):
+        result = core.run_turn(None, _stages(llm.server_stage(base_url, MODEL)), tau=0.5)
+
+    assert result.route == core.SERVER_ERROR_ROUTE
+    assert caplog.records, "the failed turn logged nothing, so the check saw nothing"
+    assert URL_MARKER not in caplog.text
+    assert f"127.0.0.1:{port}" not in caplog.text
 
 
 def test_a_key_with_a_line_break_never_reaches_the_log_of_a_turn(monkeypatch, caplog):

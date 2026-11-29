@@ -10,6 +10,9 @@ nowhere else: it is read at request time, sent as a bearer token when present,
 and never written to a log line nor to the text of an error. A caller that wants
 the key out of the process environment can pass ``environ`` explicitly.
 
+The module writes no log record at all, so neither the key nor any part of
+``base_url`` can reach a log through it, at any level.
+
 Every failure mode that the loop must survive (a timeout, an HTTP status of 400
 or more, a body that is not JSON, and a body without the expected field) raises
 :class:`LlmError`, which carries the HTTP status when there is one.
@@ -24,14 +27,11 @@ header, because a token with a line break or a non-ASCII character would make
 
 import http.client
 import json
-import logging
 import os
 import ssl
 import urllib.error
 import urllib.parse
 import urllib.request
-
-logger = logging.getLogger(__name__)
 
 API_KEY_ENV = "HVK_LLM_API_KEY"
 """The only place the bearer token is read from."""
@@ -124,7 +124,6 @@ def chat_completion(
         headers["Authorization"] = f"Bearer {_validated_key(key)}"
     request = urllib.request.Request(url, data=data, headers=headers, method="POST")
 
-    logger.debug("POST %s model=%s", url, model)
     try:
         with _opener().open(request, timeout=timeout) as response:
             body = response.read()
