@@ -1027,6 +1027,12 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
 
 ## T10. `docs/BENCHMARKS.md` from the results
 
+- **Status:** done. Ran on 2026-11-29 on the local machine (Linux x86_64, 8 CPUs), on top of `b51453c`:
+  - `.venv/bin/python -m hybrid_voice_kit.bench.report` renders the four blocks of `docs/BENCHMARKS.md` (§1 the run, §2 STT, §3 TTS, §7 limits) from the seven committed result JSON files only; the four blocks in the page are byte for byte its output. `.venv/bin/python -m pytest -q` gave 624 passed and `.venv/bin/ruff check .` was clean. `.venv/bin/python -m pytest -q tests/test_bench_report.py` gave 33 passed.
+  - The numbers come from the JSONs at `8e0b223` and nowhere else: STT WER 0.049753 / 0.059404 / 0.066695 for `parakeet-v3-int8` / `whisper-small-ct2` / `whisper-small-int8`, and TTS round-trip WER 0.019658 / 0.02094 / 0.033761 / 0.034615 for `kokoro-pt-pf_dora` / `kokoro-pt-pm_alex` / `piper-pt-cadu` / `piper-pt-faber`. `time_to_first_audio_s` is `not measured` for the two Kokoro voices, whose JSON has `null`, and 0.745421 / 0.721165 for `piper-pt-cadu` / `piper-pt-faber`, as the T09c Status records.
+  - The F-03 modes are counted with `c = round(round(audio_s * sample_rate) * 16000 / sample_rate)`: 100 plain rows and 0 flagged and 0 long per voice, 0 `score_error`, so both generated paths stay `not run`. A test pins `count_16k` to `resample_to_16k`: with a band decided by `audio_s <= 30.0`, `<= 30.01`, three cases went red, the two long rows of 30.01 s (24 kHz) and 30.009977324263037 s (22.05 kHz) among them, and green after restoring the count. With the WER cell of `whisper-small-int8` changed in the page, the two block tests went red, and green after restoring it.
+  - The 29.5 s cut bullet names the row it touched, `12126840954183360354` at 29.64 s, 1 of the 200 rows, from the JSON `audio_s`.
+  - `not run`: the phones (§5) and the pipeline (§6), which no T10 file measures, and the two F-03 paths, which no synthesized clip reaches.
 - **Goal:** the M2 numbers in one page, each one traceable to its run (B2).
 - **Files:**
   - `src/hybrid_voice_kit/bench/report.py` (new): renders the Markdown tables from `benchmarks/results/*.json`;
@@ -1038,12 +1044,12 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
     - limits: a Colab CPU is not a phone CPU, FLEURS is read speech, the sample size;
   - `tests/test_bench_report.py` (new).
 - **Acceptance:**
-  - [ ] With fixture JSON files, `report.py` gives the expected tables.
-  - [ ] A test checks that the tables in `docs/BENCHMARKS.md` equal the output of `report.py` on the committed results.
-  - [ ] Every model and voice from T03 and T27 is in the tables, with numbers or with `not run`.
-  - [ ] The limits name the 29.5 s cut of `whisper-small-int8` and the number of sample rows it touched (T08c Status).
-  - [ ] The TTS limits give, per voice, the three modes of T09c, each with its row count, its rows with a `hypothesis` and its rows with a `score_error`. `report.py` counts them from the JSON with the count of F-03 Facts (the boundary). A decimal cut on `audio_s` is wrong: 30.009977… s at 22.05 kHz and exactly 30.01 s at 24 kHz both resample to 480,160 samples, so both are long form, and both fail a `> 30.01` test. A floor call carries no flag when it runs, because every FLEURS clip of the sample is at most 29.64 s ("Measured inputs"); for a row with a `score_error`, the JSON does not say whether its floor call ran. A mode with no row is written as `not run`.
-  - [ ] `.venv/bin/python -m pytest -q` is green.
+  - [x] With fixture JSON files, `report.py` gives the expected tables.
+  - [x] A test checks that the tables in `docs/BENCHMARKS.md` equal the output of `report.py` on the committed results.
+  - [x] Every model and voice from T03 and T27 is in the tables, with numbers or with `not run`.
+  - [x] The limits name the 29.5 s cut of `whisper-small-int8` and the number of sample rows it touched (T08c Status).
+  - [x] The TTS limits give, per voice, the three modes of T09c, each with its row count, its rows with a `hypothesis` and its rows with a `score_error`. `report.py` counts them from the JSON with the count of F-03 Facts (the boundary). A decimal cut on `audio_s` is wrong: 30.009977… s at 22.05 kHz and exactly 30.01 s at 24 kHz both resample to 480,160 samples, so both are long form, and both fail a `> 30.01` test. A floor call carries no flag when it runs, because every FLEURS clip of the sample is at most 29.64 s ("Measured inputs"); for a row with a `score_error`, the JSON does not say whether its floor call ran. A mode with no row is written as `not run`.
+  - [x] `.venv/bin/python -m pytest -q` is green.
 - **Test command:** `.venv/bin/python -m pytest -q tests/test_bench_report.py`
 - **Gate:** none
 - **Depends on:** T08c, T09c

@@ -1,12 +1,75 @@
 # Benchmarks (M2)
 
-Status: skeleton created in T03. No benchmark has run yet, so every result cell
-is `not run`. The numbers are filled only from committed result JSON files in
-`benchmarks/results/` (T10).
+Status: **B2, measured on 2026-11-29.** One Colab session exists, and every
+number below comes from the committed result JSON files in
+`benchmarks/results/`, written by the runs T08b (speech to text) and T09b (text
+to speech) and copied unchanged by T08c and T09c. The blocks of §1, §2, §3 and
+§7 are rendered by `src/hybrid_voice_kit/bench/report.py` from those files;
+`tests/test_bench_report.py` fails when a block in this page and the output of
+that module disagree.
 
-The confirmed candidates and their licences are in [THIRD_PARTY.md](../THIRD_PARTY.md).
+Rule from the plan (principle 3): a number goes in the docs only with the run
+that produced it. Anything not executed is written as `not run`.
 
-## Speech to text
+The confirmed candidates and their licences are in
+[THIRD_PARTY.md](../THIRD_PARTY.md).
+
+## 1. The run
+
+One Colab runtime session on 2026-11-29, at the SHA `8e0b223` whose CI run
+`46208320898` of `tests.yml` is `success`: the STT phase of T08b, then the TTS
+phase of T09b in the same session. A Tesla T4 hosted it, and the on-device
+candidates were forced on its CPU with a fixed thread count, because a phone has
+no GPU like that (plan principle 4); only the reference ASR of the `score`
+phase used the GPU. The commands in the table are the ones each record stores,
+from the `stt` and `tts` branches of `colab/m2_bench.sh` with `THREADS=2`.
+
+Every result file stamps its own run record, and the machine below is the one
+every record carries; a test checks that they agree. The two phases stamp
+separate records in the TTS files (`run` for `synth`, `score_run` for `score`),
+because each phase runs in its own process, so the peak RSS of the reference ASR
+never inflates the memory of the voice.
+
+<!-- run:begin -->
+
+### Machine
+
+| Field | Value |
+|---|---|
+| Git SHA | `8e0b223ec21f737060bec8551f48d1fd8843096b` |
+| Working tree | clean (`git_dirty` false) |
+| GPU | `Tesla T4` |
+| CPU | `Intel(R) Xeon(R) CPU @ 2.00GHz` |
+| Cores | 2 |
+| RAM (MB) | 12975 |
+| Python | 3.13.16 |
+| Platform | `Linux-6.6.159+-x86_64-with-glibc2.39` |
+
+### Result files
+
+| File | Phase | UTC | SHA | Command | Packages |
+|---|---|---|---|---|---|
+| `stt-parakeet-v3-int8.json` | `stt` | 2026-11-29T11:28:14Z | `8e0b223ec21f737060bec8551f48d1fd8843096b` | `-m hybrid_voice_kit.bench.stt --backend parakeet-v3-int8 --manifest data/fleurs_pt_br/manifest.jsonl --out out/results/stt-parakeet-v3-int8.json --threads 2` | onnxruntime 1.32.0, sherpa-onnx 2.0.3 |
+| `stt-whisper-small-ct2.json` | `stt` | 2026-11-29T11:50:08Z | `8e0b223ec21f737060bec8551f48d1fd8843096b` | `-m hybrid_voice_kit.bench.stt --backend whisper-small-ct2 --manifest data/fleurs_pt_br/manifest.jsonl --out out/results/stt-whisper-small-ct2.json --threads 2` | ctranslate2 4.9.1, faster-whisper 1.2.1 |
+| `stt-whisper-small-int8.json` | `stt` | 2026-11-29T12:25:13Z | `8e0b223ec21f737060bec8551f48d1fd8843096b` | `-m hybrid_voice_kit.bench.stt --backend whisper-small-int8 --manifest data/fleurs_pt_br/manifest.jsonl --out out/results/stt-whisper-small-int8.json --threads 2` | onnxruntime 1.32.0, sherpa-onnx 2.0.3 |
+| `tts-kokoro-pt-pf_dora.json` | `synth` | 2026-11-29T12:37:41Z | `8e0b223ec21f737060bec8551f48d1fd8843096b` | `-m hybrid_voice_kit.bench.tts synth --voice kokoro-pt-pf_dora --manifest data/fleurs_pt_br/manifest.jsonl --out out/tts/kokoro-pt-pf_dora --result out/results/tts-kokoro-pt-pf_dora.json --threads 2` | kokoro-onnx 0.6.1, onnxruntime 1.32.0 |
+| `tts-kokoro-pt-pf_dora.json` | `score` | 2026-11-29T12:46:36Z | `8e0b223ec21f737060bec8551f48d1fd8843096b` | `-m hybrid_voice_kit.bench.tts score --manifest data/fleurs_pt_br/manifest.jsonl --audio-dir out/tts/kokoro-pt-pf_dora --result out/results/tts-kokoro-pt-pf_dora.json --asr-device 0` | torch 2.15.0, transformers 5.24.1 |
+| `tts-kokoro-pt-pm_alex.json` | `synth` | 2026-11-29T12:59:17Z | `8e0b223ec21f737060bec8551f48d1fd8843096b` | `-m hybrid_voice_kit.bench.tts synth --voice kokoro-pt-pm_alex --manifest data/fleurs_pt_br/manifest.jsonl --out out/tts/kokoro-pt-pm_alex --result out/results/tts-kokoro-pt-pm_alex.json --threads 2` | kokoro-onnx 0.6.1, onnxruntime 1.32.0 |
+| `tts-kokoro-pt-pm_alex.json` | `score` | 2026-11-29T13:08:08Z | `8e0b223ec21f737060bec8551f48d1fd8843096b` | `-m hybrid_voice_kit.bench.tts score --manifest data/fleurs_pt_br/manifest.jsonl --audio-dir out/tts/kokoro-pt-pm_alex --result out/results/tts-kokoro-pt-pm_alex.json --asr-device 0` | torch 2.15.0, transformers 5.24.1 |
+| `tts-piper-pt-cadu.json` | `synth` | 2026-11-29T13:20:01Z | `8e0b223ec21f737060bec8551f48d1fd8843096b` | `-m hybrid_voice_kit.bench.tts synth --voice piper-pt-cadu --manifest data/fleurs_pt_br/manifest.jsonl --out out/tts/piper-pt-cadu --result out/results/tts-piper-pt-cadu.json --threads 2` | onnxruntime 1.32.0, piper-tts 1.8.0 |
+| `tts-piper-pt-cadu.json` | `score` | 2026-11-29T13:28:56Z | `8e0b223ec21f737060bec8551f48d1fd8843096b` | `-m hybrid_voice_kit.bench.tts score --manifest data/fleurs_pt_br/manifest.jsonl --audio-dir out/tts/piper-pt-cadu --result out/results/tts-piper-pt-cadu.json --asr-device 0` | torch 2.15.0, transformers 5.24.1 |
+| `tts-piper-pt-faber.json` | `synth` | 2026-11-29T13:09:40Z | `8e0b223ec21f737060bec8551f48d1fd8843096b` | `-m hybrid_voice_kit.bench.tts synth --voice piper-pt-faber --manifest data/fleurs_pt_br/manifest.jsonl --out out/tts/piper-pt-faber --result out/results/tts-piper-pt-faber.json --threads 2` | onnxruntime 1.32.0, piper-tts 1.8.0 |
+| `tts-piper-pt-faber.json` | `score` | 2026-11-29T13:18:26Z | `8e0b223ec21f737060bec8551f48d1fd8843096b` | `-m hybrid_voice_kit.bench.tts score --manifest data/fleurs_pt_br/manifest.jsonl --audio-dir out/tts/piper-pt-faber --result out/results/tts-piper-pt-faber.json --asr-device 0` | torch 2.15.0, transformers 5.24.1 |
+
+<!-- run:end -->
+
+## 2. Speech to text
+
+The three candidates are pinned by T03 and T27, with their exact files, byte
+sizes and runtime versions. On this CPU, with `--threads 2`, they score the 200
+utterances of the fixed FLEURS sample. The results table below repeats the file
+names and the sizes so each row reads alone; the pinned revisions are in
+[THIRD_PARTY.md](../THIRD_PARTY.md).
 
 | Id | Exact files | Size on disk | Runtime |
 |---|---|---|---|
@@ -28,17 +91,29 @@ on the `libonnxruntime.so` of `sherpa_onnx_core-2.0.3` (the only wheel that
 ships it) shows `1.28.2`. The wheels were downloaded with `pip download
 --no-deps` and were not installed or imported. The version a run actually used
 is read from `sherpa_onnx.onnxruntime_version` in T08b, so a wheel built
-differently cannot pass unnoticed.
+differently cannot pass unnoticed; the T08b cell log printed `onnxruntime:
+1.28.2`.
 
 ### Results
 
-| Backend | WER | CER | RTF p50 | RTF p95 | First-utterance latency | Load s | Peak RSS |
-|---|---|---|---|---|---|---|---|
-| `whisper-small-ct2` | not run | not run | not run | not run | not run | not run | not run |
-| `parakeet-v3-int8` | not run | not run | not run | not run | not run | not run | not run |
-| `whisper-small-int8` | not run | not run | not run | not run | not run | not run | not run |
+<!-- stt:begin -->
 
-## Text to speech
+| Backend | Files | Size on disk | WER | CER | RTF p50 | RTF p95 | First-utterance latency s | Load s | Peak RSS MB |
+|---|---|---|---|---|---|---|---|---|---|
+| `parakeet-v3-int8` | `encoder.int8.onnx`, `decoder.int8.onnx`, `joiner.int8.onnx`, `tokens.txt` | 670,576,784 B (639.5 MiB) | 0.049753 | 0.021871 | 0.207338 | 0.320718 | 2.922988 | 3.43986 | 1343.5 |
+| `whisper-small-ct2` | `config.json`, `model.bin`, `tokenizer.json`, `vocabulary.txt` | 486,212,372 B (463.7 MiB) | 0.059404 | 0.022605 | 0.527047 | 0.750304 | 6.695335 | 3.724174 | 859.6 |
+| `whisper-small-int8` | `small-encoder.int8.onnx`, `small-decoder.int8.onnx`, `small-tokens.txt` | 375,485,327 B (358.1 MiB) | 0.066695 | 0.025027 | 0.835756 | 1.011523 | 13.575262 | 2.539259 | 1374 |
+
+Rows scored: `parakeet-v3-int8`: 200 of 200, 0 failures; `whisper-small-ct2`: 200 of 200, 0 failures; `whisper-small-int8`: 200 of 200, 0 failures. `n` is the manifest rows the run attempted.
+
+<!-- stt:end -->
+
+## 3. Text to speech
+
+The four voices are pinned by T03. Each one synthesizes the first 100 texts of
+the manifest on the CPU with `--threads 2`, and the reference ASR of §3.1
+transcribes the synthesized clips and the original FLEURS clips of the same ids,
+which is the floor of the round trip.
 
 | Id | Engine | Exact files | Size on disk | Runtime |
 |---|---|---|---|---|
@@ -47,54 +122,77 @@ differently cannot pass unnoticed.
 | `piper-pt-faber` | Piper, voice `pt_BR-faber-medium` | `pt_BR-faber-medium.onnx` + `.onnx.json` | 63,228,241 B (60.3 MiB) | piper-tts 1.8.0, ONNX Runtime 1.32.0 |
 | `piper-pt-cadu` | Piper, voice `pt_BR-cadu-medium` | `pt_BR-cadu-medium.onnx` + `.onnx.json` | 63,228,240 B (60.3 MiB) | piper-tts 1.8.0, ONNX Runtime 1.32.0 |
 
+The RTF is the synthesis time over the written audio, so a lower value is
+faster. The time to first audio is measured only for a voice that streams: the
+two Piper voices stream, and the two Kokoro voices return the whole clip at once,
+so their cell is `not measured`.
+
 ### Results
 
-| Voice | Round-trip WER | CER | Reference ASR floor | RTF p50 | RTF p95 | Time to first audio | Load s | Peak RSS |
-|---|---|---|---|---|---|---|---|---|
-| `kokoro-pt-pf_dora` | not run | not run | not run | not run | not run | not run | not run | not run |
-| `kokoro-pt-pm_alex` | not run | not run | not run | not run | not run | not run | not run | not run |
-| `piper-pt-faber` | not run | not run | not run | not run | not run | not run | not run | not run |
-| `piper-pt-cadu` | not run | not run | not run | not run | not run | not run | not run | not run |
+<!-- tts:begin -->
+
+| Voice | Round-trip WER | CER | Floor WER | Floor CER | RTF p50 | RTF p95 | Time to first audio s | Load s | Peak RSS MB |
+|---|---|---|---|---|---|---|---|---|---|
+| `kokoro-pt-pf_dora` | 0.019658 | 0.00474 | 0.033761 | 0.017357 | 0.857807 | 0.985586 | not measured | 1.572214 | 927.7 |
+| `kokoro-pt-pm_alex` | 0.02094 | 0.005032 | 0.033761 | 0.017357 | 0.855661 | 0.989438 | not measured | 1.326524 | 927.1 |
+| `piper-pt-cadu` | 0.033761 | 0.009627 | 0.033761 | 0.017357 | 0.096311 | 0.178026 | 0.745421 | 0.854465 | 665.4 |
+| `piper-pt-faber` | 0.034615 | 0.009262 | 0.033761 | 0.017357 | 0.098532 | 0.180717 | 0.721165 | 0.864183 | 564.8 |
+
+Rows: `kokoro-pt-pf_dora`: synthesized 100 of 100, 0 failures, scored 100 of 100, 0 failures; `kokoro-pt-pm_alex`: synthesized 100 of 100, 0 failures, scored 100 of 100, 0 failures; `piper-pt-cadu`: synthesized 100 of 100, 0 failures, scored 100 of 100, 0 failures; `piper-pt-faber`: synthesized 100 of 100, 0 failures, scored 100 of 100, 0 failures. The floor is the same reference ASR on the original FLEURS audio of the same ids.
+
+<!-- tts:end -->
+
+### 3.1 The reference ASR
 
 The reference ASR for the score phase is `whisper-large-v3` (Apache-2.0,
 revision `06f233fe06e710322aca913c1bc4249a0d71fce1`), on the GPU. It is not a
-phone candidate.
+phone candidate. Its load time and peak RSS are in the `score_run` of each TTS
+file, not in the results table above, because that table describes the voice.
 
-## Other stages
+## 4. Other stages
 
 | Id | Stage | Exact file | Size on disk | Runtime |
 |---|---|---|---|---|
 | `silero-vad` | VAD | Silero VAD 6.3 package weights | not measured | ONNX Runtime 1.32.0 |
 | `qwen2.5-0.5b-instruct` | Decision backbone | `Qwen/Qwen2.5-0.5B-Instruct` at `7ae5576` | not measured | transformers 5.24.1, PyTorch 2.15.0 |
 
-## Phones
+## 5. Phones
 
-not run. The measurement protocol is in [PHONE_PROTOCOL.md](./PHONE_PROTOCOL.md).
+not run. No phone measured any of these models. The protocol the owner follows
+to measure them on 2 phones is in
+[PHONE_PROTOCOL.md](./PHONE_PROTOCOL.md).
 
-## Pipeline (M4)
+## 6. Pipeline (M4)
 
 not run. The reference pipeline is built in T18 to T23.
 
-## Limits
+## 7. Limits
 
-- The M2 numbers come from the Colab runs in T08 and T09, on a Colab CPU. A
-  Colab CPU is not a phone CPU.
+The block below is rendered from the result files. It names the sample size,
+the one cut of the sherpa-onnx recognizer, and, per voice, the three modes of the
+reference ASR call of F-03.
+
+<!-- limits:begin -->
+
+- The sample is fixed by T05: `pick_sample(ids, 200, 0)` over the FLEURS `pt_br` test split, with the ids committed in [`fleurs_pt_br_ids.txt`](../benchmarks/results/fleurs_pt_br_ids.txt). The speech-to-text runs score 200 utterances; the text-to-speech runs synthesize 100 texts.
+
+- `whisper-small-int8` decodes at most 29.5 s of a wav: the sherpa-onnx build cuts a longer wav to its first 2950 frames of 10 ms (`max_num_frames` 3000 in `offline-recognizer-whisper-impl.h` at `v2.0.3`). The cut applies to the **input of the recognizer**, not to the scoring: `decode_s` is measured around a `transcribe` call that reads the whole wav, `audio_s` is the manifest `duration_s` and is the denominator of `rtf`, and WER and CER align the hypothesis with the whole reference text. A 29.5 s cap on the recognizer input is thus not a 29.5 s cap on the measurement. The cut applies to 1 of the 200 rows (the longest is `12126840954183360354` at 29.64 s).
+
+- The reference ASR call of `score` is chosen from the 16 kHz count `c = round(round(audio_s * sample_rate) * 16000 / sample_rate)`, never from a decimal cut on `audio_s`: the plain call when `c <= 480,000`, the flagged short form when `480,000 < c < 480,160`, and the long form, decoded in sequential 30 s windows, when `c >= 480,160`. A mode is the call and the decoding the count predicts, not a decoding that finished. The table gives, per voice, the rows of each mode, the rows with a `hypothesis` and the rows with a `score_error`; a mode with no row is `not run`. A floor call carries no flag when it runs, because every FLEURS clip of the sample is at most 29.64 s, and for a row with a `score_error` the JSON does not say whether its floor call ran.
+
+| Voice | Rows | Plain call `c <= 480,000` | Flagged short form `480,000 < c < 480,160` | Long form `c >= 480,160` | Largest `c` | Longest `audio_s` |
+|---|---|---|---|---|---|---|
+| `kokoro-pt-pf_dora` | 100 | 100 / 0 | not run | not run | 316,501 | 19.781333 |
+| `kokoro-pt-pm_alex` | 100 | 100 / 0 | not run | not run | 317,323 | 19.832667 |
+| `piper-pt-cadu` | 100 | 100 / 0 | not run | not run | 337,154 | 21.072109 |
+| `piper-pt-faber` | 100 | 100 / 0 | not run | not run | 305,203 | 19.075193 |
+
+- The M2 numbers come from the Colab runs in T08 and T09, on the CPU of a GPU runtime. A Colab CPU is not a phone CPU.
+
 - FLEURS is read speech, not app utterances.
-- No phone measurement exists yet.
-- `whisper-small-int8` decodes at most 29.5 s of a wav: the sherpa-onnx build
-  cuts a longer wav to its first 2950 frames of 10 ms (`max_num_frames` 3000 in
-  `offline-recognizer-whisper-impl.h` at `v2.0.3`). The cut applies to the
-  **input of the recognizer**, not to the scoring, and the three scored
-  quantities come from three different places. `decode_s` is the wall time that
-  `bench/stt.py` measures around the `transcribe` call, which reads the whole
-  wav on disk. `audio_s` is the manifest `duration_s`, from the `num_samples`
-  column of the pinned FLEURS `test.tsv`, and it is the denominator of
-  `rtf = decode_s / audio_s`. WER and CER come from the alignment of the
-  hypothesis with the whole reference text of the utterance
-  (`row["text"]`). None of the three is trimmed to 29.5 s. So an utterance that
-  long has its tail cut from the audio the model heard while the reference keeps
-  it, and the alignment still scores the hypothesis against that full
-  reference. On the phone the cut is the same, and `audio_s`, `decode_s` and
-  `rtf` also use the whole file (§7). A 29.5 s cap on the recognizer input is
-  thus not a 29.5 s cap on the measurement.
+
+- No phone measurement exists yet; the protocol is in [PHONE_PROTOCOL.md](./PHONE_PROTOCOL.md).
+
 - A failed backend is reported as it is; results are not tuned away.
+
+<!-- limits:end -->
