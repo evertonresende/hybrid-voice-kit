@@ -43,6 +43,7 @@ def test_every_confirmed_backend_and_voice_has_a_committed_result(results):
 def test_the_committed_results_come_from_the_t08b_sha_and_a_clean_tree(results):
     stt, tts = results
     records = [document["run"] for document in stt.values()]
+    records += [document["run"] for document in tts.values()]
     records += [document["score_run"] for document in tts.values()]
 
     for record in records:
@@ -52,14 +53,18 @@ def test_the_committed_results_come_from_the_t08b_sha_and_a_clean_tree(results):
 
 def test_every_result_file_carries_the_same_machine(results):
     stt, tts = results
+    first = next(iter(stt.values()))["run"]
     machine = {
-        key: value for key, value in next(iter(stt.values()))["run"].items()
-        if key not in {"utc", "command", "gpu", "packages"}
+        key: value for key, value in first.items()
+        if key not in {"utc", "command", "packages"}
     }
 
     for document in (*stt.values(), *tts.values()):
-        for key, value in machine.items():
-            assert document["run"][key] == value, key
+        for record in (document["run"], document.get("score_run")):
+            if record is None:
+                continue
+            for key, value in machine.items():
+                assert record[key] == value, key
 
 
 def test_the_doc_holds_the_rendered_blocks_of_the_committed_json(results):
@@ -327,13 +332,16 @@ def test_a_document_without_a_table_key_is_rejected(tmp_path):
         report.load_results(tmp_path)
 
 
-def test_the_results_dir_without_files_renders_not_run_everywhere(tmp_path):
+def test_the_results_dir_without_files_renders_not_run_in_the_tables_but_no_report(tmp_path):
+    """The isolated tables render ``not run``; the full report has no machine to name."""
     stt, tts = report.load_results(tmp_path)
 
     assert stt == {} and tts == {}
     assert "not run" in report.stt_results_table(stt)
     assert "not run" in report.tts_results_table(tts)
     assert "not run" in report.tts_modes_table(tts)
+    with pytest.raises(ValueError):
+        report.render(stt, tts)
 
 
 def test_the_report_reads_no_result_beyond_the_json(tmp_path, results):
@@ -363,12 +371,20 @@ def test_importing_report_loads_no_heavy_library():
     assert result.stdout.strip() == ""
 
 
-def test_the_candidates_table_of_the_doc_carries_the_pinned_sizes():
+def test_the_candidates_table_row_of_each_backend_carries_its_file_and_size():
+    """Each candidate row of §2 carries its own files and its own size.
+
+    The sizes also appear in the results table, so a check for the string alone
+    would pass with the candidates table corrupted; this one compares the two
+    cells of the candidate row itself.
+    """
     doc = DOC_PATH.read_text(encoding="utf-8")
+    candidates = doc[doc.index("## 2. Speech to text"):doc.index(report.STT_BEGIN)]
 
     for backend_id in STT_IDS:
-        assert report.STT_MODEL_FILES[backend_id] in doc
-        assert report.STT_MODEL_SIZES[backend_id] in doc
+        cells = _cells(candidates, f"`{backend_id}`")
+        assert cells[1].endswith(report.STT_MODEL_FILES[backend_id])
+        assert cells[2] == report.STT_MODEL_SIZES[backend_id]
 
 
 def _cells(table, label):
@@ -503,6 +519,7 @@ def test_fixture_tables_carry_the_same_machine_and_run_rows(tmp_path):
     run_table = report.run_table(stt, tts)
 
     assert "| Git SHA | `" + "a" * 40 + "` |" in machine
+    assert "| GPU | `none` |" in machine
     assert "| `stt-whisper-small-ct2.json` | `stt` | 2026-11-29T00:00:00Z |" in run_table
     assert "| `tts-piper-pt-cadu.json` | `score` | 2026-11-29T00:00:00Z |" in run_table
     assert "fake 1.0" in run_table
