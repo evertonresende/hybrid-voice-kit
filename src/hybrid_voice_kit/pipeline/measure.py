@@ -71,6 +71,9 @@ REDACTED = "<redacted>"
 SECRET_FLAGS = ("--server-url",)
 """The flags whose value may come from Colab Secrets and must not be stamped."""
 
+_FLAG_NAME = re.compile(r"-[A-Za-z0-9_-]*")
+"""How every flag name of this module's parser and of the loop's parser is spelled."""
+
 API_KEY_ENV = "HVK_LLM_API_KEY"
 """The bearer token of the text server, removed only from the fake-server child."""
 
@@ -537,7 +540,8 @@ def _parse(argv):
     a bad number. None of them resolves to ``--server-url``, so a redaction by
     flag would let the URL through. Whatever the parser writes to stderr is
     held here and written only after :func:`_redact_text` has hidden the values
-    of ``argv`` in it. The help goes to stdout and quotes no value.
+    of ``argv`` in it, as they are and as ``%r`` escapes them. The help goes to
+    stdout and quotes no value.
     """
     held = io.StringIO()
     try:
@@ -658,39 +662,66 @@ def _redact_text(text, argv):
     netloc, host and path when they have six characters or more, because the
     CLI may quote only part of a URL it refused.
 
+    Each of them is hidden in the two forms in which argparse quotes a word of
+    the command line, in Python 3.11 to 3.13: as it is, with ``%s`` (an
+    unrecognized argument, an ambiguous option), and as :func:`repr` writes it,
+    with ``%r`` (an invalid number or choice, an ignored explicit argument).
+    ``repr`` doubles a backslash and escapes a newline, a control character
+    and, in a word that holds both quotes, the single quote, so the plain word
+    is not in that message.
+
     The measurement never goes through here: :func:`run` parses the log as the
     CLI wrote it.
     """
-    values = _hidden_values(argv)
-    for value in values:
-        text = text.replace(value, REDACTED)
-    for value in values:
-        text = _redact_parts(text, value)
+    for secret in _hidden_strings(argv):
+        text = text.replace(secret, REDACTED)
     return text
 
 
+def _hidden_strings(argv):
+    """Return every string :func:`_redact_text` replaces for ``argv``, longest first.
+
+    These are each value of :func:`_hidden_values` and its :func:`_url_parts`,
+    as they are and as :func:`repr` writes them inside its quotes. A value or
+    a part shorter than six characters stays: no http or https URL is that
+    short, and replacing words of a few letters would garble the message.
+    Longer strings go first, so a URL is replaced before a shorter value or
+    part inside it.
+    """
+    secrets = set()
+    for value in _hidden_values(argv):
+        for part in (value, *_url_parts(value)):
+            if len(part) >= 6:
+                secrets.update((part, repr(part)[1:-1]))
+    return sorted(secrets, key=len, reverse=True)
+
+
 def _hidden_values(argv):
-    """Return the values of ``argv`` that a diagnostic hides, longest first.
+    """Return the words of ``argv``, or the parts of them, that a diagnostic hides.
 
     A value is a word that does not start with ``-``, or the part after ``=``
-    of a word that does. Values shorter than six characters stay: no http or
-    https URL is that short, and replacing words of a few letters would garble
-    the message. Longer values go first, so a URL is replaced before a shorter
-    value inside it.
+    of a word that does. The part before that ``=``, or the whole word when it
+    has none, stays only when it is spelled like a flag name
+    (:data:`_FLAG_NAME`), because the error and the usage name the flags.
+    Any other word that starts with ``-``, such as ``--server-urlhttps://...``
+    or ``-host/path``, is no flag of either parser, and argparse may quote it
+    whole, as an unrecognized argument, so it is hidden too.
     """
     values = []
     for word in argv:
-        if word.startswith("-"):
-            _name, separator, value = word.partition("=")
-            if separator:
-                values.append(value)
-        else:
+        if not word.startswith("-"):
             values.append(word)
-    return sorted({value for value in values if len(value) >= 6}, key=len, reverse=True)
+            continue
+        name, separator, value = word.partition("=")
+        if separator:
+            values.append(value)
+        if not _FLAG_NAME.fullmatch(name):
+            values.append(name)
+    return values
 
 
-def _redact_parts(text, value):
-    """Return ``text`` with the host and the path of ``value`` replaced too.
+def _url_parts(value):
+    """Return the netloc, the host and the path of ``value``.
 
     The CLI may print only part of a URL it refused, and :func:`urlsplit` may
     refuse ``value`` as well, so the parts are taken by hand here.
@@ -698,10 +729,7 @@ def _redact_parts(text, value):
     rest = value.split("://", 1)[-1]
     netloc, _, path = rest.partition("/")
     host = netloc.rpartition("@")[2].split(":", 1)[0]
-    for part in (netloc, host, path):
-        if len(part) >= 6:
-            text = text.replace(part, REDACTED)
-    return text
+    return netloc, host, path
 
 
 def _tail(text, lines=5):

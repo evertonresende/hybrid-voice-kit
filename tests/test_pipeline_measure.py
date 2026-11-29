@@ -886,6 +886,94 @@ def test_a_refused_command_line_is_reported_with_every_value_hidden(capsys, word
         assert marker not in captured.out
 
 
+ESCAPED_CHARACTERS = {"backslash": "\\", "both-quotes": "'\"", "newline": "\n", "control": "\x07"}
+"""Characters that :func:`repr`, and so argparse's ``%r``, writes escaped."""
+
+CREDENTIAL_MARKERS = ("usuario-sintetico", "senha-sintetica", "resto-sintetico", *SECRET_MARKERS)
+"""The synthetic user and the two halves of the password of :func:`_credential_url`."""
+
+
+def _credential_url(escaped):
+    """Return a synthetic URL whose password holds ``escaped`` between two markers."""
+    return (
+        "https://usuario-sintetico:senha-sintetica"
+        + escaped
+        + "resto-sintetico@texto.private.invalid/v1/marcador-sintetico-de-segredo"
+    )
+
+
+@pytest.mark.parametrize("escaped", ESCAPED_CHARACTERS.values(), ids=ESCAPED_CHARACTERS.keys())
+@pytest.mark.parametrize(
+    "argv_of",
+    [
+        lambda url: RUN_ARGV + ["--server-url", "x", "--reps", url],
+        lambda url: RUN_ARGV + ["--server-url", "x", "--reps=" + url],
+        lambda url: RUN_ARGV + ["--server-url", "x", "--help=" + url],
+        lambda url: [url],
+    ],
+    ids=["invalid-int", "invalid-int-after-equals", "ignored-explicit-argument", "invalid-choice"],
+)
+def test_a_value_argparse_quotes_with_repr_is_hidden_with_its_escapes(capsys, argv_of, escaped):
+    """argparse quotes these values with ``%r``, which doubles a backslash and escapes a quote."""
+    with pytest.raises(SystemExit) as info:
+        measure.main(argv_of(_credential_url(escaped)))
+
+    captured = capsys.readouterr()
+    assert info.value.code == 2
+    assert "error:" in captured.err
+    assert measure.REDACTED in captured.err
+    for marker in CREDENTIAL_MARKERS:
+        assert marker not in captured.err
+        assert marker not in captured.out
+
+
+@pytest.mark.parametrize(
+    "word",
+    [
+        "-texto.private.invalid/v1/marcador-sintetico-de-segredo",
+        "--" + SECRET_URL,
+        "--server-url" + SECRET_URL,
+    ],
+    ids=["single-dash", "double-dash", "glued-to-the-flag"],
+)
+def test_a_dash_word_that_is_no_flag_name_is_hidden(capsys, word):
+    """argparse quotes a word it takes for an unknown flag whole, as an unrecognized argument."""
+    with pytest.raises(SystemExit) as info:
+        measure.main(RUN_ARGV + ["--server-url", "x", word])
+
+    captured = capsys.readouterr()
+    assert info.value.code == 2
+    assert "unrecognized arguments: " + measure.REDACTED in captured.err
+    for marker in SECRET_MARKERS:
+        assert marker not in captured.err
+        assert marker not in captured.out
+
+
+def test_a_refused_command_line_still_names_its_flags(capsys):
+    """A flag name is no value: the error and the usage keep the flags of argv."""
+    with pytest.raises(SystemExit):
+        measure.main(RUN_ARGV + ["--server-url", "x", "--reps", SECRET_URL])
+
+    err = capsys.readouterr().err
+    assert "argument --reps: invalid int value: " in err
+    for flag in ("--turns", "--result", "--server-url", "--server-model"):
+        assert flag in err
+
+
+@pytest.mark.parametrize("escaped", ESCAPED_CHARACTERS.values(), ids=ESCAPED_CHARACTERS.keys())
+def test_the_scrubber_hides_a_value_and_its_netloc_as_repr_quotes_them(escaped):
+    """The CLI output may quote the URL, or only its netloc, with ``%r`` as well."""
+    url = _credential_url(escaped)
+    netloc = url.split("://", 1)[1].split("/", 1)[0]
+    child = f"error: url {url!r} refused, netloc {netloc!r}\n"
+
+    scrubbed = measure._redact_text(child, ["--server-url", url])
+
+    for marker in CREDENTIAL_MARKERS:
+        assert marker not in scrubbed
+    assert measure.REDACTED in scrubbed
+
+
 def test_the_wake_extra_holds_openwakeword_and_the_pipeline_extra_does_not():
     with open(ROOT / "pyproject.toml", "rb") as handle:
         extras = tomllib.load(handle)["project"]["optional-dependencies"]
