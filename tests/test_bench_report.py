@@ -134,13 +134,63 @@ def test_the_stt_cut_note_names_the_row_the_cut_touched(results):
     assert "29.64" in note
 
 
+def test_the_stt_cut_note_is_not_run_without_the_whisper_int8_result(fixture_results):
+    """The cut belongs to ``whisper-small-int8``; no other backend can stand in."""
+    stt, _ = fixture_results
+    del stt["whisper-small-int8"]
+
+    note = report.stt_cut_note(stt)
+
+    assert "29.5 s" in note
+    assert "not run" in note
+    assert "1 of the 200 rows" not in note
+    assert "`12126840954183360354`" not in note
+
+
+def test_the_modes_table_counts_only_the_rows_score_attempted(fixture_results):
+    """A ``synth`` row `score` never reached has an ``audio_s`` but no attempt."""
+    _, tts = fixture_results
+    document = tts["piper-pt-cadu"]
+    for row in document["utterances"]:
+        _drop_score_fields(row)
+    document["score"] = None
+
+    line = next(
+        line
+        for line in report.tts_modes_table(tts).splitlines()
+        if "`piper-pt-cadu`" in line
+    )
+
+    assert line == (
+        "| `piper-pt-cadu` | 0 | not run | not run | not run | not run | not run |"
+    )
+
+
+def test_a_score_with_a_limit_counts_only_the_rows_it_attempted(fixture_results):
+    _, tts = fixture_results
+    document = tts["piper-pt-cadu"]
+    first = document["utterances"][0]
+    first["audio_s"] = 30.01
+    first["sample_rate"] = 24000
+    for row in document["utterances"][1:]:
+        _drop_score_fields(row)
+
+    line = next(
+        line
+        for line in report.tts_modes_table(tts).splitlines()
+        if "`piper-pt-cadu`" in line
+    )
+
+    assert line == "| `piper-pt-cadu` | 1 | not run | not run | 1 row: 1 / 0 | 480,160 | 30.01 |"
+
+
 def test_the_modes_table_follows_the_f03_count_formula(results):
     _, tts = results
     table = report.tts_modes_table(tts)
 
     for voice_id in TTS_IDS:
         row = next(line for line in table.splitlines() if f"`{voice_id}`" in line)
-        assert "| 100 | 100 / 0 | not run | not run |" in row
+        assert "| 100 | 100 rows: 100 / 0 | not run | not run |" in row
 
 
 @pytest.mark.parametrize(
@@ -225,7 +275,7 @@ def test_a_mode_with_rows_counts_hypothesis_and_score_error_apart(fixture_result
     table = report.tts_modes_table(tts)
     row_line = next(line for line in table.splitlines() if "`piper-pt-cadu`" in line)
 
-    assert "| 0 / 1 |" in row_line
+    assert "| 1 row: 0 / 1 |" in row_line
 
 
 def test_a_voice_with_no_result_renders_not_run(fixture_results):
@@ -325,6 +375,12 @@ def _cells(table, label):
     """Return the cells of the first table line that starts with ``label``."""
     line = next(line for line in table.splitlines() if line.startswith(f"| {label} |"))
     return [cell.strip() for cell in line.strip().strip("|").split("|")]
+
+
+def _drop_score_fields(row):
+    """Strip a row down to what ``synth`` wrote, as an unscored row is."""
+    for key in ("hypothesis", "floor_hypothesis", "asr_s", "score_error"):
+        row.pop(key, None)
 
 
 def _run(**overrides):
@@ -435,7 +491,7 @@ def test_fixture_json_files_give_the_expected_tables(tmp_path):
 
     assert _cells(report.tts_results_table(tts), "`kokoro-pt-pm_alex`")[1:] == ["not run"] * 9
     assert (
-        "| `piper-pt-cadu` | 1 | not run | not run | 1 / 0 | 480,160 | 30.01 |"
+        "| `piper-pt-cadu` | 1 | not run | not run | 1 row: 1 / 0 | 480,160 | 30.01 |"
         in report.tts_modes_table(tts)
     )
 

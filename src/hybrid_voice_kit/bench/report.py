@@ -306,10 +306,15 @@ def tts_results_note(tts):
 
 
 def stt_cut_note(stt):
-    """Return the 29.5 s cut bullet, with the sample rows the cut touched."""
-    document = stt.get("whisper-small-int8") or _first_document(stt)
+    """Return the 29.5 s cut bullet, with the sample rows the cut touched.
+
+    The cut belongs to ``whisper-small-int8`` alone, so its count is ``not run``
+    when that backend has no result: the rows of another backend say nothing
+    about a cut only this decode path applies.
+    """
+    document = stt.get("whisper-small-int8")
     if document is None:
-        cut = NO_RUN
+        cut = f"`{NO_RUN}` (there is no `whisper-small-int8` result)"
     else:
         rows = [row for row in document["utterances"] if row.get("audio_s", 0) >= CUT_S]
         cut = f"{len(rows)} of the {len(document['utterances'])} rows"
@@ -337,9 +342,13 @@ def tts_modes_note():
         f"the flagged short form when `{SHORT_FORM_SAMPLES:,} < c < {LONG_FORM_SAMPLES:,}`, "
         f"and the long form, decoded in sequential 30 s windows, when "
         f"`c >= {LONG_FORM_SAMPLES:,}`. A mode is the call and the decoding the count "
-        "predicts, not a decoding that finished. The table gives, per voice, the rows of "
-        "each mode, the rows with a `hypothesis` and the rows with a `score_error`; a "
-        "mode with no row is `not run`. A floor call carries no flag when it runs, "
+        "predicts, not a decoding that finished. Only the rows `score` attempted are "
+        "counted, which are the rows with a `hypothesis` or a `score_error`; a `synth` "
+        "row keeps its `audio_s` and `sample_rate` whether or not `score` reached it, "
+        "and a `score --limit` leaves the rest of the rows untouched. The table gives, "
+        "per voice, the attempted rows of each mode and, of those, the rows with a "
+        "`hypothesis` and the rows with a `score_error`; a mode with no row is "
+        "`not run`. A floor call carries no flag when it runs, "
         "because every FLEURS clip of the sample is at most 29.64 s, and for a row with "
         "a `score_error` the JSON does not say whether its floor call ran."
     )
@@ -382,15 +391,20 @@ def tts_modes_table(tts):
 def tts_modes(document):
     """Return the F-03 modes of one voice: per band, its rows, hypothesis and errors.
 
+    Only the rows ``score`` attempted are counted, which are the rows with a
+    ``hypothesis`` or a ``score_error``. A row written by ``synth`` already has
+    ``audio_s`` and ``sample_rate``, so its presence alone does not say that
+    ``score`` reached it: a phase that never ran, or a ``score --limit`` that
+    stopped earlier, must not show up as a mode with rows.
+
     ``counts`` and ``audio_s`` hold the 16 kHz counts and the durations of the
-    rows ``score`` attempts, which are the rows with an ``audio_s``; a row whose
-    ``synth`` failed has none and is not attempted.
+    attempted rows.
     """
     bands = {"plain": [], "flagged": [], "long": []}
     counts = []
     audio_s = []
     for row in document["utterances"]:
-        if "audio_s" not in row or "sample_rate" not in row:
+        if "hypothesis" not in row and "score_error" not in row:
             continue
         count = count_16k(row["audio_s"], row["sample_rate"])
         counts.append(count)
@@ -468,9 +482,11 @@ def _scored(scored, n, failures):
 
 
 def _mode_cell(modes, name):
-    if not modes["bands"][name]:
+    rows = modes["bands"][name]
+    if not rows:
         return NO_RUN
-    return f"{modes['hypothesis'][name]} / {modes['errors'][name]}"
+    total = f"{len(rows)} row" if len(rows) == 1 else f"{len(rows)} rows"
+    return f"{total}: {modes['hypothesis'][name]} / {modes['errors'][name]}"
 
 
 def _one_value(values, what):

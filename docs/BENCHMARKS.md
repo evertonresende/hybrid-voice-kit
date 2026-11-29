@@ -178,14 +178,14 @@ reference ASR call of F-03.
 
 - `whisper-small-int8` decodes at most 29.5 s of a wav: the sherpa-onnx build cuts a longer wav to its first 2950 frames of 10 ms (`max_num_frames` 3000 in `offline-recognizer-whisper-impl.h` at `v2.0.3`). The cut applies to the **input of the recognizer**, not to the scoring: `decode_s` is measured around a `transcribe` call that reads the whole wav, `audio_s` is the manifest `duration_s` and is the denominator of `rtf`, and WER and CER align the hypothesis with the whole reference text. A 29.5 s cap on the recognizer input is thus not a 29.5 s cap on the measurement. The cut applies to 1 of the 200 rows (the longest is `12126840954183360354` at 29.64 s).
 
-- The reference ASR call of `score` is chosen from the 16 kHz count `c = round(round(audio_s * sample_rate) * 16000 / sample_rate)`, never from a decimal cut on `audio_s`: the plain call when `c <= 480,000`, the flagged short form when `480,000 < c < 480,160`, and the long form, decoded in sequential 30 s windows, when `c >= 480,160`. A mode is the call and the decoding the count predicts, not a decoding that finished. The table gives, per voice, the rows of each mode, the rows with a `hypothesis` and the rows with a `score_error`; a mode with no row is `not run`. A floor call carries no flag when it runs, because every FLEURS clip of the sample is at most 29.64 s, and for a row with a `score_error` the JSON does not say whether its floor call ran.
+- The reference ASR call of `score` is chosen from the 16 kHz count `c = round(round(audio_s * sample_rate) * 16000 / sample_rate)`, never from a decimal cut on `audio_s`: the plain call when `c <= 480,000`, the flagged short form when `480,000 < c < 480,160`, and the long form, decoded in sequential 30 s windows, when `c >= 480,160`. A mode is the call and the decoding the count predicts, not a decoding that finished. Only the rows `score` attempted are counted, which are the rows with a `hypothesis` or a `score_error`; a `synth` row keeps its `audio_s` and `sample_rate` whether or not `score` reached it, and a `score --limit` leaves the rest of the rows untouched. The table gives, per voice, the attempted rows of each mode and, of those, the rows with a `hypothesis` and the rows with a `score_error`; a mode with no row is `not run`. A floor call carries no flag when it runs, because every FLEURS clip of the sample is at most 29.64 s, and for a row with a `score_error` the JSON does not say whether its floor call ran.
 
 | Voice | Rows | Plain call `c <= 480,000` | Flagged short form `480,000 < c < 480,160` | Long form `c >= 480,160` | Largest `c` | Longest `audio_s` |
 |---|---|---|---|---|---|---|
-| `kokoro-pt-pf_dora` | 100 | 100 / 0 | not run | not run | 316,501 | 19.781333 |
-| `kokoro-pt-pm_alex` | 100 | 100 / 0 | not run | not run | 317,323 | 19.832667 |
-| `piper-pt-cadu` | 100 | 100 / 0 | not run | not run | 337,154 | 21.072109 |
-| `piper-pt-faber` | 100 | 100 / 0 | not run | not run | 305,203 | 19.075193 |
+| `kokoro-pt-pf_dora` | 100 | 100 rows: 100 / 0 | not run | not run | 316,501 | 19.781333 |
+| `kokoro-pt-pm_alex` | 100 | 100 rows: 100 / 0 | not run | not run | 317,323 | 19.832667 |
+| `piper-pt-cadu` | 100 | 100 rows: 100 / 0 | not run | not run | 337,154 | 21.072109 |
+| `piper-pt-faber` | 100 | 100 rows: 100 / 0 | not run | not run | 305,203 | 19.075193 |
 
 - The M2 numbers come from the Colab runs in T08 and T09, on the CPU of a GPU runtime. A Colab CPU is not a phone CPU.
 
