@@ -19,7 +19,7 @@ A cheaper pattern is what Alexa-style assistants do:
 - the phone records only after the word;
 - the server gets the words, not a live audio stream.
 
-Our own pt-BR wake word trainer ([ptbr-wakeword-trainer](https://github.com/evertonresende/ptbr-wakeword-trainer)) showed that this part runs fine on a phone. This project extends the idea to the whole conversation loop.
+A separate pt-BR wake word trainer of ours, run outside this repository, trained on synthetic voices and showed that this part runs fine on a phone. This project extends the idea to the whole conversation loop.
 
 ## The idea
 
@@ -79,7 +79,7 @@ licences in [THIRD_PARTY.md](THIRD_PARTY.md).
 | Milestone | State | Evidence |
 |---|---|---|
 | **M0** The idea and the round-1 plan | done | [docs/PLAN.md](docs/PLAN.md) |
-| **M1** The pt-BR wake word trainer, in its own repository | done, outside this repository | [ptbr-wakeword-trainer](https://github.com/evertonresende/ptbr-wakeword-trainer) |
+| **M1** The pt-BR wake word trainer, in its own repository | done, outside this repository | [docs/PLAN.md](docs/PLAN.md) M1 scope; trained on synthetic voices |
 | **M2** Speech-to-text and text-to-speech benchmark in pt-BR | partial: measured on Colab on 2026-11-29; the phones are `not run` | [BENCHMARKS.md](docs/BENCHMARKS.md), [PHONE_PROTOCOL.md](docs/PHONE_PROTOCOL.md) |
 | **M3** Decision model v0 | done: measured on Colab on 2026-11-28 | [DECISION_MODEL.md](docs/DECISION_MODEL.md), [decision_v0.json](benchmarks/results/decision_v0.json) |
 | **M4** Python reference pipeline, then a thin mobile demo app | partial: the Python loop ran on Colab on 2026-11-29 with the stub wake word; the mobile app is out of round 1 | [BENCHMARKS.md §6](docs/BENCHMARKS.md#6-pipeline-m4), [m4-run.json](benchmarks/results/m4-run.json) |
