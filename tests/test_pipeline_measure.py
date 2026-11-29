@@ -6,6 +6,7 @@ audio is synthetic, never a recording of a person.
 """
 
 import json
+import shlex
 import subprocess
 import sys
 import tomllib
@@ -523,6 +524,16 @@ SECRET_URL = "https://texto.private.invalid/v1/marcador-sintetico-de-segredo"
 SECRET_MARKERS = ("marcador-sintetico-de-segredo", "texto.private.invalid")
 """Synthetic markers of a private endpoint; never a real host, path or key."""
 
+BAD_URL = "http://host-marcador-sintetico.invalid\u2100/v1"
+"""A URL the parser refuses, whose host is the marker of a private endpoint.
+
+``\u2100`` (``ACCOUNT OF``) is incompatible with NFKC, so :func:`urllib.parse.urlsplit`
+raises a ``ValueError`` that carries the netloc, host included.
+"""
+
+BAD_URL_HOST = "host-marcador-sintetico.invalid"
+"""The host alone, because the parser's error may carry only the netloc."""
+
 
 def _record_stub(command):
     """Return a run record whose command line is ``command``."""
@@ -648,6 +659,92 @@ def test_the_measurement_process_gets_no_api_key(monkeypatch):
     assert "marcador-sintetico-de-chave" not in json.dumps(env)
     assert env.get("PATH") == "/usr/bin:/bin", "the rest of the environment is kept"
     assert seen["argv"][1:3] == ["-m", "hybrid_voice_kit.pipeline"]
+
+
+def test_the_scrubber_removes_the_host_when_the_error_quotes_only_the_netloc():
+    """The parser's own message may carry the netloc alone, so scrub by part."""
+    argv = ["--server-url", SECRET_URL]
+    child = f"python -m hybrid_voice_kit.pipeline: netloc '{SECRET_URL}' is refused\n"
+
+    scrubbed = measure._redact_text(child, argv)
+
+    for marker in SECRET_MARKERS:
+        assert marker not in scrubbed
+    assert measure.REDACTED in scrubbed
+
+
+def test_the_scrubber_removes_a_url_the_parent_cannot_parse():
+    """A URL with an NFKC-incompatible host is refused by ``urlsplit`` too."""
+    argv = ["--server-u=" + BAD_URL]
+    child = "error: netloc 'host-marcador-sintetico.invalid\u2100' refused\n"
+
+    scrubbed = measure._redact_text(child, argv)
+
+    assert BAD_URL_HOST not in scrubbed
+    assert measure.REDACTED in scrubbed
+
+
+def test_the_scrubber_leaves_a_command_without_the_flag_alone():
+    argv = ["--stt", "parakeet-v3-int8", "--server-model", "modelo-de-teste"]
+    child = "INFO stage=wake ms=1.0\n"
+
+    assert measure._redact_text(child, argv) == child
+
+
+@pytest.mark.parametrize("flag", ["--server-url", "--server-url=", "--server-u", "--server-u="])
+def test_a_bad_server_url_leaks_no_host_to_the_result_or_the_error(tmp_path, flag):
+    """A URL the parser refuses must not put its host anywhere the run records."""
+    in_path = audio_io.write_wav(tmp_path / "turn-1.wav", np.zeros(16000, dtype="float32"))
+    in_path.with_suffix(".txt").write_text("coloca um timer\n", encoding="utf-8")
+    turns = tmp_path / "turns.json"
+    measure.write_turns(
+        turns,
+        [
+            {
+                "turn": 1,
+                "text": "coloca um timer",
+                "expected_route": "local",
+                "path": str(in_path),
+            }
+        ],
+    )
+    result = tmp_path / "m4-run.json"
+    joiner = "" if flag.endswith("=") else " "
+    url_flag = flag + joiner + BAD_URL
+
+    completed = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "hybrid_voice_kit.pipeline.measure",
+            "run",
+            "--turns",
+            str(turns),
+            "--reps",
+            "1",
+            "--result",
+            str(result),
+            "--stt",
+            "parakeet-v3-int8",
+            "--tts",
+            "kokoro-pt-pf_dora",
+            "--server-model",
+            "modelo-de-teste",
+            *shlex.split(url_flag),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=120,
+        cwd=str(ROOT),
+        check=False,
+    )
+
+    assert completed.returncode != 0, completed.stderr
+    assert BAD_URL_HOST not in completed.stderr, "the host reached stderr"
+    assert BAD_URL_HOST not in completed.stdout, "the host reached stdout"
+    assert not result.exists(), "a run with a refused URL wrote a result"
+    if result.exists():
+        assert BAD_URL_HOST not in result.read_text(encoding="utf-8")
 
 
 def test_the_wake_extra_holds_openwakeword_and_the_pipeline_extra_does_not():

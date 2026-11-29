@@ -575,6 +575,12 @@ def _run_cli(argv):
 
     The process gets :func:`_child_env`: the key of the text server is removed,
     because the fake server of the run keeps the headers it receives in memory.
+
+    The child's own output is scrubbed of the server URL before it is returned:
+    the CLI prints the message of the error it catches, and a URL the parser
+    refuses used to carry its host there. :func:`_redact_text` removes every
+    spelling of the URL the parent was given, so the error the caller reports
+    carries no part of the endpoint.
     """
     completed = subprocess.run(
         [sys.executable, "-m", "hybrid_voice_kit.pipeline", *argv],
@@ -583,7 +589,61 @@ def _run_cli(argv):
         check=False,
         env=_child_env(),
     )
-    return completed.returncode, completed.stderr + completed.stdout
+    return completed.returncode, _redact_text(completed.stderr + completed.stdout, argv)
+
+
+def _redact_text(text, argv):
+    """Return ``text`` with every value of a :data:`SECRET_FLAGS` flag removed.
+
+    ``argv`` is the child's argument list, so the values come from the same
+    place the loop read them. Longer values go first, so a path of a URL is
+    replaced before the URL that holds it; a value of a few characters would
+    make the redaction itself meaningless, so only values of six or more are
+    replaced. A URL the loop refused is taken apart too, because the error may
+    quote only the netloc while the value in ``argv`` is the whole URL.
+    """
+    values = _secret_values(argv)
+    for value in values:
+        text = text.replace(value, REDACTED)
+    for value in values:
+        text = _redact_parts(text, value)
+    return text
+
+
+def _secret_values(argv):
+    """Return the values of the :data:`SECRET_FLAGS` flags of ``argv``, longest first."""
+    options = _loop_options()
+    values = []
+    for index, word in enumerate(argv):
+        if not word.startswith("--"):
+            continue
+        name, separator, inline = word.partition("=")
+        try:
+            option = _resolve_option(name, options)
+        except ValueError:
+            continue
+        if option not in SECRET_FLAGS:
+            continue
+        if separator:
+            values.append(inline)
+        elif index + 1 < len(argv):
+            values.append(argv[index + 1])
+    return sorted({value for value in values if len(value) >= 6}, key=len, reverse=True)
+
+
+def _redact_parts(text, value):
+    """Return ``text`` with the host and the path of ``value`` replaced too.
+
+    The CLI may print only part of a URL it refused, and :func:`urlsplit` may
+    refuse ``value`` as well, so the parts are taken by hand here.
+    """
+    rest = value.split("://", 1)[-1]
+    netloc, _, path = rest.partition("/")
+    host = netloc.rpartition("@")[2].split(":", 1)[0]
+    for part in (netloc, host, path):
+        if len(part) >= 6:
+            text = text.replace(part, REDACTED)
+    return text
 
 
 def _tail(text, lines=5):

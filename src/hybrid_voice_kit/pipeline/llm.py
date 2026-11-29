@@ -177,7 +177,18 @@ def server_stage(
 
 
 def _completions_url(base_url):
-    parts = urllib.parse.urlsplit(base_url)
+    """Return the completions URL of ``base_url``, or raise a fixed message.
+
+    The message never carries ``base_url`` nor any part of it. ``urlsplit``
+    itself raises a ``ValueError`` that quotes the netloc for a host with a
+    character NFKC normalization rejects, and the CLI prints the message of the
+    error it catches: a host given through Colab Secrets would reach stderr
+    there. The caller gets the same fixed sentence for every bad URL instead.
+    """
+    try:
+        parts = urllib.parse.urlsplit(base_url)
+    except ValueError:
+        raise ValueError("base_url must be an http or https URL") from None
     if parts.scheme not in ("http", "https") or not parts.netloc:
         raise ValueError("base_url must be an http or https URL")
     if parts.username is not None or parts.password is not None:
