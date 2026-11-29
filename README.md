@@ -1,6 +1,10 @@
 # hybrid-voice-kit
 
-> **Status: idea.** No code yet. This file says what the project is, why it exists, and how we will know it works.
+> **Status: round 1, in progress.** M2 was measured on Colab and is `partial` on
+> the phones; M3 v0 is `done`; M4 is `partial`, because the Python loop runs and
+> the mobile app is out of round 1; M5 is `not started`. The states, the numbers
+> and their sources are under [Milestones](#milestones) and
+> [Measured so far](#measured-so-far).
 
 **Voice on the phone, brain on the server.** An open source kit for apps that want to talk with people by voice without paying a realtime speech API for every second of audio.
 
@@ -53,41 +57,110 @@ The decision model follows the "System One" idea from [Jev](https://vercel.com/i
 - **Cost by design.** Audio stays on the phone, and only text reaches the server. Some turns never reach the server at all.
 - **Honest numbers.** Every model ships with what it was measured on, including where it fails.
 
-## Building blocks (to evaluate)
+## Building blocks
 
-| Part | First candidates | Notes |
+The choices confirmed in the licence check, with their exact versions and
+licences in [THIRD_PARTY.md](THIRD_PARTY.md).
+
+| Part | Choice | Notes |
 |---|---|---|
-| Wake word | [ptbr-wakeword-trainer](https://github.com/evertonresende/ptbr-wakeword-trainer) (openWakeWord, Python) | trained on synthetic voices; needs real recordings |
-| Voice activity | Silero VAD | small and well known |
-| Speech to text | sherpa-onnx streaming models, Whisper variants | pt-BR quality on phone CPUs is the big unknown |
-| Decision model | Qwen 0.5B–1.5B with a decision head, distilled from a large LLM | the core research piece |
-| Text to speech | Kokoro, Piper-style voices, sherpa-onnx TTS | pt-BR voice quality and licence |
-| Mobile runtime | TFLite / ONNX Runtime / sherpa-onnx (native or React Native wrappers) | one runtime if possible; logic mirrors the Python reference |
-| Server | Python (FastAPI) in front of any OpenAI-compatible text API | no audio |
+| Wake word | openWakeWord runtime | Apache-2.0 code; the pre-trained weights are non-commercial, so the M4 loop runs the stub wake word (owner decision D2) |
+| Voice activity | Silero VAD | MIT, through ONNX Runtime |
+| Speech to text | `parakeet-v3-int8`, `whisper-small-ct2`, `whisper-small-int8` | sherpa-onnx and CTranslate2; measured in [BENCHMARKS.md](docs/BENCHMARKS.md) |
+| Decision model | Qwen2.5-0.5B-Instruct, frozen, with a linear decision head | Apache-2.0 backbone; [DECISION_MODEL.md](docs/DECISION_MODEL.md) |
+| Text to speech | Kokoro voices `pf_dora` and `pm_alex`; Piper voices `pt_BR-faber-medium` and `pt_BR-cadu-medium` | Kokoro is Apache-2.0; the Piper runtime is GPL and measurement-only |
+| Reference ASR | Whisper large-v3 | Apache-2.0 on the model card, MIT upstream; GPU, score phase only |
+| Benchmark data | FLEURS `pt_br` | CC BY 4.0; a fixed sample of the test split |
+| Mobile runtime | ONNX Runtime, through sherpa-onnx | no phone run in round 1 |
+| Text server | a chat-completions text API | the repo holds the client and a loopback fake for the tests |
 
 ## Milestones
 
-- **M0** This document.
-- **M1** Publish the pt-BR wake word trainer (its own repo, Apache 2.0, Python).
-- **M2** Benchmark speech to text and text to speech in pt-BR on two real phones (one recent, one 4–5 years old): accuracy, latency, battery, heat.
-- **M3** Decision model v0: dataset of app utterances (synthetic + real), distillation from a large LLM, calibration, and a "send to server" threshold.
-- **M4** Python reference pipeline running the full loop on a laptop (same models as the phone), then a thin mobile demo app that matches it.
-- **M5** An event API shaped like the OpenAI Realtime API (session, input audio, response deltas), so apps can switch with small changes.
+| Milestone | State | Evidence |
+|---|---|---|
+| **M0** The idea and the round-1 plan | done | [docs/PLAN.md](docs/PLAN.md) |
+| **M1** The pt-BR wake word trainer, in its own repository | done, outside this repository | [ptbr-wakeword-trainer](https://github.com/evertonresende/ptbr-wakeword-trainer) |
+| **M2** Speech-to-text and text-to-speech benchmark in pt-BR | partial: measured on Colab on 2026-11-29; the phones are `not run` | [BENCHMARKS.md](docs/BENCHMARKS.md), [PHONE_PROTOCOL.md](docs/PHONE_PROTOCOL.md) |
+| **M3** Decision model v0 | done: measured on Colab on 2026-11-28 | [DECISION_MODEL.md](docs/DECISION_MODEL.md), [decision_v0.json](benchmarks/results/decision_v0.json) |
+| **M4** Python reference pipeline, then a thin mobile demo app | partial: the Python loop ran on Colab on 2026-11-29 with the stub wake word; the mobile app is out of round 1 | [BENCHMARKS.md §6](docs/BENCHMARKS.md#6-pipeline-m4), [m4-run.json](benchmarks/results/m4-run.json) |
+| **M5** An event API shaped like a realtime speech API | not started, out of round 1 | — |
 
-## How we will know it works
+## Measured so far
 
-- Cost per minute of conversation, compared with a realtime speech API.
-- End-to-end latency (end of speech → first sound of the answer), p50 and p95.
-- Share of turns solved on the phone without the server.
-- Decision model accuracy and calibration (when it says 90%, is it right about 90% of the time?).
-- Battery use per hour with the wake word on.
+Every number below comes from the committed result JSON of its run, and the
+linked page is the one that explains that run. Anything not measured is written
+`not run`.
+
+| Result | Value | Run and source |
+|---|---|---|
+| Speech to text, `parakeet-v3-int8`, WER over 200 FLEURS `pt_br` utterances | 0.049753 | Colab, 2026-11-29, [BENCHMARKS.md §2](docs/BENCHMARKS.md#2-speech-to-text) |
+| Speech to text, `whisper-small-ct2`, WER over the same 200 utterances | 0.059404 | [BENCHMARKS.md §2](docs/BENCHMARKS.md#2-speech-to-text) |
+| Speech to text, `whisper-small-int8`, WER over the same 200 utterances | 0.066695 | [BENCHMARKS.md §2](docs/BENCHMARKS.md#2-speech-to-text) |
+| Text to speech, `kokoro-pt-pf_dora`, round-trip WER over 100 texts | 0.019658 | Colab, 2026-11-29, [BENCHMARKS.md §3](docs/BENCHMARKS.md#3-text-to-speech) |
+| Text to speech, `piper-pt-cadu`, time to first audio | 0.745421 s | [BENCHMARKS.md §3](docs/BENCHMARKS.md#3-text-to-speech) |
+| Decision model, accuracy over 179 test rows | 0.8101 | Colab, 2026-11-28, [DECISION_MODEL.md §5](docs/DECISION_MODEL.md#5-results) |
+| Decision model, turns kept on the phone | 57.0% | [DECISION_MODEL.md §5](docs/DECISION_MODEL.md#5-results) |
+| Decision model, precision of the kept turns | 0.9216 | [DECISION_MODEL.md §5](docs/DECISION_MODEL.md#5-results) |
+| M4 loop, `stt` p50 / p95 | 485.678 / 961.707 ms | Colab, 2026-11-29, [BENCHMARKS.md §6](docs/BENCHMARKS.md#6-pipeline-m4) |
+| M4 loop, `tts` p50 / p95 | 1619.183 / 2409.827 ms | [BENCHMARKS.md §6](docs/BENCHMARKS.md#6-pipeline-m4) |
+
+The M2 and M4 runs used a Colab Tesla T4, and the on-device candidates were
+forced to its CPU with `--threads 2` (plan principle 4): a Colab CPU is not a
+phone CPU. The M4 loop ran with the stub wake word; the real wake word stage is
+`not run`.
+
+## Quick start
+
+Python 3.11 or newer, as [pyproject.toml](pyproject.toml) requires. The default
+install is light: `numpy`, plus `pytest` and `ruff` for development.
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -e '.[dev]'
+.venv/bin/python -m pytest -q
+.venv/bin/ruff check .
+```
+
+The reference loop runs end to end with `--backends stub`: no model, no
+download and no audio of a person. The stub speech to text reads the transcript
+from a `.txt` file beside the input wav, and the loopback fake answers the text
+server:
+
+```bash
+mkdir -p out
+.venv/bin/python tests/fake_llm.py --seconds 120 --ready-file out/server-url &
+# in.wav: 16 kHz mono 16-bit; in.txt: what the person "said"
+.venv/bin/python -m hybrid_voice_kit.pipeline \
+  --in in.wav --out out/reply.wav \
+  --server-url "$(cat out/server-url)" --server-model modelo-de-teste \
+  --backends stub
+```
+
+The run prints one `stage=<name> ms=<float>` line per stage and a final
+`route=<route> total_ms=<float>`. The real backends need the `bench`, `train` and
+`pipeline` extras and the pinned models; `colab/m2_bench.sh`, `colab/m3_train.sh`
+and `colab/m4_run.sh` are the scripts that install and drive them on Colab.
+
+## Not run in round 1
+
+- **The phones.** No phone measured any speech to text model or voice. The
+  protocol the owner follows is in
+  [PHONE_PROTOCOL.md](docs/PHONE_PROTOCOL.md); the phone runs of
+  `whisper-small-ct2`, Kokoro and Piper are `not run`.
+- **The real wake word stage.** The M4 loop runs the stub wake word (D2),
+  because the pre-trained openWakeWord weights are non-commercial. The real
+  stage is `not run`.
+- **The mobile demo app.** Out of round 1; the Python loop is the reference.
+- **M5, the event API.** Not started, out of round 1.
 
 ## Open questions
 
-- Licences of base models and datasets (some speech datasets are non-commercial).
 - The minimum phone we support.
 - iOS audio session rules (always-on listening, sharing the mic with the app's own recorder).
 - Whether one small model can do both the decision and simple short answers.
+- The licences of future models and datasets. Round 1 is closed in
+  [THIRD_PARTY.md](THIRD_PARTY.md); the pre-trained openWakeWord weights stay
+  non-commercial and are not used.
 
 ## Prior art
 
