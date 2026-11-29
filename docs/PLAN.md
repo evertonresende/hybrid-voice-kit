@@ -252,7 +252,7 @@ Done: T01–T07, T11–T15, T18–T22, T28 and T16a. The first T16b attempt (at 
 | 7 | editing child | T17, review, push | green CI |
 | 8 | editing child | T27 once the owner answers, review, push. On a no, the orchestrator drops `whisper-small-int8` from D3-A and T08 instead, and T08b measures the other two ids. The owner answered `whisper ok` on 2026-11-28, so the id stays | green CI |
 | 9 | GPU executor | one runtime session at a green tip that holds orders 1, 2, 3, 4 and 8: T08b, then T09b. Ran on 2026-11-28 at `570658b`: the smoke failed, so T09b did not run (T08b Status) | the hand-over files and the cell log |
-| 9a | editing child | F-04, review, push. It edits `bench/stt.py` and `tests/test_bench_stt.py`, which T27 (order 8) also edits | green CI on a tip that holds F-04 |
+| 9a | editing child | F-04, review, push. It edits `bench/stt.py` and `tests/test_bench_stt.py`, which T27 (order 8) also edits. Pushed on 2026-11-29 at `e4f2168`; run `46208113349` on `e4f2168bc6e080e8a89f91c77358d4fcb8d1f7b3` is `success` for both `tests (3.11)` and `tests (3.13)` | green CI on a tip that holds F-04 |
 | 9b | GPU executor | a new runtime session at a green tip that holds orders 1, 2, 3, 4, 8 and 9a: T08b again from the start, then T09b in the same session (≈ 2.4 h, "Colab runtime estimate"). It waits for the owner's answer on PyAV (F-04 Facts, Licence of PyAV). On a no, it also waits for another green tip: one that holds the change that removes `whisper-small-ct2` from `BACKENDS`, from the downloads and from `STT_IDS` (the list the `stt` loop of `colab/m2_bench.sh`, line 137, walks in the smoke and in the full run), and leaves `av` out of `setup` (F-04 Facts) | the hand-over files and the cell log |
 | 10 | editing child | T08c and T09c, one commit each, review, push | green CI |
 | 11 | editing child | T10, review, push | green CI |
@@ -1819,7 +1819,7 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
   - `_load_whisper_small.transcribe` now runs `samples, _sample_rate = _read_wav_float32(path)` and `model.transcribe(samples, language="pt")`, with the same `WhisperModel` arguments as before. The fake records `("float32", [0.0, 0.5, -1.0], {"language": "pt"})`, matching the PyAV-free path of the other two ids. No change to `BACKEND_PACKAGES`, the other loaders or the JSON fields; no change to `pyproject.toml` or `colab/m2_bench.sh`; no new dependency.
   - **`not run`:** faster-whisper, CTranslate2, PyAV and the real decode. The repo `.venv` has none of them (principle 2), so the new test runs only against the fake `faster_whisper` module. The first real decode of `whisper-small-ct2` is the `0 failure(s)` line of its STT smoke in the second T08b attempt.
   - **PyAV licence:** the `THIRD_PARTY.md` row of Files is in. Its answer from the owner is still open, and F-04 does not wait for it: the change only removes PyAV calls, and the install and the import that faster-whisper forces stay. The answer goes in "Owner decisions" once given.
-  - **CI:** no push yet, so the box below stays open until the orchestrator's push and its green run.
+  - **CI:** pushed on 2026-11-29; run `46208113349` of `tests.yml` on `e4f2168bc6e080e8a89f91c77358d4fcb8d1f7b3` is `success` for both `tests (3.11)` and `tests (3.13)`.
 - **Goal:** `whisper-small-ct2` transcribes the FLEURS wav files whatever PyAV version pip picks, so the second T08b attempt scores all three STT ids (B2). This fixes the failure of the first T08b attempt (principle 7).
 - **Facts.**
   - **The failure.** The first T08b attempt ran on 2026-11-28 on a Colab T4 at `570658b9c9fc46e10981d38cd03a6adc1642d25b`. In the STT smoke, `whisper-small-ct2` wrote `0/5 scored, 5 failure(s)` (log line 399). Every row of its smoke JSON has the `error` `TypeError: open() got an unexpected keyword argument 'metadata_errors'` and a `decode_s` of at most 0.000384 s, while the model load passed (`load_s` 3.602289). So the failure is in the audio input, before any decoding. `pip install -e '.[bench]'` installed `faster-whisper-1.2.1` and `av-19.0.2`. `av` is not pinned: it came from `av>=11`, a requirement of faster-whisper (log lines 81–82 and 274).
@@ -1895,7 +1895,7 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
   - [x] `.venv/bin/python -m pytest -q` is green and `.venv/bin/ruff check .` is clean.
   - [x] No change to `pyproject.toml` or `colab/m2_bench.sh`, and no new dependency.
   - [x] `THIRD_PARTY.md` has the PyAV row of Files.
-  - [ ] The CI run of the pushed tip is `success` for `tests (3.11)` and `tests (3.13)`.
+  - [x] The CI run of the pushed tip is `success` for `tests (3.11)` and `tests (3.13)`: run `46208113349` on `e4f2168bc6e080e8a89f91c77358d4fcb8d1f7b3`.
   - [x] The F-04 Status says that the real decode of `whisper-small-ct2` is `not run` until the STT smoke of the second T08b attempt.
 - **Test command:** `.venv/bin/python -m pytest -q tests/test_bench_stt.py`
 - **Gate:** none
