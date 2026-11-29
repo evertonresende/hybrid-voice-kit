@@ -988,10 +988,11 @@ NEWLINE_URL = (
 def test_a_failed_turn_hides_a_value_the_cli_printed_across_two_lines(tmp_path):
     """The whole output is redacted before its tail is cut, so the two halves are hidden as one.
 
-    The log holds the URL in the middle of seven lines, so the two halves of the value are
-    caught by the five-line tail only when they were already joined into one ``<redacted>``.
-    Redacting after the cut leaves the first half in the tail, and the whole-tail comparison
-    below names it.
+    The log holds six entries on seven lines: the entry with the URL spans the third and the
+    fourth. Redacted first, the value is one ``<redacted>`` on one line, and the five-line tail
+    is the one below. Cut first, the tail starts at the third line and keeps both halves, and
+    the redaction after the cut hides only their host and path, which the whole-tail
+    comparison below names.
     """
     turns = [{"turn": 1, "text": "a", "expected_route": "local", "path": "t1.wav"}]
     log = (
