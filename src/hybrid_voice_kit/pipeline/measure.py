@@ -25,8 +25,6 @@ this module loads none of them.
 """
 
 import argparse
-import contextlib
-import io
 import json
 import logging
 import os
@@ -67,6 +65,9 @@ WAKE_STUB = "stub"
 
 REDACTED = "<redacted>"
 """What the run record and the diagnostics show in place of a value that may be a secret."""
+
+REFUSED = "the command line was refused; see the usage above, or --help"
+"""The one line a refusal of the measurement's parser writes after the usage."""
 
 SECRET_FLAGS = ("--server-url",)
 """The flags whose value may come from Colab Secrets and must not be stamped."""
@@ -412,8 +413,8 @@ def run(turns, reps, cli_args, result_path, *, runner=None):
 
     The log is parsed as the CLI wrote it. An error that quotes the CLI output,
     or what the log measured, goes through :func:`_redact_text` with
-    ``cli_args``, so no URL the caller passed shows in it, whatever flag
-    carried it.
+    ``cli_args``, which hides their values in it, whatever flag carried them,
+    with the gap that function names.
 
     The document pools the milliseconds of every repetition of a stage into its
     p50 and p95, and keeps the expected and the seen route of each repetition.
@@ -512,7 +513,7 @@ def write_result(path, result):
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else [str(arg) for arg in argv]
-    args = _parse(argv)
+    args = _build_parser().parse_args(argv)
     if args.command == "turns":
         turns = make_turns(args.tts, args.out, threads=args.threads)
         print(f"wrote {len(turns)} turns to {Path(args.out) / TURNS_FILE}")
@@ -531,28 +532,31 @@ def main(argv=None):
     return document
 
 
-def _parse(argv):
-    """Return the parsed ``argv``; a refused one is reported with its values hidden.
+class _Parser(argparse.ArgumentParser):
+    """An argparse parser whose refusal takes nothing from the command line.
 
-    On a bad command line argparse writes its usage and its error to stderr and
-    exits 2, and the error quotes the word it refused: ``--server-=URL`` as an
-    ambiguous prefix, ``--serverurl=URL`` as an unknown flag, ``--reps URL`` as
-    a bad number. None of them resolves to ``--server-url``, so a redaction by
-    flag would let the URL through. Whatever the parser writes to stderr is
-    held here and written only after :func:`_redact_text` has hidden the values
-    of ``argv`` in it, as they are and as ``%r`` escapes them. The help goes to
-    stdout and quotes no value.
+    argparse builds the message of :meth:`error` from the word it refused, in
+    the form its parsing left it: whole, after an ``=``, or after a one-letter
+    flag (``-h--URL`` quotes ``--URL``), as it is or as :func:`repr` writes it.
+    ``repr`` escapes a single quote only when the piece it quotes holds both
+    quotes, so the form of a value depends on the text around it, and no
+    redaction by the words of ``argv`` can know it. So :meth:`error` drops the
+    message: it writes the usage, which argparse builds from the parser alone,
+    and :data:`REFUSED`, then exits 2 as argparse does. The two commands are of
+    this class too, because ``add_subparsers`` builds them with the class of
+    their parent. In the ``argparse.py`` of 3.11.14, 3.12.3, 3.12.12 and
+    3.13.9, :meth:`error` is the only path to stderr of a parser that, like
+    this one, declares no deprecated argument (3.13 warns about those); the
+    help goes to stdout.
     """
-    held = io.StringIO()
-    try:
-        with contextlib.redirect_stderr(held):
-            return _build_parser().parse_args(argv)
-    finally:
-        sys.stderr.write(_redact_text(held.getvalue(), argv))
+
+    def error(self, message):
+        self.print_usage(sys.stderr)
+        self.exit(2, f"{self.prog}: error: {REFUSED}\n")
 
 
 def _build_parser():
-    parser = argparse.ArgumentParser(
+    parser = _Parser(
         prog="python -m hybrid_voice_kit.pipeline.measure",
         description="Synthesize the M4 turns and measure the reference loop on them.",
     )
@@ -652,23 +656,23 @@ def _run_cli(argv):
 def _redact_text(text, argv):
     """Return ``text`` with the values of ``argv`` replaced by :data:`REDACTED`.
 
-    This is the one rule for every diagnostic that quotes text this module did
-    not write: the messages of its own parser, and the CLI output or log that
-    an error of :func:`run` quotes. Such a text gives no way to tell which word
-    is the server URL: argparse quotes ``--server-=URL`` as an ambiguous
-    prefix, ``--serverurl=URL`` as an unknown flag and ``--reps URL`` as a bad
-    number. So every value of six characters or more is hidden
-    (:func:`_hidden_values`), whatever flag it came with, and so are its
+    This is the rule for the CLI output or log that an error of :func:`run`
+    quotes, which this module did not write. Such a text gives no way to tell
+    which word is the server URL, so every value of six characters or more is
+    hidden (:func:`_hidden_values`), whatever flag it came with, and so are its
     netloc, host and path when they have six characters or more, because the
-    CLI may quote only part of a URL it refused.
+    CLI may quote only part of a URL it refused. Each of them is hidden as it
+    is and as :func:`repr` writes it, which doubles a backslash and escapes a
+    newline, a control character and, in a string that holds both quotes, the
+    single quote.
 
-    Each of them is hidden in the two forms in which argparse quotes a word of
-    the command line, in Python 3.11 to 3.13: as it is, with ``%s`` (an
-    unrecognized argument, an ambiguous option), and as :func:`repr` writes it,
-    with ``%r`` (an invalid number or choice, an ignored explicit argument).
-    ``repr`` doubles a backslash and escapes a newline, a control character
-    and, in a word that holds both quotes, the single quote, so the plain word
-    is not in that message.
+    It is a redaction by case, and it has a known gap: the loop's own parser
+    quotes a word it refuses in a form of its own. A ``cli_args`` word such as
+    ``-h--URL`` comes back as :func:`repr` writes the suffix ``--URL``, and when
+    that suffix holds both quotes, a part of the URL with one quote shows
+    escaped, which none of these strings matches. The cure is the one of
+    :class:`_Parser`, in the loop's own parser. The measurement's own parser
+    does not come here: its refusal takes nothing from ``argv``.
 
     The measurement never goes through here: :func:`run` parses the log as the
     CLI wrote it.
@@ -704,7 +708,7 @@ def _hidden_values(argv):
     has none, stays only when it is spelled like a flag name
     (:data:`_FLAG_NAME`), because the error and the usage name the flags.
     Any other word that starts with ``-``, such as ``--server-urlhttps://...``
-    or ``-host/path``, is no flag of either parser, and argparse may quote it
+    or ``-host/path``, is no flag of the loop's parser, and argparse may quote it
     whole, as an unrecognized argument, so it is hidden too.
     """
     values = []

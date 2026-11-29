@@ -5,6 +5,7 @@ returns a canned log, and the three request texts are generic pt-BR phrases. The
 audio is synthetic, never a recording of a person.
 """
 
+import argparse
 import json
 import shlex
 import subprocess
@@ -861,31 +862,6 @@ RUN_ARGV = [
 """Every flag of ``run`` but the server URL, so each case below fails on its URL word."""
 
 
-@pytest.mark.parametrize(
-    "words",
-    [
-        ["--server-=" + SECRET_URL],
-        ["--server-url", "x", "--serverurl=" + SECRET_URL],
-        ["--server-url", "x", "--serverurl", SECRET_URL],
-        ["--server-url", "x", SECRET_URL],
-        ["--server-url", "x", "--reps", SECRET_URL],
-        ["--server-url", "x", "--reps=" + SECRET_URL],
-    ],
-)
-def test_a_refused_command_line_is_reported_with_every_value_hidden(capsys, words):
-    """argparse quotes the word it refuses, and it cannot tell which one is the URL."""
-    with pytest.raises(SystemExit) as info:
-        measure.main(RUN_ARGV + words)
-
-    captured = capsys.readouterr()
-    assert info.value.code == 2
-    assert "error:" in captured.err
-    assert measure.REDACTED in captured.err
-    for marker in SECRET_MARKERS:
-        assert marker not in captured.err
-        assert marker not in captured.out
-
-
 ESCAPED_CHARACTERS = {"backslash": "\\", "both-quotes": "'\"", "newline": "\n", "control": "\x07"}
 """Characters that :func:`repr`, and so argparse's ``%r``, writes escaped."""
 
@@ -902,61 +878,85 @@ def _credential_url(escaped):
     )
 
 
-@pytest.mark.parametrize("escaped", ESCAPED_CHARACTERS.values(), ids=ESCAPED_CHARACTERS.keys())
-@pytest.mark.parametrize(
-    "argv_of",
-    [
-        lambda url: RUN_ARGV + ["--server-url", "x", "--reps", url],
-        lambda url: RUN_ARGV + ["--server-url", "x", "--reps=" + url],
-        lambda url: RUN_ARGV + ["--server-url", "x", "--help=" + url],
-        lambda url: [url],
-    ],
-    ids=["invalid-int", "invalid-int-after-equals", "ignored-explicit-argument", "invalid-choice"],
+HOSTILE_URL = (
+    "https://usuario-sintetico:senha-sintetica'\\\n\x07resto-sintetico"
+    '@texto.private.invalid/v1/marcador-sintetico-de-segredo"caminho'
 )
-def test_a_value_argparse_quotes_with_repr_is_hidden_with_its_escapes(capsys, argv_of, escaped):
-    """argparse quotes these values with ``%r``, which doubles a backslash and escapes a quote."""
+"""A synthetic URL with a backslash, a newline, a control character and both quotes."""
+
+REFUSED_LINES = {
+    "ambiguous-prefix": lambda url: RUN_ARGV + ["--server-=" + url],
+    "unknown-flag-equals": lambda url: RUN_ARGV + ["--server-url", "x", "--serverurl=" + url],
+    "unknown-flag": lambda url: RUN_ARGV + ["--server-url", "x", "--serverurl", url],
+    "extra-word": lambda url: RUN_ARGV + ["--server-url", "x", url],
+    "invalid-int": lambda url: RUN_ARGV + ["--server-url", "x", "--reps", url],
+    "invalid-int-after-equals": lambda url: RUN_ARGV + ["--server-url", "x", "--reps=" + url],
+    "ignored-explicit-argument": lambda url: RUN_ARGV + ["--server-url", "x", "--help=" + url],
+    "suffix-of-h": lambda url: RUN_ARGV + ["--server-url", "x", "-h--" + url],
+    "invalid-choice": lambda url: [url],
+    "choice-after-double-dash": lambda url: ["--", '-chave"sintetica=' + url.replace('"', "")],
+    "single-dash": lambda url: RUN_ARGV + ["--server-url", "x", "-" + url.split("://", 1)[1]],
+    "double-dash": lambda url: RUN_ARGV + ["--server-url", "x", "--" + url],
+    "glued-to-the-flag": lambda url: RUN_ARGV + ["--server-url", "x", "--server-url" + url],
+}
+"""Command lines the measurement refuses, each on a word that holds the URL.
+
+After ``--`` the double quote sits before the ``=`` only: the argparse of 3.12.12 and 3.13.9
+then quotes the whole word with ``repr``, which escapes the single quote of the URL there and
+not in the URL alone.
+"""
+
+
+def _measure_parsers():
+    """Return the measurement's parser and the parsers of its two commands, by name."""
+    parser = measure._build_parser()
+    (commands,) = [a for a in parser._actions if isinstance(a, argparse._SubParsersAction)]
+    return {"measure": parser, **commands.choices}
+
+
+def _refusal(parser):
+    """Return what a refusal by ``parser`` writes to stderr: its usage and one fixed line."""
+    return parser.format_usage() + f"{parser.prog}: error: {measure.REFUSED}\n"
+
+
+@pytest.mark.parametrize("name", ["measure", "turns", "run"])
+def test_no_parser_of_the_measurement_prints_the_message_argparse_built(capsys, name):
+    """argparse builds the message of ``error`` from the words it refused, in forms of its own."""
+    parser = _measure_parsers()[name]
+
     with pytest.raises(SystemExit) as info:
-        measure.main(argv_of(_credential_url(escaped)))
+        parser.error(f"argument --reps: invalid int value: {HOSTILE_URL!r}")
 
     captured = capsys.readouterr()
     assert info.value.code == 2
-    assert "error:" in captured.err
-    assert measure.REDACTED in captured.err
+    assert captured.err == _refusal(parser)
+    assert captured.out == ""
+
+
+@pytest.mark.parametrize("url", [SECRET_URL, HOSTILE_URL], ids=["plain", "hostile"])
+@pytest.mark.parametrize("argv_of", REFUSED_LINES.values(), ids=REFUSED_LINES.keys())
+def test_a_refused_command_line_is_reported_with_nothing_taken_from_it(capsys, argv_of, url):
+    """The refusal is a usage and a fixed line, so no form of the URL can reach it."""
+    with pytest.raises(SystemExit) as info:
+        measure.main(argv_of(url))
+
+    captured = capsys.readouterr()
+    assert info.value.code == 2
     for marker in CREDENTIAL_MARKERS:
         assert marker not in captured.err
         assert marker not in captured.out
+    assert captured.err in {_refusal(parser) for parser in _measure_parsers().values()}
 
 
-@pytest.mark.parametrize(
-    "word",
-    [
-        "-texto.private.invalid/v1/marcador-sintetico-de-segredo",
-        "--" + SECRET_URL,
-        "--server-url" + SECRET_URL,
-    ],
-    ids=["single-dash", "double-dash", "glued-to-the-flag"],
-)
-def test_a_dash_word_that_is_no_flag_name_is_hidden(capsys, word):
-    """argparse quotes a word it takes for an unknown flag whole, as an unrecognized argument."""
-    with pytest.raises(SystemExit) as info:
-        measure.main(RUN_ARGV + ["--server-url", "x", word])
-
-    captured = capsys.readouterr()
-    assert info.value.code == 2
-    assert "unrecognized arguments: " + measure.REDACTED in captured.err
-    for marker in SECRET_MARKERS:
-        assert marker not in captured.err
-        assert marker not in captured.out
-
-
-def test_a_refused_command_line_still_names_its_flags(capsys):
-    """A flag name is no value: the error and the usage keep the flags of argv."""
+def test_a_refused_run_shows_the_usage_with_every_flag_of_run(capsys):
+    """The usage names the flags, and argparse builds it from the parser, not from argv."""
     with pytest.raises(SystemExit):
         measure.main(RUN_ARGV + ["--server-url", "x", "--reps", SECRET_URL])
 
     err = capsys.readouterr().err
-    assert "argument --reps: invalid int value: " in err
-    for flag in ("--turns", "--result", "--server-url", "--server-model"):
+    assert err == _refusal(_measure_parsers()["run"])
+    flags = ("--turns", "--reps", "--result", "--stt", "--tts", "--server-url", "--server-model")
+    for flag in (*flags, "--threads"):
         assert flag in err
 
 
