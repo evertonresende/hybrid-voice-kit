@@ -289,9 +289,11 @@ _NO_CONTENT = "the text server answer has no usable choices[0].message.content"
 def _content(body):
     """Return the reply text of ``body``, or raise an :class:`LlmError` with no context.
 
-    The parse error of a body that is not JSON holds the body in its ``doc``,
-    and a server may echo the bearer or the path there, so it is not the
-    context of the :class:`LlmError` (:func:`_raise_alone`).
+    The parse error of a body that is not JSON holds the body: in the ``doc``
+    of a ``JSONDecodeError``, or in the ``object`` of a ``UnicodeDecodeError``
+    when ``json.loads`` cannot decode its bytes. A server may echo the bearer
+    or the path there, so it is not the context of the :class:`LlmError`
+    (:func:`_raise_alone`).
     """
     try:
         document = json.loads(body)
