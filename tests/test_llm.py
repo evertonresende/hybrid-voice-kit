@@ -384,9 +384,11 @@ def _host_label_too_long(monkeypatch):
     3.11.18 and the local 3.12.3, and ``UnicodeEncodeError`` in 3.13.9 and 3.13.18,
     which the clause of the encoding error answers. The host here is ASCII, so in
     3.13 ``Codec.encode`` raises it itself, with the whole host, the long label and
-    ``.invalid``, as its ``object``. ``ToASCII``, which ``Codec.encode`` calls label by
-    label for a host that is not ASCII, raises one whose ``object`` is the label, and
-    ``Codec.encode`` raises a new one over the whole host in its place.
+    ``.invalid``, as its ``object``, and on the path that is not ASCII it raises a new
+    one over that same whole host in place of the error of ``ToASCII``. ``ToASCII``,
+    which ``Codec.encode`` calls label by label for a host that is not ASCII, may raise
+    one whose ``object`` is the normalized label, after ``nameprep``, not the one it
+    received.
     """
     messages = (f"{OTHER_FAILURE} (UnicodeError)", "the request could not be encoded")
     return f"http://{LONG_LABEL}.invalid/v1", (LONG_LABEL,), messages

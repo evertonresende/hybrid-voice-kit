@@ -47,11 +47,12 @@ rejected character in its escaped form and its position in the line.
 
 By the source of ``encodings/idna.py`` at 3.13.9 and 3.13.18 (the same file),
 the IDNA codec also raises a ``UnicodeEncodeError`` for a host name with a
-label that is too long, and the same clause answers it. Its ``object`` is the
-whole host name, not the label: ``Codec.encode`` checks an ASCII name itself,
-and for any other name it raises a new error over the whole name in place of
-the one of ``ToASCII``, which takes one label and has that label as its
-``object``.
+label that is too long, and the same clause answers it. The error that
+``Codec.encode`` delivers has the whole host name as its ``object``, on the
+ASCII path and on the non-ASCII one: it checks an ASCII name itself, and for
+any other name it raises a new error over the whole name in place of the one
+of ``ToASCII``. That inner error of ``ToASCII`` may hold the normalized label,
+after ``nameprep``, rather than the label it received.
 
 A redirect is never followed: the default urllib handler turns a 301/302/303 on
 a POST into a GET and keeps the ``Authorization`` header, which would hand the
