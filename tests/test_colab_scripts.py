@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = sorted((ROOT / "colab").glob("*.sh"))
 M2_SCRIPT = ROOT / "colab" / "m2_bench.sh"
 M3_SCRIPT = ROOT / "colab" / "m3_train.sh"
+M4_SCRIPT = ROOT / "colab" / "m4_run.sh"
 THIRD_PARTY = ROOT / "THIRD_PARTY.md"
 
 BASH = shutil.which("bash")
@@ -37,7 +38,12 @@ if [ "$name" = curl ]; then
   exit "${CURL_EXIT:-0}"
 fi
 if [ "$name" = python ]; then
+  prev=""
   for arg in "$@"; do
+    if [ "$prev" = "--ready-file" ]; then
+      printf 'http://127.0.0.1:9999\\n' > "$arg"
+    fi
+    prev="$arg"
     if [ "$arg" = score ]; then
       exit "${SCORE_EXIT:-0}"
     fi
@@ -900,3 +906,261 @@ def test_the_tts_argv_matches_the_real_parser(m2_clone, monkeypatch, limit):
     for entry in score_calls:
         assert entry["audio_dir"].startswith("out/tts/")
         assert entry["asr_device"] == 0
+
+
+M4_STT = "parakeet-v3-int8"
+M4_TTS = "kokoro-pt-pf_dora"
+
+
+@pytest.fixture()
+def m4_clone(tmp_path):
+    """A minimal clone with the real M4 script and stub tools on PATH."""
+    repo = tmp_path / "clone"
+    pipeline = repo / "src" / "hybrid_voice_kit" / "pipeline"
+    (repo / "colab").mkdir(parents=True)
+    pipeline.mkdir(parents=True)
+    shutil.copyfile(M4_SCRIPT, repo / "colab" / "m4_run.sh")
+    (pipeline / "measure.py").write_text("", encoding="utf-8")
+    fleurs_dir = repo / "data" / "fleurs_pt_br"
+    fleurs_dir.mkdir(parents=True)
+    (fleurs_dir / "manifest.jsonl").write_text("", encoding="utf-8")
+    turns_dir = repo / "out" / "turns"
+    turns_dir.mkdir(parents=True)
+    (turns_dir / "turns.json").write_text("[]", encoding="utf-8")
+    (repo / "tests").mkdir()
+    (repo / "tests" / "fake_llm.py").write_text("", encoding="utf-8")
+    (repo / "out").mkdir(exist_ok=True)
+
+    bin_dir = repo / "stub_bin"
+    bin_dir.mkdir()
+    for name in ("pip", "python", "curl", "nvidia-smi"):
+        stub = bin_dir / name
+        stub.write_text(_STUB, encoding="utf-8")
+        stub.chmod(0o755)
+    nproc = bin_dir / "nproc"
+    nproc.write_text("#!/bin/sh\necho 8\n", encoding="utf-8")
+    nproc.chmod(0o755)
+    return repo, bin_dir
+
+
+def _run_m4(
+    repo,
+    bin_dir,
+    argv,
+    *,
+    cwd=None,
+    pip_exit=0,
+    curl_exit=0,
+    python_exit=0,
+    extra=None,
+):
+    log = repo / "stub.log"
+    if log.exists():
+        log.unlink()
+    ready = repo / "out" / "server-url"
+    ready.parent.mkdir(parents=True, exist_ok=True)
+    ready.write_text("http://127.0.0.1:9999\n", encoding="utf-8")
+    env = dict(os.environ)
+    env["PATH"] = f"{bin_dir}{os.pathsep}{env.get('PATH', '')}"
+    env["STUB_LOG"] = str(log)
+    env["PIP_EXIT"] = str(pip_exit)
+    env["CURL_EXIT"] = str(curl_exit)
+    env["PYTHON_EXIT"] = str(python_exit)
+    env.pop("THREADS", None)
+    if extra:
+        env.update(extra)
+    result = subprocess.run(
+        [BASH, str(repo / "colab" / "m4_run.sh"), *argv],
+        cwd=str(cwd if cwd is not None else repo),
+        capture_output=True,
+        text=True,
+        check=False,
+        env=env,
+    )
+    calls = []
+    if log.exists():
+        for line in log.read_text(encoding="utf-8").splitlines():
+            fields = line.split("\t")
+            calls.append((fields[0], fields[1:]))
+    return result, calls
+
+
+def test_the_m4_script_exists_and_has_the_three_subcommands():
+    assert M4_SCRIPT.is_file(), "colab/m4_run.sh is missing"
+    text = _text(M4_SCRIPT)
+    for subcommand in ("setup", "smoke", "full"):
+        assert f"{subcommand})" in text, f"colab/m4_run.sh has no {subcommand} branch"
+
+
+def test_m4_run_names_every_backend_and_voice():
+    text = _text(M4_SCRIPT)
+    for backend_id in bench_stt.BACKENDS:
+        assert backend_id in text, f"colab/m4_run.sh does not name {backend_id}"
+    for voice_id in bench_tts.VOICES:
+        assert voice_id in text, f"colab/m4_run.sh does not name {voice_id}"
+
+
+def test_m4_run_stops_on_error_and_never_clones_or_commits():
+    text = _text(M4_SCRIPT)
+    assert "set -euo pipefail" in text
+    for forbidden in ("git clone", "git commit", "git push", "git checkout", "TOKEN"):
+        assert forbidden not in text, f"colab/m4_run.sh must not hold {forbidden!r}"
+
+
+@pytest.mark.skipif(BASH is None, reason="bash is not installed")
+@pytest.mark.parametrize(
+    "argv",
+    [
+        [],
+        ["bogus"],
+        ["setup"],
+        ["smoke", "--stt", M4_STT],
+        ["full", "--tts", M4_TTS],
+        ["setup", "--stt", M4_STT, "--tts", M4_TTS, "--bogus"],
+        ["setup", "--stt", "nope", "--tts", M4_TTS],
+        ["setup", "--stt", M4_STT, "--tts", "nope"],
+    ],
+)
+def test_m4_run_rejects_a_bad_argument_list(m4_clone, argv):
+    repo, bin_dir = m4_clone
+    result, calls = _run_m4(repo, bin_dir, argv)
+    assert result.returncode == 2
+    assert result.stderr.strip()
+    assert calls == []
+
+
+@pytest.mark.skipif(BASH is None, reason="bash is not installed")
+def test_m4_run_rejects_a_cwd_outside_the_clone(m4_clone, tmp_path):
+    repo, bin_dir = m4_clone
+    outside = tmp_path / "elsewhere"
+    outside.mkdir()
+    result, calls = _run_m4(
+        repo, bin_dir, ["setup", "--stt", M4_STT, "--tts", M4_TTS], cwd=outside
+    )
+    assert result.returncode == 2
+    assert "root of the clone" in result.stderr
+    assert calls == []
+
+
+@pytest.mark.skipif(BASH is None, reason="bash is not installed")
+def test_m4_run_setup_installs_the_three_extras_and_uninstalls_the_stale_torch(m4_clone):
+    repo, bin_dir = m4_clone
+    result, calls = _run_m4(repo, bin_dir, ["setup", "--stt", M4_STT, "--tts", M4_TTS])
+    assert result.returncode == 0, result.stderr
+    assert calls[0] == ("pip", ["install", "-e", ".[bench,train,pipeline]"])
+    assert calls[1] == (
+        "pip",
+        ["uninstall", "-y", "torchaudio", "torchvision", "torchao"],
+    )
+    assert _is_import_check(
+        calls[2],
+        "transformers.models.qwen2.modeling_qwen2",
+        "silero_vad",
+    )
+
+
+@pytest.mark.skipif(BASH is None, reason="bash is not installed")
+def test_m4_run_setup_writes_the_sample_and_the_turns(m4_clone):
+    repo, bin_dir = m4_clone
+    result, calls = _run_m4(repo, bin_dir, ["setup", "--stt", M4_STT, "--tts", M4_TTS])
+    assert result.returncode == 0, result.stderr
+    harness = [args for name, args in calls if name == "python"]
+    assert ("-m", "hybrid_voice_kit.bench.fleurs") == tuple(harness[-2][:2])
+    assert harness[-1][:2] == ["-m", "hybrid_voice_kit.pipeline.measure"]
+    assert harness[-1][2] == "turns"
+    assert harness[-1][harness[-1].index("--tts") + 1] == M4_TTS
+
+
+@pytest.mark.skipif(BASH is None, reason="bash is not installed")
+def test_m4_run_setup_stops_when_pip_fails(m4_clone):
+    repo, bin_dir = m4_clone
+    result, calls = _run_m4(
+        repo, bin_dir, ["setup", "--stt", M4_STT, "--tts", M4_TTS], pip_exit=7
+    )
+    assert result.returncode == 7
+    assert [name for name, _ in calls] == ["pip"]
+
+
+@pytest.mark.skipif(BASH is None, reason="bash is not installed")
+def test_m4_run_setup_stops_when_the_import_check_fails(m4_clone):
+    repo, bin_dir = m4_clone
+    result, calls = _run_m4(
+        repo, bin_dir, ["setup", "--stt", M4_STT, "--tts", M4_TTS], python_exit=9
+    )
+    assert result.returncode == 9
+    assert [name for name, _ in calls] == ["pip", "pip", "python"]
+
+
+@pytest.mark.skipif(BASH is None, reason="bash is not installed")
+def test_m4_run_setup_stops_when_a_download_fails(m4_clone):
+    repo, bin_dir = m4_clone
+    result, _calls = _run_m4(
+        repo, bin_dir, ["setup", "--stt", M4_STT, "--tts", M4_TTS], curl_exit=6
+    )
+    assert result.returncode == 6
+
+
+@pytest.mark.skipif(BASH is None, reason="bash is not installed")
+@pytest.mark.parametrize("subcommand,reps,result_path", [
+    ("smoke", "1", "out/smoke/m4-run.json"),
+    ("full", "5", "out/results/m4-run.json"),
+])
+def test_m4_run_smoke_and_full_call_the_measure_runner(m4_clone, subcommand, reps, result_path):
+    repo, bin_dir = m4_clone
+    result, calls = _run_m4(
+        repo, bin_dir, [subcommand, "--stt", M4_STT, "--tts", M4_TTS]
+    )
+    assert result.returncode == 0, result.stderr
+    measure_call = next(
+        args
+        for name, args in calls
+        if name == "python" and args[:3] == ["-m", "hybrid_voice_kit.pipeline.measure", "run"]
+    )
+    assert measure_call[measure_call.index("--reps") + 1] == reps
+    assert measure_call[measure_call.index("--result") + 1] == result_path
+    assert measure_call[measure_call.index("--stt") + 1] == M4_STT
+    assert measure_call[measure_call.index("--tts") + 1] == M4_TTS
+    assert measure_call[measure_call.index("--server-url") + 1] == "http://127.0.0.1:9999"
+
+
+@pytest.mark.skipif(BASH is None, reason="bash is not installed")
+@pytest.mark.parametrize("subcommand", ["smoke", "full"])
+@pytest.mark.parametrize("missing", ["data/fleurs_pt_br/manifest.jsonl", "out/turns/turns.json"])
+def test_m4_run_asks_for_the_inputs_before_running(m4_clone, subcommand, missing):
+    repo, bin_dir = m4_clone
+    (repo / missing).unlink()
+    result, calls = _run_m4(
+        repo, bin_dir, [subcommand, "--stt", M4_STT, "--tts", M4_TTS]
+    )
+    assert result.returncode == 2
+    assert missing in result.stderr
+    assert "run setup first" in result.stderr
+    assert calls == []
+
+
+@pytest.mark.skipif(BASH is None, reason="bash is not installed")
+@pytest.mark.parametrize("subcommand", ["smoke", "full"])
+@pytest.mark.parametrize("threads", ["0", "abc", "-1"])
+def test_m4_run_rejects_a_bad_threads_value(m4_clone, subcommand, threads):
+    repo, bin_dir = m4_clone
+    result, calls = _run_m4(
+        repo,
+        bin_dir,
+        [subcommand, "--stt", M4_STT, "--tts", M4_TTS],
+        extra={"THREADS": threads},
+    )
+    assert result.returncode == 2
+    assert "THREADS" in result.stderr
+    assert calls == []
+
+
+@pytest.mark.skipif(BASH is None, reason="bash is not installed")
+def test_m4_run_stops_when_measure_fails(m4_clone):
+    repo, bin_dir = m4_clone
+    result, _calls = _run_m4(
+        repo,
+        bin_dir,
+        ["smoke", "--stt", M4_STT, "--tts", M4_TTS],
+        python_exit=9,
+    )
+    assert result.returncode == 9

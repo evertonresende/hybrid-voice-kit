@@ -14,6 +14,7 @@ body would be caught leaking the key. ``stop`` interrupts a waiting handler, so
 a ``slow`` mode with a long delay does not slow the suite down.
 """
 
+import argparse
 import json
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -157,3 +158,46 @@ class FakeLlmServer:
     def __exit__(self, *exc_info):
         self.stop()
         return False
+
+
+def serve(seconds=None, ready_file=None):
+    """Run the fake server as a process, for the Colab script of T23a.
+
+    ``ready_file`` receives the base URL once the server is listening, so a
+    shell script can read it without parsing the log. ``seconds`` bounds the
+    process, so a measurement script can leave it running for its own length and
+    not leak it. It prints the URL and answers ``ok`` to every request.
+    """
+    server = FakeLlmServer().start()
+    print(server.url, flush=True)
+    if ready_file is not None:
+        with open(ready_file, "w", encoding="utf-8") as handle:
+            handle.write(server.url + "\n")
+    try:
+        if seconds is None:
+            server._thread.join()
+        else:
+            server._thread.join(timeout=seconds)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.stop()
+    return server.url
+
+
+def _main(argv=None):
+    parser = argparse.ArgumentParser(
+        prog="fake_llm.py", description="Run the loopback fake text server as a process."
+    )
+    parser.add_argument(
+        "--seconds", type=float, default=None, help="stop after this long; default is forever"
+    )
+    parser.add_argument(
+        "--ready-file", default=None, help="file that receives the base URL when listening"
+    )
+    args = parser.parse_args(argv)
+    serve(seconds=args.seconds, ready_file=args.ready_file)
+
+
+if __name__ == "__main__":
+    _main()

@@ -1,7 +1,9 @@
 """Tests of the OpenAI-compatible text client and its loopback fake server."""
 
 import logging
+import time
 import traceback
+from pathlib import Path
 
 import pytest
 
@@ -291,3 +293,28 @@ def test_the_stage_callable_sends_the_transcript_and_returns_the_reply(no_key):
         "role": "user",
         "content": TRANSCRIPT,
     }
+
+
+def test_the_server_runs_as_a_process_and_writes_its_url(no_key, tmp_path):
+    """The Colab script of T23a starts the fake as a process and reads its URL."""
+    import subprocess
+    import sys
+
+    ready = tmp_path / "url.txt"
+    script = (
+        f"import sys; sys.path.insert(0, {str(Path(__file__).resolve().parent)!r}); "
+        f"import fake_llm; fake_llm.serve(seconds=5.0, ready_file={str(ready)!r})"
+    )
+    process = subprocess.Popen([sys.executable, "-c", script])
+    try:
+        for _ in range(300):
+            if ready.is_file() and ready.read_text(encoding="utf-8").strip():
+                break
+            time.sleep(0.01)
+        url = ready.read_text(encoding="utf-8").strip()
+        assert url.startswith("http://127.0.0.1:")
+        reply = llm.chat_completion(TRANSCRIPT, base_url=url, model=MODEL)
+        assert reply == fake_llm.REPLY
+    finally:
+        process.terminate()
+        process.wait(timeout=10)
