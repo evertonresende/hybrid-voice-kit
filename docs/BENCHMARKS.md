@@ -8,12 +8,16 @@ to speech) and copied unchanged by T08c and T09c. The blocks of §1, §2, §3 an
 `tests/test_bench_report.py` fails when a block in this page and the output of
 that module disagree.
 
-The sizes on disk are not a measurement of those runs. They were read on
-2026-11-28 on the local machine, at `fc90d9f`, from the Hugging Face tree API
+The sizes on disk are not a measurement of those runs. The speech-to-text sizes
+and the Piper sizes were read on 2026-11-28 on the local machine, at `fc90d9f`,
+from the Hugging Face tree API
 (`https://huggingface.co/api/models/<repo>/tree/<revision>`) at the pinned
 revisions of [THIRD_PARTY.md](../THIRD_PARTY.md), which `docs/PLAN.md` records
-under *Measured inputs*. Every other measured number below comes from the Colab
-runs; what did not run is written `not run`.
+under *Measured inputs*. The total of each Kokoro voice is the two files of the
+`model-files-v1.1` release of `kokoro-onnx`, read on 2026-11-29 on the local
+machine (Linux x86_64) from the release API, without downloading either file
+(§3). Every other measured number below comes from the Colab runs; what did not
+run is written `not run`.
 
 Rule from the plan (principle 3): a number goes in the docs only with the run
 that produced it. Anything not executed is written as `not run`.
@@ -127,11 +131,17 @@ the manifest on the CPU with `--threads 2`, and the reference ASR of §3.1
 transcribes the synthesized clips and the original FLEURS clips of the same ids,
 which is the floor of the round trip.
 
-The sizes of this table are the ones of *Measured inputs*: the Hugging Face tree
-API (`https://huggingface.co/api/models/<repo>/tree/<revision>`) at the pinned
-revisions, read on 2026-11-28 on the local machine, at `fc90d9f`, plus the
-release asset of `kokoro-onnx`. They are not from the Colab runs; the runtime
-versions are the ones those runs recorded.
+The Piper sizes of this table are the ones of *Measured inputs*: the Hugging
+Face tree API (`https://huggingface.co/api/models/<repo>/tree/<revision>`) at
+the pinned revision, read on 2026-11-28 on the local machine, at `fc90d9f`. The
+Kokoro total is not a tree API size: it is the sum of the two files the script
+downloads from the `model-files-v1.1` release of `kokoro-onnx`,
+`kokoro-v1.0.onnx` (325,505,369 B) and `voices-v1.0.bin` (28,214,398 B), which
+is the 353,719,767 B of the two rows. Their names and sizes were read on
+2026-11-29 on the local machine (Linux x86_64) from the release API
+(`gh api repos/thewh1teagle/kokoro-onnx/releases/tags/model-files-v1.1`), so
+neither file was downloaded. None of these sizes is from the Colab runs; the
+runtime versions are the ones those runs recorded.
 
 | Id | Engine | Exact files | Size on disk | Runtime |
 |---|---|---|---|---|
