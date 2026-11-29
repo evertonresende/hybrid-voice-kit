@@ -3,10 +3,10 @@
 Status: **B2, measured on 2026-11-29.** One Colab session exists, and every
 measured number below comes from the committed result JSON files in
 `benchmarks/results/`, written by the runs T08b (speech to text) and T09b (text
-to speech) and copied unchanged by T08c and T09c. The blocks of §1, §2, §3 and
-§7 are rendered by `src/hybrid_voice_kit/bench/report.py` from those files;
-`tests/test_bench_report.py` fails when a block in this page and the output of
-that module disagree.
+to speech) and copied unchanged by T08c and T09c. The blocks of §1, §2, §3, §6
+and §7 are rendered, in that page order, by `src/hybrid_voice_kit/bench/report.py`
+from those files; `tests/test_bench_report.py` fails when a block in this page
+and the output of that module disagree.
 
 The sizes on disk are not a measurement of those runs. The speech-to-text sizes
 and the Piper sizes were read on 2026-11-28 on the local machine, at `fc90d9f`,

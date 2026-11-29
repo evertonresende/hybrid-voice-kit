@@ -96,6 +96,48 @@ def test_every_table_of_the_report_is_in_the_doc(results):
         assert table in doc
 
 
+def test_the_rendered_blocks_come_in_the_order_of_the_page(results):
+    """The CLI prints the blocks in the doc's order, not in the order it computes them."""
+    stt, tts = results
+    rendered = report.render(stt, tts, report.load_m4(RESULTS))
+    positions = [
+        rendered.index(begin)
+        for begin in (
+            report.RUN_BEGIN,
+            report.STT_BEGIN,
+            report.TTS_BEGIN,
+            report.PIPELINE_BEGIN,
+            report.LIMITS_BEGIN,
+        )
+    ]
+
+    assert positions == sorted(positions), "the blocks are not in the page order"
+
+
+def test_the_doc_holds_the_blocks_in_the_same_order():
+    doc = DOC_PATH.read_text(encoding="utf-8")
+    positions = [
+        doc.index(begin)
+        for begin in (
+            report.RUN_BEGIN,
+            report.STT_BEGIN,
+            report.TTS_BEGIN,
+            report.PIPELINE_BEGIN,
+            report.LIMITS_BEGIN,
+        )
+    ]
+
+    assert positions == sorted(positions)
+
+
+def test_the_top_of_the_doc_lists_every_generated_block():
+    """§6 is generated too, so the list of generated sections must name it."""
+    doc = DOC_PATH.read_text(encoding="utf-8")
+    intro = doc[: doc.index(report.RUN_BEGIN)]
+
+    assert "§6" in intro, "the top of the document does not name §6 among the rendered blocks"
+
+
 def test_the_stt_table_names_every_backend_with_its_measured_numbers(results):
     stt, _ = results
     table = report.stt_results_table(stt)

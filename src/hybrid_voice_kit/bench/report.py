@@ -14,11 +14,13 @@ section, between markers:
   result file and phase, with the UTC time, the command and the packages;
 * :data:`STT_BEGIN`/:data:`STT_END`: the speech-to-text results;
 * :data:`TTS_BEGIN`/:data:`TTS_END`: the text-to-speech results;
+* :data:`PIPELINE_BEGIN`/:data:`PIPELINE_END`: the M4 pipeline results, from
+  ``benchmarks/results/m4-run.json`` when it exists, and ``not run`` before then;
 * :data:`LIMITS_BEGIN`/:data:`LIMITS_END`: the limits, including the 29.5 s cut
   of ``whisper-small-int8`` and, per voice, the three modes of the reference
-  ASR call of F-03;
-* :data:`PIPELINE_BEGIN`/:data:`PIPELINE_END`: the M4 pipeline results, from
-  ``benchmarks/results/m4-run.json`` when it exists, and ``not run`` before then.
+  ASR call of F-03.
+
+Those five are the page order, and :func:`render` emits them in it.
 
 The model files and their sizes are pinned by ``THIRD_PARTY.md`` (T03 and T27)
 and are not in the result JSON, so they are constants here; a test checks that
@@ -129,9 +131,20 @@ def load_m4(results_dir=DEFAULT_RESULTS_DIR):
 
 
 def render(stt, tts, m4=None):
-    """Return every rendered block, in page order, separated by blank lines."""
+    """Return every rendered block, in page order, separated by blank lines.
+
+    The order is the page order — the run, the speech to text, the text to
+    speech, the pipeline (M4) and then the limits — not the order the blocks are
+    computed in, so the CLI prints what the doc holds, section by section.
+    """
     return "\n\n".join(
-        [run_block(stt, tts), stt_block(stt), tts_block(tts), limits_block(stt, tts), m4_block(m4)]
+        [
+            run_block(stt, tts),
+            stt_block(stt),
+            tts_block(tts),
+            m4_block(m4),
+            limits_block(stt, tts),
+        ]
     )
 
 
