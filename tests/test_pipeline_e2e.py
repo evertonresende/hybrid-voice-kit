@@ -385,6 +385,65 @@ def test_a_bad_server_url_names_no_part_of_it_on_stderr(tmp_path, capsys, host):
     assert "texto.private.invalid" not in written
 
 
+PLAIN_URL = "https://texto.private.invalid/v1/marcador-sintetico-de-segredo"
+
+HOSTILE_URL = (
+    "https://usuario-sintetico:senha-sintetica'\\\n\x07resto-sintetico"
+    '@texto.private.invalid/v1/marcador-sintetico-de-segredo"caminho'
+)
+"""A synthetic URL with a backslash, a newline, a control character and both quotes."""
+
+LOOP_ARGV = ["--in", "entrada.wav", "--out", "saida.wav", "--server-model", MODEL]
+"""Every required flag of the loop but the server URL, so each case fails on its URL word."""
+
+REFUSED_LOOP_LINES = {
+    "ambiguous-prefix": lambda url: LOOP_ARGV + ["--server-=" + url],
+    "unknown-flag-equals": lambda url: LOOP_ARGV + ["--server-url", "x", "--serverurl=" + url],
+    "unknown-flag": lambda url: LOOP_ARGV + ["--server-url", "x", "--serverurl", url],
+    "extra-word": lambda url: LOOP_ARGV + ["--server-url", "x", url],
+    "invalid-float": lambda url: LOOP_ARGV + ["--server-url", "x", "--tau", url],
+    "invalid-int-after-equals": lambda url: LOOP_ARGV + ["--server-url", "x", "--threads=" + url],
+    "invalid-choice": lambda url: LOOP_ARGV + ["--server-url", "x", "--backends", url],
+    "ignored-explicit-argument": lambda url: LOOP_ARGV + ["--server-url", "x", "--help=" + url],
+    "suffix-of-h": lambda url: LOOP_ARGV + ["--server-url", "x", "-h--" + url],
+    "single-dash": lambda url: LOOP_ARGV + ["--server-url", "x", "-" + url.split("://", 1)[1]],
+    "double-dash": lambda url: LOOP_ARGV + ["--server-url", "x", "--" + url],
+    "glued-to-the-flag": lambda url: LOOP_ARGV + ["--server-url", "x", "--server-url" + url],
+    "after-double-dash": lambda url: LOOP_ARGV + ["--server-url", "x", "--", url],
+}
+"""Command lines the loop's parser refuses, each on a word that holds the URL."""
+
+
+def _loop_refusal():
+    """Return what a refusal of the loop's parser writes to stderr: its usage and one line."""
+    parser = cli.build_parser()
+    return parser.format_usage() + f"{parser.prog}: error: {cli.REFUSED}\n"
+
+
+def test_the_loop_parser_prints_none_of_the_message_argparse_built(capsys):
+    """argparse builds the message of ``error`` from the words it refused, in forms of its own."""
+    with pytest.raises(SystemExit) as info:
+        cli.build_parser().error(f"argument --tau: invalid float value: {HOSTILE_URL!r}")
+
+    captured = capsys.readouterr()
+    assert info.value.code == 2
+    assert captured.err == _loop_refusal()
+    assert captured.out == ""
+
+
+@pytest.mark.parametrize("url", [PLAIN_URL, HOSTILE_URL], ids=["plain", "hostile"])
+@pytest.mark.parametrize("argv_of", REFUSED_LOOP_LINES.values(), ids=REFUSED_LOOP_LINES.keys())
+def test_a_refused_loop_command_line_is_reported_with_nothing_taken_from_it(capsys, argv_of, url):
+    """The refusal is the usage and a fixed line, so no form of the URL can reach stderr."""
+    with pytest.raises(SystemExit) as info:
+        cli.main(argv_of(url))
+
+    captured = capsys.readouterr()
+    assert info.value.code == 2
+    assert captured.err == _loop_refusal()
+    assert captured.out == ""
+
+
 def test_the_key_from_the_environment_never_reaches_the_log(tmp_path, monkeypatch, caplog):
     secret = "sk-test-nao-vaze-esta-chave"
     monkeypatch.setenv("HVK_LLM_API_KEY", secret)

@@ -24,7 +24,6 @@ every heavy import sits inside the voice loader of ``bench.tts``, so importing
 this module loads none of them.
 """
 
-import argparse
 import json
 import logging
 import os
@@ -42,6 +41,7 @@ from hybrid_voice_kit.bench import stt as bench_stt
 from hybrid_voice_kit.bench import tts as bench_tts
 from hybrid_voice_kit.metrics import percentile
 from hybrid_voice_kit.pipeline import audio_io
+from hybrid_voice_kit.pipeline.__main__ import RefusingParser
 from hybrid_voice_kit.runinfo import run_record
 
 TURN_TEXTS = (
@@ -65,9 +65,6 @@ WAKE_STUB = "stub"
 
 REDACTED = "<redacted>"
 """What the run record and the diagnostics show in place of a value that may be a secret."""
-
-REFUSED = "the command line was refused; see the usage above, or --help"
-"""The one line a refusal of the measurement's parser writes after the usage."""
 
 SECRET_FLAGS = ("--server-url",)
 """The flags whose value may come from Colab Secrets and must not be stamped."""
@@ -532,31 +529,8 @@ def main(argv=None):
     return document
 
 
-class _Parser(argparse.ArgumentParser):
-    """An argparse parser whose refusal takes nothing from the command line.
-
-    argparse builds the message of :meth:`error` from the word it refused, in
-    the form its parsing left it: whole, after an ``=``, or after a one-letter
-    flag (``-h--URL`` quotes ``--URL``), as it is or as :func:`repr` writes it.
-    ``repr`` escapes a single quote only when the piece it quotes holds both
-    quotes, so the form of a value depends on the text around it, and no
-    redaction by the words of ``argv`` can know it. So :meth:`error` drops the
-    message: it writes the usage, which argparse builds from the parser alone,
-    and :data:`REFUSED`, then exits 2 as argparse does. The two commands are of
-    this class too, because ``add_subparsers`` builds them with the class of
-    their parent. In the ``argparse.py`` of 3.11.14, 3.12.3, 3.12.12 and
-    3.13.9, :meth:`error` is the only path to stderr of a parser that, like
-    this one, declares no deprecated argument (3.13 warns about those); the
-    help goes to stdout.
-    """
-
-    def error(self, message):
-        self.print_usage(sys.stderr)
-        self.exit(2, f"{self.prog}: error: {REFUSED}\n")
-
-
 def _build_parser():
-    parser = _Parser(
+    parser = RefusingParser(
         prog="python -m hybrid_voice_kit.pipeline.measure",
         description="Synthesize the M4 turns and measure the reference loop on them.",
     )
@@ -666,13 +640,13 @@ def _redact_text(text, argv):
     newline, a control character and, in a string that holds both quotes, the
     single quote.
 
-    It is a redaction by case, and it has a known gap: the loop's own parser
-    quotes a word it refuses in a form of its own. A ``cli_args`` word such as
-    ``-h--URL`` comes back as :func:`repr` writes the suffix ``--URL``, and when
-    that suffix holds both quotes, a part of the URL with one quote shows
-    escaped, which none of these strings matches. The cure is the one of
-    :class:`_Parser`, in the loop's own parser. The measurement's own parser
-    does not come here: its refusal takes nothing from ``argv``.
+    It is a redaction by case, of what is left after the parsers: a refusal
+    of the loop's parser, like one of the measurement's, takes nothing from
+    ``argv`` (:class:`~hybrid_voice_kit.pipeline.__main__.RefusingParser`), and
+    no message of the loop quotes the ``--server-url`` value. What the loop
+    still quotes is the value of another flag, a path or an id, at times in a
+    form of its own (a path with ``//`` collapsed, or only its parent), and
+    there only the strings above that it holds are hidden.
 
     The measurement never goes through here: :func:`run` parses the log as the
     CLI wrote it.

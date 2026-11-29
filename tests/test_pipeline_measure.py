@@ -16,6 +16,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from hybrid_voice_kit.pipeline import __main__ as cli
 from hybrid_voice_kit.pipeline import audio_io, measure
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -916,7 +917,7 @@ def _measure_parsers():
 
 def _refusal(parser):
     """Return what a refusal by ``parser`` writes to stderr: its usage and one fixed line."""
-    return parser.format_usage() + f"{parser.prog}: error: {measure.REFUSED}\n"
+    return parser.format_usage() + f"{parser.prog}: error: {cli.REFUSED}\n"
 
 
 @pytest.mark.parametrize("name", ["measure", "turns", "run"])
@@ -958,6 +959,23 @@ def test_a_refused_run_shows_the_usage_with_every_flag_of_run(capsys):
     flags = ("--turns", "--reps", "--result", "--stt", "--tts", "--server-url", "--server-model")
     for flag in (*flags, "--threads"):
         assert flag in err
+
+
+def test_a_word_the_loop_parser_refuses_reaches_no_error_of_run(tmp_path):
+    """The real CLI refuses ``-h--URL`` with its usage and a fixed line, so ``run`` quotes no part.
+
+    argparse quotes the suffix ``--URL`` with :func:`repr`, which escapes the single quote of
+    the URL because the suffix also holds a double quote: no string of the redaction matches it.
+    """
+    turns = [{"turn": 1, "text": "a", "expected_route": "local", "path": str(tmp_path / "t1.wav")}]
+    cli_args = ["--stt", "a", "--tts", "b", "--server-url", "x", "--server-model", "m"]
+
+    with pytest.raises(RuntimeError, match="exited 2") as info:
+        measure.run(turns, 1, [*cli_args, "-h--" + HOSTILE_URL], tmp_path / "m4-run.json")
+
+    for marker in CREDENTIAL_MARKERS:
+        assert marker not in str(info.value)
+    assert cli.REFUSED in str(info.value)
 
 
 @pytest.mark.parametrize("escaped", ESCAPED_CHARACTERS.values(), ids=ESCAPED_CHARACTERS.keys())

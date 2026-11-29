@@ -23,9 +23,11 @@ probabilities were calibrated on; on the stub path it defaults to
 
 The exit status is 0 when the turn ran, including a turn whose server stage
 failed: that turn speaks the fallback reply and logs ``route=server_error``.
-A bad argument, an unreadable input or an unusable output is exit status 2
-with one line on stderr, and it is reported before the turn runs. The API key
-comes only from ``HVK_LLM_API_KEY``, read by
+A command line the parser refuses is exit status 2 with the usage and one
+fixed line on stderr, neither taken from the command line
+(:class:`RefusingParser`). An unreadable input or an unusable output is exit
+status 2 with one line on stderr. Both are reported before the turn runs. The
+API key comes only from ``HVK_LLM_API_KEY``, read by
 :mod:`hybrid_voice_kit.pipeline.llm` at request time, and never reaches the
 log.
 """
@@ -59,9 +61,38 @@ chosen so the keyword decider's match stays on the phone.
 
 LOG_FORMAT = "%(levelname)s %(message)s"
 
+REFUSED = "the command line was refused; see the usage above, or --help"
+"""The one line a refusal of :class:`RefusingParser` writes after the usage."""
+
+
+class RefusingParser(argparse.ArgumentParser):
+    """An argparse parser whose refusal takes nothing from the command line.
+
+    argparse builds the message of :meth:`error` from the word it refused, in
+    the form its parsing left it: whole, after an ``=``, or after a one-letter
+    flag (``-h--URL`` quotes ``--URL``), as it is or as :func:`repr` writes it.
+    ``repr`` escapes a single quote only when the piece it quotes holds both
+    quotes, so the form of a value depends on the text around it, and no
+    redaction by the words of ``argv`` can know it. So :meth:`error` drops the
+    message: it writes the usage, which argparse builds from the parser alone,
+    and :data:`REFUSED`, then exits 2 as argparse does.
+
+    The loop's parser and the parser of
+    :mod:`hybrid_voice_kit.pipeline.measure` are of this class, and so are the
+    two commands of the measurement, because ``add_subparsers`` builds them
+    with the class of their parent. In the ``argparse.py`` of 3.11.14, 3.12.3,
+    3.12.12 and 3.13.9, :meth:`error` is the only path to stderr of a parser
+    that, like these, declares no deprecated argument (3.13 warns about
+    those); the help goes to stdout.
+    """
+
+    def error(self, message):
+        self.print_usage(sys.stderr)
+        self.exit(2, f"{self.prog}: error: {REFUSED}\n")
+
 
 def build_parser():
-    parser = argparse.ArgumentParser(
+    parser = RefusingParser(
         prog=PROG,
         description="Run one turn of the reference voice loop on a wav file.",
     )
