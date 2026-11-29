@@ -124,15 +124,33 @@ def test_the_parser_reads_only_a_plain_decimal_and_never_a_prefix(value):
     assert parsed["total_ms"] is None
 
 
-def test_a_prefixed_log_line_still_matches_at_the_end_of_the_line():
+@pytest.mark.parametrize(
+    "line",
+    [
+        "DEBUG quoted payload: stage=wake ms=1.5",
+        "DEBUG quoted payload: route=local total_ms=2.5",
+        "WARNING cache hit: stage=vad ms=2.5",
+    ],
+)
+def test_a_foreign_message_that_ends_in_a_fragment_is_not_a_measurement(line):
+    """A message that merely ends in the pattern measured no stage and no route."""
+    parsed = measure.parse_log(line + "\n")
+
+    assert parsed["stages"] == {}
+    assert parsed["route"] is None
+    assert parsed["total_ms"] is None
+
+
+def test_a_line_outside_the_cli_format_is_not_read():
+    """The CLI writes ``INFO stage=...``; a prefixed copy is another process."""
     parsed = measure.parse_log(
         "a) INFO stage=wake ms=1.5\n"
         "b) INFO route=local total_ms=2.5\n"
     )
 
-    assert parsed["stages"] == {"wake": 1.5}
-    assert parsed["route"] == "local"
-    assert parsed["total_ms"] == 2.5
+    assert parsed["stages"] == {}
+    assert parsed["route"] is None
+    assert parsed["total_ms"] is None
 
 
 def test_a_stage_line_with_a_trailing_field_is_not_read():

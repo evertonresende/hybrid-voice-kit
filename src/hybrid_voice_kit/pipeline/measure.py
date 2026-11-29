@@ -26,6 +26,7 @@ this module loads none of them.
 
 import argparse
 import json
+import logging
 import os
 import re
 import shlex
@@ -102,9 +103,12 @@ six. ``server_error`` is a server turn whose call raised and is still timed. The
 stage names all come from :data:`STAGE_ORDER`.
 """
 
-_STAGE_LINE = re.compile(r"stage=(\w+) ms=([0-9]+(?:\.[0-9]+)?)$")
-_ROUTE_LINE = re.compile(r"route=(\w+) total_ms=([0-9]+(?:\.[0-9]+)?)$")
-"""The two lines, anchored at the end: a prefix such as ``1.2oops`` is not ``1.2``."""
+_STAGE_MESSAGE = re.compile(r"stage=(\w+) ms=([0-9]+(?:\.[0-9]+)?)\Z")
+_ROUTE_MESSAGE = re.compile(r"route=(\w+) total_ms=([0-9]+(?:\.[0-9]+)?)\Z")
+"""The two messages, compared whole: a prefix such as ``1.2oops`` is not ``1.2``."""
+
+_LEVEL_NAMES = frozenset(logging.getLevelNamesMapping())
+"""The level names of :mod:`logging`, the first field of every line the CLI logs."""
 
 _RESERVED_FLAGS = ("--backends", "--wake")
 """The two flags the loop's own measurement sets; a caller must not override them."""
@@ -118,21 +122,46 @@ def parse_log(text):
     turn ended with. ``route=<route> total_ms=<float>`` becomes ``route`` and
     ``total_ms``, and both stay ``None`` when the line is absent.
 
-    Both patterns are anchored at the end of the line, and the number is a plain
-    decimal, so ``ms=1.2oops`` and ``ms=1.2e3`` are not read as ``1.2``.
+    Each line is compared whole against the format the CLI emits,
+    ``<LEVEL> <message>``, as :mod:`hybrid_voice_kit.pipeline.__main__` formats
+    it, so only the message of a real log line is read. A message from another
+    process that merely ends in the pattern, such as ``DEBUG quoted payload:
+    stage=wake ms=1.5``, is not a measurement: a search anchored at the end of
+    the line would accept it, and the number of a foreign message is not the
+    number this run measured.
+
+    The number is a plain decimal, so ``ms=1.2oops`` and ``ms=1.2e3`` are not
+    read as ``1.2``.
     """
     stages = {}
     route = None
     total_ms = None
     for line in str(text).splitlines():
-        stage = _STAGE_LINE.search(line)
+        message = _log_message(line)
+        if message is None:
+            continue
+        stage = _STAGE_MESSAGE.match(message)
         if stage:
             stages[stage.group(1)] = float(stage.group(2))
-        match = _ROUTE_LINE.search(line)
+        match = _ROUTE_MESSAGE.match(message)
         if match:
             route = match.group(1)
             total_ms = float(match.group(2))
     return {"stages": stages, "route": route, "total_ms": total_ms}
+
+
+def _log_message(line):
+    """Return the message of a ``<LEVEL> <message>`` line, or ``None``.
+
+    The level has to be one :mod:`logging` knows, so ``a) INFO stage=...`` and
+    ``DEBUG quoted payload: stage=...`` are both refused: the first is not a
+    line of this format at all, and the second is a message that happens to end
+    in a measurement.
+    """
+    level, _, message = line.partition(" ")
+    if level not in _LEVEL_NAMES:
+        return None
+    return message
 
 
 def check_measurement(parsed, turn):
