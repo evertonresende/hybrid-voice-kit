@@ -307,6 +307,8 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
 | `whisper ok` (2026-11-28) | the licence of the T27 export repo `csukuangfj/sherpa-onnx-whisper-small` at `8f3c18b358db4d1f2fc1eae49d75cd20989e4309` is accepted: the repo has no licence file of its own, and the weights are the upstream Whisper small weights, MIT | T27, T08, T24 |
 | `GPL T23 ok` (2026-11-28) | the `GPL` row above ("accepted only in the benchmark, for `piper-tts`, `espeak-ng`, `phonemizer` and `espeakng-loader`") also covers the T23 measurement, not only T09: T23 may use a Kokoro or a Piper voice, and nothing that ships bundles them | T23, T24 |
 | `sem suporte GitHub` (2026-11-28) | no GitHub Support ticket, for now, to purge the old pre-rewrite SHAs that T28 step 9 still serves. The case is recorded in T25 as an owner item | T25 |
+| `M2 ok` (2026-11-28) | the owner approved running T08b and T09b on Colab | T08b, T09b |
+| `textos FLEURS ok no repo` (2026-11-28) | the FLEURS reference texts may enter the repo inside the result JSON files, in their `reference` field, in T08c and T09c | T08c, T09c |
 
 ## D1. Decide on the footer of the first commit
 
