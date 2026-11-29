@@ -14,8 +14,12 @@ The module writes no log record at all, so neither the key nor any part of
 ``base_url`` can reach a log through it, at any level.
 
 Every failure mode that the loop must survive (a timeout, an HTTP status of 400
-or more, a body that is not JSON, and a body without the expected field) raises
-:class:`LlmError`, which carries the HTTP status when there is one.
+or more, a body that is not JSON, a body without the expected field, and a
+request whose URL the HTTP stack cannot encode) raises :class:`LlmError`, which
+carries the HTTP status when there is one. A failure that reaches the caller as
+another exception type would be logged by the loop as a traceback, and the
+traceback of the request path holds the request URL, so the encoding error is
+caught here and replaced by a fixed message with no cause.
 
 A redirect is never followed: the default urllib handler turns a 301/302/303 on
 a POST into a GET and keeps the ``Authorization`` header, which would hand the
@@ -139,6 +143,8 @@ def chat_completion(
         raise LlmError("the text server could not be reached") from None
     except http.client.HTTPException:
         raise LlmError("the text server sent an invalid HTTP response") from None
+    except UnicodeEncodeError:
+        raise LlmError("the request could not be encoded") from None
     except OSError:
         raise LlmError("the text server could not be reached") from None
 

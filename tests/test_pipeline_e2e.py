@@ -385,6 +385,40 @@ def test_a_bad_server_url_names_no_part_of_it_on_stderr(tmp_path, capsys, host):
     assert "texto.private.invalid" not in written
 
 
+ENCODING_URL_MARKER = "marcador-sintetico-de-encoding"
+"""A synthetic path segment of a URL the request cannot encode; never a real host or path."""
+
+UNENCODABLE_CHARACTER = "\ue001"
+"""A private-use character, which ``http.client`` encodes as ASCII and so refuses."""
+
+
+def test_a_server_url_the_request_cannot_encode_writes_nothing_of_it(tmp_path):
+    """The traceback of the encoding error quotes the URL, so the client must drop it.
+
+    ``http.client`` encodes the request line as ASCII, which raises for the
+    private-use character of the path. The loop logs the traceback of a failing
+    server stage, and the message of that exception names the character and
+    holds the whole URL in its ``object``, so that is the path the URL took to
+    stderr.
+    """
+    url = f"http://127.0.0.1:0/v1/{ENCODING_URL_MARKER}{UNENCODABLE_CHARACTER}"
+    completed, out_path = _run_cli(
+        tmp_path, OPEN_QUESTION, server_url=url, extra=["--tau", "2"]
+    )
+
+    assert completed.returncode == 0, completed.stderr
+    _stages, route = _stage_lines(completed.stderr)
+    assert route is not None
+    assert route[0] == core.SERVER_ERROR_ROUTE
+    for text in (completed.stderr, completed.stdout):
+        assert UNENCODABLE_CHARACTER not in text
+        assert ENCODING_URL_MARKER not in text
+        assert "UnicodeEncodeError" not in text
+    assert "could not be encoded" in completed.stderr
+    samples, _rate = audio_io.read_wav(out_path)
+    assert np.any(samples != 0.0)
+
+
 PLAIN_URL = "https://texto.private.invalid/v1/marcador-sintetico-de-segredo"
 
 HOSTILE_URL = (

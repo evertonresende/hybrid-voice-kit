@@ -261,6 +261,35 @@ def test_a_base_url_with_credentials_is_rejected_without_echoing_them(no_key):
     assert "senha-falsa" not in str(info.value)
 
 
+UNENCODABLE_MARKER = "marcador-sintetico-de-encoding"
+"""A synthetic path segment of a URL the request cannot encode; never a real host or path."""
+
+
+@pytest.mark.parametrize(
+    "path",
+    [f"{UNENCODABLE_MARKER}\ue001", f"{UNENCODABLE_MARKER}\U0001f600", f"{UNENCODABLE_MARKER}\u00e9"],
+    ids=["private-use", "emoji", "accent"],
+)
+def test_a_url_the_request_cannot_encode_raises_without_echoing_it(no_key, caplog, path):
+    """``http.client`` raises ``UnicodeEncodeError``, whose message names the character.
+
+    Its traceback also holds the whole request URL, so the client must catch it
+    and raise an :class:`llm.LlmError` with a fixed message and no cause.
+    """
+    base_url = f"http://127.0.0.1:0/v1/{path}"
+    character = path[-1]
+
+    with caplog.at_level(logging.DEBUG), pytest.raises(llm.LlmError) as info:
+        llm.chat_completion(TRANSCRIPT, base_url=base_url, model=MODEL)
+
+    assert str(info.value) == "the request could not be encoded"
+    assert info.value.status is None
+    assert info.value.__cause__ is None
+    for marker in (UNENCODABLE_MARKER, character):
+        assert _leaks(info.value, marker) == []
+        assert marker not in caplog.text
+
+
 def test_a_timeout_raises_llm_error_with_no_status(no_key):
     with (
         fake_llm.FakeLlmServer(mode=fake_llm.SLOW, delay=5.0) as server,
