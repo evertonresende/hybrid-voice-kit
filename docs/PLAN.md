@@ -1585,9 +1585,18 @@ The T23b row counts one CLI process per turn and repetition: 3 turns × 1 repeti
 
 ### T23a. M4 run code and script
 
-- **Status:** done. Ran on 2026-11-29 on the local machine (Linux x86_64, 8 CPUs, Python 3.12.3), on `5fcd155d83f8459ace1e0ab8871e9e9f9fd0ca49`:
-  - `.venv/bin/python -m pytest -q`: 749 passed. `.venv/bin/ruff check .`: clean (`All checks passed!`). `bash -n colab/m4_run.sh`: passed (`bash-n ok`). All three were re-checked on a clean copy of `git archive 5fcd155`, with `PYTHONPATH` pointed at that copy's `src`, so the run read the archive and not this working tree.
-  - **Round 2 of the review, and its red-then-green proof.** Eight commits, all local, none pushed: `e430fd4`, `1dc7686`, `ae0a95b`, `3a2a952`, `6f99f74`, `4b2a1b5`, `9d668fc`, `6e94754`. Each mutation below ran on a fresh `git archive 5fcd155` copy, with `PYTHONPATH=<copy>/src`, `PYTHONDONTWRITEBYTECODE=1` and `-p no:cacheprovider`, then the copy was deleted.
+- **Status:** done. Ran on 2026-11-29 on the local machine (Linux x86_64, 8 CPUs, Python 3.12.3), on `6e9475414141da229216bb432cff262ddebf41b3`:
+  - `.venv/bin/python -m pytest -q`: 749 passed. `.venv/bin/ruff check .`: clean (`All checks passed!`). `bash -n colab/m4_run.sh`: passed (`bash-n ok`). All three were re-checked on a clean copy of `git archive 6e94754`, with `PYTHONPATH` pointed at that copy's `src`, so the run read the archive and not this working tree.
+  - **Round 2 of the review, and its red-then-green proof.** Eight commits, all local, none pushed, each with the files it changed:
+    - `e430fd4` — `src/hybrid_voice_kit/pipeline/measure.py`, `tests/test_pipeline_measure.py`: `parse_log` reads only a whole `<LEVEL> <message>` line;
+    - `1dc7686` — `measure.py`, `test_pipeline_measure.py`: `redact_command_line` resolves the flag against the loop's parser;
+    - `ae0a95b` — `llm.py`, `measure.py`, `test_pipeline_measure.py`: the fixed URL error and `_redact_text`;
+    - `3a2a952` — `colab/m4_run.sh`, `measure.py`, `test_pipeline_measure.py`: `HVK_FAKE_SERVER` marks the child whose key is dropped;
+    - `6f99f74` — `colab/m4_run.sh`, `tests/test_colab_scripts.py`: the INT and TERM traps and the interruption test;
+    - `4b2a1b5` — `tests/test_colab_scripts.py`: `-k t23b` ignores comments;
+    - `9d668fc` — `tests/test_bench_report.py`: the intro list is compared whole and in order;
+    - `6e94754` — `tests/test_pipeline_e2e.py`: the CLI's fixed URL message.
+    - `6e94754` is the last commit that changes code or a test; only the plan comes after it. Each mutation below ran on a fresh `git archive 6e94754` copy, with `PYTHONPATH=<copy>/src`, `PYTHONDONTWRITEBYTECODE=1` and `-p no:cacheprovider`, then the copy was deleted.
     - **Finding 1**, the abbreviated URL in the JSON. Mutation: the old redaction body, restored in `redact_command_line` (`measure.py`), which treats only `--server-url` and `--server-url=`. `.venv/bin/python -m pytest -q tests/test_pipeline_measure.py -k every_spelling_of_the_server_url`: 2 failed, 2 passed. The two that fail are `--server-u` and `--server-u=`.
     - **Finding 2**, the host on stderr. Mutation: `git show 0c1ec0a:src/hybrid_voice_kit/pipeline/llm.py > src/hybrid_voice_kit/pipeline/llm.py` (the old `_completions_url`, which lets `urlsplit`'s message through). `tests/test_pipeline_e2e.py -k bad_server_url`: 1 failed, 4 passed; the failure quotes `netloc 'texto.private.invalid℀'`, the NFKC case. `tests/test_pipeline_measure.py -k bad_server_url` stayed green on that mutation, because the runner's scrubber is the second half of the fix; the scrubber has its own tests, `-k scrubber`, 3 passed.
     - **Finding 3**, the lost authentication. Mutation: `sed -i 's/        env=_child_env(bool(os.environ.get(FAKE_SERVER_ENV))),/        env={n: v for n, v in os.environ.items() if n != API_KEY_ENV},/' src/hybrid_voice_kit/pipeline/measure.py` (drop the key for every endpoint, the old behaviour). `tests/test_pipeline_measure.py -k key_survives`: 1 failed. The fake-server test, `-k gets_no_api_key`, stays green under that mutation by design.
