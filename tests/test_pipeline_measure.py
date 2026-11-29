@@ -986,9 +986,26 @@ NEWLINE_URL = (
 
 
 def test_a_failed_turn_hides_a_value_the_cli_printed_across_two_lines(tmp_path):
-    """The whole output is redacted before its tail is cut, so the two halves are hidden as one."""
+    """The whole output is redacted before its tail is cut, so the two halves are hidden as one.
+
+    The log holds the URL in the middle of seven lines, so the two halves of the value are
+    caught by the five-line tail only when they were already joined into one ``<redacted>``.
+    Redacting after the cut leaves the first half in the tail, and the whole-tail comparison
+    below names it.
+    """
     turns = [{"turn": 1, "text": "a", "expected_route": "local", "path": "t1.wav"}]
-    log = f"ERROR refused {NEWLINE_URL}\n"
+    log = (
+        "INFO stage=wake ms=1.0\n"
+        "INFO stage=vad ms=2.0\n"
+        f"ERROR refused {NEWLINE_URL}\n"
+        "INFO stage=stt ms=3.0\n"
+        "INFO stage=decide ms=4.0\n"
+        "INFO stage=tts ms=5.0\n"
+    )
+    tail = (
+        "INFO stage=vad ms=2.0 | ERROR refused <redacted> | INFO stage=stt ms=3.0"
+        " | INFO stage=decide ms=4.0 | INFO stage=tts ms=5.0"
+    )
 
     with pytest.raises(RuntimeError, match="exited 2") as info:
         measure.run(
@@ -997,7 +1014,7 @@ def test_a_failed_turn_hides_a_value_the_cli_printed_across_two_lines(tmp_path):
 
     for marker in CREDENTIAL_MARKERS:
         assert marker not in str(info.value)
-    assert measure.REDACTED in str(info.value)
+    assert str(info.value).endswith(": " + tail)
 
 
 @pytest.mark.parametrize("escaped", ESCAPED_CHARACTERS.values(), ids=ESCAPED_CHARACTERS.keys())
