@@ -1,12 +1,19 @@
 # Benchmarks (M2)
 
 Status: **B2, measured on 2026-11-29.** One Colab session exists, and every
-number below comes from the committed result JSON files in
+measured number below comes from the committed result JSON files in
 `benchmarks/results/`, written by the runs T08b (speech to text) and T09b (text
 to speech) and copied unchanged by T08c and T09c. The blocks of §1, §2, §3 and
 §7 are rendered by `src/hybrid_voice_kit/bench/report.py` from those files;
 `tests/test_bench_report.py` fails when a block in this page and the output of
 that module disagree.
+
+The sizes on disk are not a measurement of those runs. They were read on
+2026-11-28 on the local machine, at `fc90d9f`, from the Hugging Face tree API
+(`https://huggingface.co/api/models/<repo>/tree/<revision>`) at the pinned
+revisions of [THIRD_PARTY.md](../THIRD_PARTY.md), which `docs/PLAN.md` records
+under *Measured inputs*. Every other measured number below comes from the Colab
+runs; what did not run is written `not run`.
 
 Rule from the plan (principle 3): a number goes in the docs only with the run
 that produced it. Anything not executed is written as `not run`.
@@ -71,6 +78,11 @@ utterances of the fixed FLEURS sample. The results table below repeats the file
 names and the sizes so each row reads alone; the pinned revisions are in
 [THIRD_PARTY.md](../THIRD_PARTY.md).
 
+The sizes of this table are the ones of *Measured inputs*: the Hugging Face tree
+API (`https://huggingface.co/api/models/<repo>/tree/<revision>`) at the pinned
+revisions, read on 2026-11-28 on the local machine, at `fc90d9f`. They are not
+from the Colab runs; the runtime versions are the ones those runs recorded.
+
 | Id | Exact files | Size on disk | Runtime |
 |---|---|---|---|
 | `whisper-small-ct2` | `Systran/faster-whisper-small` at `536b066` (`536b0662742c02347bc0e980a01041f333bce120`): `config.json`, `model.bin`, `tokenizer.json`, `vocabulary.txt` | 486,212,372 B (463.7 MiB) | faster-whisper 1.2.1, CTranslate2 4.9.1 |
@@ -115,6 +127,12 @@ the manifest on the CPU with `--threads 2`, and the reference ASR of §3.1
 transcribes the synthesized clips and the original FLEURS clips of the same ids,
 which is the floor of the round trip.
 
+The sizes of this table are the ones of *Measured inputs*: the Hugging Face tree
+API (`https://huggingface.co/api/models/<repo>/tree/<revision>`) at the pinned
+revisions, read on 2026-11-28 on the local machine, at `fc90d9f`, plus the
+release asset of `kokoro-onnx`. They are not from the Colab runs; the runtime
+versions are the ones those runs recorded.
+
 | Id | Engine | Exact files | Size on disk | Runtime |
 |---|---|---|---|---|
 | `kokoro-pt-pf_dora` | Kokoro, voice `pf_dora` | `kokoro-v1.0.onnx` + `voices-v1.0.bin` | 353,719,767 B (337.3 MiB) | kokoro-onnx 0.6.1, ONNX Runtime 1.32.0 |
@@ -146,8 +164,11 @@ Rows: `kokoro-pt-pf_dora`: synthesized 100 of 100, 0 failures, scored 100 of 100
 
 The reference ASR for the score phase is `whisper-large-v3` (Apache-2.0,
 revision `06f233fe06e710322aca913c1bc4249a0d71fce1`), on the GPU. It is not a
-phone candidate. Its load time and peak RSS are in the `score_run` of each TTS
-file, not in the results table above, because that table describes the voice.
+phone candidate. Its load time and its peak RSS are the `load_s` and the
+`peak_rss_mb` of the `score` summary in each TTS file, not in the results table
+above, because that table describes the voice. `score_run` is only the
+provenance record of that phase: the UTC time, the SHA, the command and the
+packages of the `score` process, so the two phases are not confused.
 
 ## 4. Other stages
 
