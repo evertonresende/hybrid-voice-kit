@@ -927,7 +927,11 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
 
 ### T09b. TTS run on Colab
 
-- **Status:** not run. The first T08b attempt stopped at its smoke before T09b (T08b Status); T09b runs in the session of the second attempt.
+- **Status:** done. It ran on 2026-11-29 in the same runtime as the second T08b attempt, right after it, at `8e0b223ec21f737060bec8551f48d1fd8843096b`, whose CI run `46208320898` of `tests.yml` is `success`. The machine is the one of T08b: a Tesla T4 (Colab, T4 standard); `Intel(R) Xeon(R) CPU @ 2.00GHz`, 2 vCPUs (1 core × 2 threads); 12 GiB RAM; Python 3.13.16. `bash colab/m2_bench.sh tts` ran on the clone root at 12:25:14Z–13:28:58Z, so `python -m hybrid_voice_kit.bench.tts synth --voice <id> --manifest data/fleurs_pt_br/manifest.jsonl --out out/tts/<id> --result out/results/tts-<id>.json --threads 2` on the CPU, then `... score --manifest data/fleurs_pt_br/manifest.jsonl --audio-dir out/tts/<id> --result out/results/tts-<id>.json --asr-device 0` on the GPU. Each JSON's `run` and `score_run` carry those `command`s, `git_sha` `8e0b223`, `git_dirty` false and `gpu` `Tesla T4`.
+  - Each voice has 100/100 synthesized and 100/100 scored, both with 0 failures, and the four `wrote` lines of t09b.log give the same counts. Score WER / floor WER: `kokoro-pt-pf_dora` 0.019658 / 0.033761, `kokoro-pt-pm_alex` 0.02094 / 0.033761, `piper-pt-faber` 0.034615 / 0.033761, `piper-pt-cadu` 0.033761 / 0.033761. CER / floor CER: 0.00474 / 0.017357, 0.005032 / 0.017357, 0.009262 / 0.017357 and 0.009627 / 0.017357.
+  - The T09b smoke ran in the T08b block: four TTS smoke JSONs, each `n` 5, each with 0 synth and 0 score failures, all with `git_sha` `8e0b223`. They stay in the orchestrator's hand-over directory and none of their numbers is in this Status.
+  - The smoke JSONs are `--limit 5`. Their numbers are not M2 results, and they do not go into `docs/BENCHMARKS.md`.
+  - GPU time, by the executor's count: 64.3 min ≈ 1.07 h for T09b, and ≈ 2.36 h for T08b and T09b together. The runtime was deleted at 13:29:31Z, and the audio stayed on it.
 - **Who:** the same GPU executor, in the same runtime session, right after T08b; no second install.
 - **Colab, from the clone root.** The smoke (`tts --limit 5`) already ran in the T08b block, before the full `stt` (F-02):
 
@@ -937,20 +941,42 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
 
 - **Hand-over:** `out/results/tts-*.json` and the cell log; the TTS smoke JSONs go with the T08b hand-over. The synthesized audio stays on the runtime. As in T08b, the observation is about the JSON field: the TTS JSON files have no `warnings` field, so nothing prints one.
 - **Acceptance:**
-  - [ ] Each voice of `VOICES` has a smoke JSON and then a full JSON, both with the `score` fields.
+  - [x] Each voice of `VOICES` has a smoke JSON and then a full JSON, both with the `score` fields.
 - **Gate:** GPU
 - **Depends on:** T08b (same runtime session and script)
 
 ### T09c. TTS results into the repo
 
+- **Status:** done. The four hand-over files were copied unchanged, and `sha256sum` of each copied file equals the value in the T09b cell log (t09b.log, the `sha256sum` line at 13:28:58Z):
+  - `benchmarks/results/tts-kokoro-pt-pf_dora.json`, 74,939 B, `9f6fe5856063fc4cd723e859dd9e271e98492d0d8c0f6bf353a7a0c1ef51519d`;
+  - `benchmarks/results/tts-kokoro-pt-pm_alex.json`, 74,834 B, `3388d746784874a990fcd523c7884a977135fee6f14b80dd4b54d62db300dc3c`;
+  - `benchmarks/results/tts-piper-pt-cadu.json`, 75,649 B, `853850fccd94de22f2d2d74ca50dfde7c55003a1639c39f71cc776709f2ced55`;
+  - `benchmarks/results/tts-piper-pt-faber.json`, 75,631 B, `166fced819416cdb94cb808471ccd2da939e842daec2120f7f4d9e55842b6f17`.
+
+  **Every confirmed voice has 100 texts, 100 synthesized, 100 scored and 0 failures.** The dates and machines are the T09b ones, at `8e0b223`: `synth` on the CPU at `Intel(R) Xeon(R) CPU @ 2.00GHz`, 2 cores, 2 threads; `score` on the GPU at `Tesla T4`. The `run` and `score_run` of each JSON carry `git_dirty` false and that `git_sha`. Each JSON holds the reference ASR floor on the original audio: `floor_hypothesis` and `floor_wer` / `floor_cer` are present on all 100 rows of each voice, with the same floor for the four voices, 0.033761 WER and 0.017357 CER.
+
+  **The F-03 modes, per voice.** Computed on 2026-11-29 on the local machine (Linux x86_64, 8 CPUs) from the committed JSONs, with the count of F-03 Facts, `c = round(round(audio_s * sample_rate) * 16000 / sample_rate)`, never a decimal cut on `audio_s`. A mode is the call and the decoding the count predicts, not a decoding that finished. The numbers are `hypothesis` rows / `score_error` rows.
+
+  | voice | rows | plain call `c <= 480_000` | flagged short form `480_000 < c < 480_160` | long form `c >= 480_160` | largest `c` | longest `audio_s` |
+  |---|---|---|---|---|---|---|
+  | `kokoro-pt-pf_dora` | 100 | 100 / 0 | not run | not run | 316,501 | 19.781333333333333 |
+  | `kokoro-pt-pm_alex` | 100 | 100 / 0 | not run | not run | 317,323 | 19.832666666666668 |
+  | `piper-pt-faber` | 100 | 100 / 0 | not run | not run | 305,203 | 19.075192743764173 |
+  | `piper-pt-cadu` | 100 | 100 / 0 | not run | not run | 337,154 | 21.072108843537414 |
+
+  So every row of every voice stays in the plain call, with a `hypothesis` and no `score_error`, and no clip reaches the flag cut or the long-form cut. The flagged and long-form paths stay `not run`, as F-03 says they would if no clip passed the cut. No row has a `score_error`, so the F-03 rule about an ambiguous error message does not apply here. These counts agree with the executor's report, which gave the same 100 plain rows, 0 flagged, 0 long, 100 with a `hypothesis` and 0 `score_error` per voice, and the same longest clip, 21.07 s in `piper-pt-cadu`.
+
+  - `piper-pt-cadu` is the one voice whose full-run WER equals its floor WER exactly, 0.033761. That is what the JSON says, with `scored` 100 and `failures` 0; this Status does not read more into it.
+  - `time_to_first_audio_s` is `null` on every row and in the `synth` summary of both Kokoro JSONs, and present on every row and in the `synth` summary of both Piper JSONs (0.745421 for `piper-pt-cadu`, 0.721165 for `piper-pt-faber`). This differs from the executor's report, which said the field is `null` in every TTS JSON. The JSONs are committed as they are, and `docs/BENCHMARKS.md` of T10 reads this column from them.
+  - No synthesized audio is committed: only the four JSONs above. Re-checked on 2026-11-29 on the local machine (Linux x86_64, 8 CPUs) after the copy: `.venv/bin/python -m pytest -q` gave 591 passed, and `.venv/bin/ruff check .` was clean. No code changed, so the suite is the one of `2733f34`.
 - **Files:** `benchmarks/results/tts-<id>.json` (new, one per voice, copied unchanged), `docs/PLAN.md` (the T09 Status).
 - **Acceptance:**
-  - [ ] Every confirmed voice has a JSON with 100 texts, or its failures are listed in it.
-  - [ ] The Status gives, per voice, the rows with `audio_s`, the ones `score` tries to transcribe, in three modes, by the 16 kHz count `c = round(round(audio_s * sample_rate) * 16000 / sample_rate)` of F-03 Facts (the boundary), never by a decimal cut on `audio_s`: the plain call (`c <= 480_000`), the flagged short form (`480_000 < c < 480_160`) and the long form (`c >= 480_160`). A mode is the call and the decoding that the count predicts, not a decoding that finished. For each mode the Status gives the rows with a `hypothesis` and the rows with a `score_error`, as two numbers. `score` looks the row up in the manifest, transcribes the synthesized clip and then the floor clip, all in one `try`, so a `score_error` does not say which step raised, and its row has neither `hypothesis` nor `floor_hypothesis`: the Status copies the message as the JSON has it and does not put it on the flag or on the long form. A mode with no row is written as `not run`.
-  - [ ] Each JSON has the reference ASR floor on the original audio.
-  - [ ] Each run record has `git_sha` equal to the T08b `<SHA>`, `git_dirty` false, the CPU and GPU models and the date.
-  - [ ] No synthesized audio is committed.
-  - [ ] `.venv/bin/python -m pytest -q` is green.
+  - [x] Every confirmed voice has a JSON with 100 texts, or its failures are listed in it.
+  - [x] The Status gives, per voice, the rows with `audio_s`, the ones `score` tries to transcribe, in three modes, by the 16 kHz count `c = round(round(audio_s * sample_rate) * 16000 / sample_rate)` of F-03 Facts (the boundary), never by a decimal cut on `audio_s`: the plain call (`c <= 480_000`), the flagged short form (`480_000 < c < 480_160`) and the long form (`c >= 480_160`). A mode is the call and the decoding that the count predicts, not a decoding that finished. For each mode the Status gives the rows with a `hypothesis` and the rows with a `score_error`, as two numbers. `score` looks the row up in the manifest, transcribes the synthesized clip and then the floor clip, all in one `try`, so a `score_error` does not say which step raised, and its row has neither `hypothesis` nor `floor_hypothesis`: the Status copies the message as the JSON has it and does not put it on the flag or on the long form. A mode with no row is written as `not run`.
+  - [x] Each JSON has the reference ASR floor on the original audio.
+  - [x] Each run record has `git_sha` equal to the T08b `<SHA>`, `git_dirty` false, the CPU and GPU models and the date.
+  - [x] No synthesized audio is committed.
+  - [x] `.venv/bin/python -m pytest -q` is green.
 - **Test command:** `.venv/bin/python -m pytest -q`
 - **Gate:** none
 - **Depends on:** T09b
