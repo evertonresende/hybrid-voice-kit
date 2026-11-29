@@ -25,6 +25,8 @@ this module loads none of them.
 """
 
 import argparse
+import contextlib
+import io
 import json
 import logging
 import os
@@ -506,8 +508,8 @@ def write_result(path, result):
 
 
 def main(argv=None):
-    parser = _build_parser()
-    args = parser.parse_args(argv)
+    argv = sys.argv[1:] if argv is None else [str(arg) for arg in argv]
+    args = _parse(argv)
     if args.command == "turns":
         turns = make_turns(args.tts, args.out, threads=args.threads)
         print(f"wrote {len(turns)} turns to {Path(args.out) / TURNS_FILE}")
@@ -524,6 +526,25 @@ def main(argv=None):
         f"repetition(s), wake {document['wake']}"
     )
     return document
+
+
+def _parse(argv):
+    """Return the parsed ``argv``; a refused one is reported with its values hidden.
+
+    On a bad command line argparse writes its usage and its error to stderr and
+    exits 2, and the error quotes the word it refused: ``--server-=URL`` as an
+    ambiguous prefix, ``--serverurl=URL`` as an unknown flag, ``--reps URL`` as
+    a bad number. None of them resolves to ``--server-url``, so a redaction by
+    flag would let the URL through. Whatever the parser writes to stderr is
+    held here and written only after :func:`_redact_text` has hidden the values
+    of ``argv`` in it. The help goes to stdout and quotes no value.
+    """
+    held = io.StringIO()
+    try:
+        with contextlib.redirect_stderr(held):
+            return _build_parser().parse_args(argv)
+    finally:
+        sys.stderr.write(_redact_text(held.getvalue(), argv))
 
 
 def _build_parser():

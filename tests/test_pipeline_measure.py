@@ -845,6 +845,47 @@ def test_a_bad_server_url_leaks_no_host_to_the_result_or_the_error(tmp_path, fla
         assert BAD_URL_HOST not in result.read_text(encoding="utf-8")
 
 
+RUN_ARGV = [
+    "run",
+    "--turns",
+    "out/turns/turns.json",
+    "--result",
+    "out/results/m4-run.json",
+    "--stt",
+    "parakeet-v3-int8",
+    "--tts",
+    "kokoro-pt-pf_dora",
+    "--server-model",
+    "modelo-de-teste",
+]
+"""Every flag of ``run`` but the server URL, so each case below fails on its URL word."""
+
+
+@pytest.mark.parametrize(
+    "words",
+    [
+        ["--server-=" + SECRET_URL],
+        ["--server-url", "x", "--serverurl=" + SECRET_URL],
+        ["--server-url", "x", "--serverurl", SECRET_URL],
+        ["--server-url", "x", SECRET_URL],
+        ["--server-url", "x", "--reps", SECRET_URL],
+        ["--server-url", "x", "--reps=" + SECRET_URL],
+    ],
+)
+def test_a_refused_command_line_is_reported_with_every_value_hidden(capsys, words):
+    """argparse quotes the word it refuses, and it cannot tell which one is the URL."""
+    with pytest.raises(SystemExit) as info:
+        measure.main(RUN_ARGV + words)
+
+    captured = capsys.readouterr()
+    assert info.value.code == 2
+    assert "error:" in captured.err
+    assert measure.REDACTED in captured.err
+    for marker in SECRET_MARKERS:
+        assert marker not in captured.err
+        assert marker not in captured.out
+
+
 def test_the_wake_extra_holds_openwakeword_and_the_pipeline_extra_does_not():
     with open(ROOT / "pyproject.toml", "rb") as handle:
         extras = tomllib.load(handle)["project"]["optional-dependencies"]
