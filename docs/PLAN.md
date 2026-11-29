@@ -1625,8 +1625,10 @@ The T23b row counts one CLI process per turn and repetition: 3 turns × 1 repeti
   - `src/hybrid_voice_kit/pipeline/measure.py` (new; heavy imports only inside the functions that load a voice):
     - three fixed, generic pt-BR request texts, each with the route it is expected to take: one known intent (route `local`), one open question (route `server`), and one near-miss in the style of `other_01`–`other_16` of T12 (route `server`);
     - `make_turns(voice_id, out_dir)`: synthesizes each text with a voice of `bench.tts` (its loader, not a copy) and resamples it to 16 kHz mono 16-bit with the resampler of `bench.tts`. It writes 0.5 s of silence, the speech and 0.5 s of silence as `out_dir/turn-<n>.wav`;
-    - `run(turns, reps, cli_args, result_path)`: runs the CLI with `--backends real --wake stub` as one process per repetition, and parses the `stage=<name> ms=<float>` and `route=<route> total_ms=<float>` lines of its log. A zero exit is not enough: `check_measurement` refuses a log with no route line, no total, or a stage sequence other than the one its route runs (a `local` turn has no `server` stage, a `stopped` turn none past the VAD), so a silent run cannot be stamped as a result; and the whole run raises when no turn reached the TTS stage. Both patterns are anchored at the end of the line, so `ms=1.2oops` is not read as `1.2`. It writes `m4-run.json` with, for each turn, the expected and the seen route of each repetition; for each stage that ran, p50 and p95 in ms (`metrics.percentile`); `wake: "stub"`; and the run record, whose `command` has every `--server-url` value replaced by `<redacted>` (the URL may come from Colab Secrets). The measurement process runs without `HVK_LLM_API_KEY` in its environment, because the loopback fake keeps the headers it receives in memory. `cli_args` is refused when any argument resolves, as the loop's own parser resolves it, to `--backends` or `--wake`, including `--wake=real` and the unique prefix `--back`;
+    - `run(turns, reps, cli_args, result_path)`: runs the CLI with `--backends real --wake stub` as one process per repetition, and parses the `stage=<name> ms=<float>` and `route=<route> total_ms=<float>` lines of its log. A zero exit is not enough: `check_measurement` refuses a log with no route line, no total, or a stage sequence other than the one its route runs (a `local` turn has no `server` stage, a `stopped` turn none past the VAD), so a silent run cannot be stamped as a result; and the whole run raises when no turn reached the TTS stage. Both patterns are anchored at the end of the line, so `ms=1.2oops` is not read as `1.2`. It writes `m4-run.json` with, for each turn, the expected and the seen route of each repetition; for each stage that ran, p50 and p95 in ms (`metrics.percentile`); `wake: "stub"`; and the run record, whose `command` has every `--server-url` value replaced by `<redacted>` (the URL may come from Colab Secrets). The measurement process runs without `HVK_LLM_API_KEY` in its environment only when `HVK_FAKE_SERVER` is set, which `colab/m4_run.sh` does for the loopback fake it starts, because that fake keeps the headers it receives in memory; against a real endpoint the key stays, because that endpoint needs it. `cli_args` is refused when any argument resolves, as the loop's own parser resolves it, to `--backends` or `--wake`, including `--wake=real` and the unique prefix `--back`;
+    - diagnostics and cancellation ("Round 4 of T23a"): the log is parsed as the CLI wrote it, and only a diagnostic is redacted. `_redact_text` hides every value of six characters or more of the word list it is given, whatever flag carried it, with its netloc, host and path when they have six characters or more: the whole `argv` for the stderr of the measurement's own parser, and `cli_args` for the CLI output or log that an error of `run` quotes. A SIGTERM to the measurement process becomes `SystemExit(143)`, so `subprocess.run`, while it waits for the CLI of the turn, kills and reaps it before the process exits;
     - `python -m hybrid_voice_kit.pipeline.measure turns|run ...`, relative paths only.
+  - `src/hybrid_voice_kit/pipeline/llm.py`: a bad `base_url` raises a fixed message that quotes no part of it (round 2), and the module writes no log record, so no DEBUG handler sees the URL ("Round 4 of T23a", R1). `tests/test_pipeline_e2e.py` tests the first, and `tests/test_llm.py` the second.
   - `colab/m4_run.sh` (new), with the rules of `colab/m2_bench.sh`:
     - `setup --stt <id> --tts <id>`: `pip install -e '.[bench,train,pipeline]'`, then downloads, at the revisions of `THIRD_PARTY.md`, that STT, that voice and the backbone. These extras include `bench`, so this `setup` brings `av` through `faster-whisper`, as the T08b `setup` does; on the owner's no to PyAV it would leave `av` absent too, and T23b would wait for the green tip of that change (F-04 Facts, Licence of PyAV). The answer came on 2026-11-29 (`PyAV ok no bench`, "Owner decisions"), so the yes path holds: `setup` keeps `av` and T23b waits for nothing more;
     - `setup` writes no FLEURS sample: the M4 loop reads only `out/turns/turns.json` and the synthetic WAVs, so `setup` does not download or extract FLEURS, and neither `smoke` nor `full` requires a FLEURS manifest;
@@ -1644,7 +1646,7 @@ The T23b row counts one CLI process per turn and repetition: 3 turns × 1 repeti
   - [x] Importing `pipeline.measure` loads no heavy library.
   - [x] `measure.run` refuses a log with no measurement, a routed turn without the stages of its route, and a run in which no turn reached the TTS stage; the parser reads no prefix of a number. Round-1 findings 1 and 5.
   - [x] `colab/m4_run.sh` downloads no FLEURS sample, requires only the turns manifest, and reaps the fake server it starts. Round-1 findings 2 and 6; the T23b cell records `pip list --format=freeze` (finding 3).
-  - [x] The run record redacts `--server-url` and the measurement process runs without `HVK_LLM_API_KEY`. Round-1 finding 4.
+  - [x] The run record redacts `--server-url`, and the measurement process runs without `HVK_LLM_API_KEY` when the text server is the loopback fake that `colab/m4_run.sh` started (`HVK_FAKE_SERVER`), and with it against a real endpoint. Round-1 finding 4 and round-2 finding 3.
   - [x] `bench.report.render` emits the five blocks in page order, and the intro of `docs/BENCHMARKS.md` names §6. Round-1 finding 7.
   - [x] `.venv/bin/python -m pytest -q` is green and `.venv/bin/ruff check .` is clean.
 - **Test command:** `.venv/bin/python -m pytest -q tests/test_pipeline_measure.py tests/test_colab_scripts.py tests/test_bench_report.py`
@@ -2437,3 +2439,680 @@ No finding of round 3 becomes a new task, and none stays out. The planner also s
   - What gates the push: the approval of this round, by the rule above, and of "Round 4 of F-03, T16c and T17" ("Execution order": each edit is reviewed before its push). The T27 commits and the F-03, T16c and T17 commits are interleaved on the local `main`, so one push carries both, and only the orchestrator orders it.
   - What M2 needs from T27: the backend, the `STT_IDS` entry and the three downloads of `colab/m2_bench.sh`, and the revision row of `THIRD_PARTY.md`, all from `ad10647`. They are committed, and the round-3 review found no bug in the backend or in the Colab script. T08b "Before the session" then needs green CI on a SHA of `origin/main` that holds them.
   - What changes nothing that M2 runs: R1–R5. R1–R3 and R5 are docs, R4 is a test, and the second box proves that no file M2 runs changes. If this round stalls, the orchestrator may move R1–R5 after M2 without changing an M2 number; that is the orchestrator's call, because the push waits for the T27 review.
+
+## Round 4 of T23a
+
+- **Why.** The round-3 review of T23a (2026-11-29, on `9c50902`) returned CHANGES with five blocking findings and one note: two on the server URL (the parser's messages and a DEBUG log), one on cancellation, one on a redaction that broke a valid measurement, one on a test, and the note on two plan lines. At `9c50902` it found 749 passed and `ruff` and `bash -n` clean, and, with the loop's CLI at its default INFO level, a refused connection gave `server_error` with no URL, host or token in the output. Each round found new cases, often in the code the round before had just written, and the same three causes sit under all of them: a diagnostic redacted by flag misses every spelling the parser cannot attribute to that flag; the measurement process has no cancellation path of its own; a test that looks for a substring accepts any line that holds it. This round removes the three causes, in one closed list, and then a final review follows the rule below.
+- **Base.** This section and the in-place fix of finding 6 (the T23a Files and Acceptance) come in one `docs(plan)` commit, called `<plan>` below. Before R1, the implementer runs `BASE=$(git rev-parse HEAD)` on `<plan>` and keeps the value. Then R1–R6, in order. Each R is committed once its green step passes; then its red step runs on the committed tree, and `git checkout -- <file>` brings the committed file back.
+
+| Finding of round 3 | Decision | Why | Where |
+|---|---|---|---|
+| 1, an ambiguous option prints the URL | in, as a rule | When argparse refuses a word, nothing tells which word is the URL: it quotes `--server-=URL` as an ambiguous prefix, `--serverurl=URL` as an unknown flag and `--reps URL` as a bad number (Facts 1). So the parser's stderr hides every value of the command line, whatever flag carried it | R3 (the rule, `_redact_text`), R4 (the parser) |
+| 2, the DEBUG log carries the URL | in | It is the only log call of `llm.py`, and the only log call of `pipeline/` that holds the URL (Facts 2). `llm.py` then writes no log record at all | R1 |
+| 3, the CLI outlives a cancelled run | in, at its cause | The shell already stops the measurement with SIGTERM and waits for it. The measurement is the process that owns the CLI, and the default action of SIGTERM ends it without the kill and wait that `subprocess.run` does on an exception (Facts 3 and 4). So the measurement turns SIGTERM into an exception; `colab/m4_run.sh` does not change | R2 |
+| 4, the redaction breaks a valid measurement | in | The log is parsed as the CLI wrote it, and only the text an error quotes is redacted, in `run`, so an injected `runner` goes through the same place (Facts 5) | R3 |
+| 5, the T23b test accepts an `echo` | in, as a rule | The test looked for substrings in lines. It now splits each line of the cell as the shell does, drops the comments, and compares the whole list with the commands T23b runs (Facts 6) | R5 |
+| note 6, Files and Acceptance say the key is always removed | in | Since `3a2a952`, `_child_env` drops the key only when `HVK_FAKE_SERVER` is set | fixed in place by `<plan>` |
+
+No finding of round 3 stays out, and none becomes a task. The planner also searched for the same three causes in other places. These hits stay out, and this round changes none of their lines:
+
+- **The loop's own CLI.** `python -m hybrid_voice_kit.pipeline --server-=URL` quotes the URL too (Facts 1). Proposed to the orchestrator as a new task, F-05, after T23b. It does not gate T23b, because T23b never runs that CLI by hand: `measure` builds the CLI's argv with `--server-url` and the URL as two words; an ambiguous `--server-` in `cli_args` is refused by `_check_reserved` before any CLI runs, with a message that names only the flag; and an unknown flag the CLI quotes reaches the user only through the error of R3, which hides its value. Cost of F-05: the held stderr of R4 in `__main__.main`, the redaction moved to a module both import, and one test in `tests/test_pipeline_e2e.py`; about half an hour, plus its review.
+- **The spawn window.** A SIGTERM in the instant between the fork of a CLI and the moment `subprocess.run` waits for it in `communicate` is not covered: there the exception leaves `Popen.__init__` or the `with` block of `run` without a kill (Facts 4), so the CLI is left running or, in the second case, waited for until it ends. The window is the exec of one process and a few bytecodes, once per repetition. Closing it needs a pending-signal flag around the spawn, or a process group killed as a whole; R2 states the limit in the `_run_cli` docstring instead.
+- **The six-character floor.** `_hidden_values` keeps the floor that `_secret_values` had in round 2: no http or https URL is shorter than eight characters, so a URL is always hidden, but a netloc, host or path part of five characters or fewer, quoted alone, is not. No message of the loop or of `llm.py` quotes a host alone since round 2 (finding 2 of round 2).
+- **Other substring tests.** `tests/test_colab_scripts.py` is the only test that reads `docs/PLAN.md` (`grep -n 'PLAN.md' tests/*.py`), so no other cell test has the weakness of finding 5.
+- **The run record.** `redact_command_line`, which writes `<redacted>` in the `command` of the JSON, keeps its round-2 rule (the four spellings the parser takes for `--server-url`, approved). A record is written only after a parse that succeeded, so an ambiguous or unknown spelling never reaches it, and the record must keep the ids, paths and counts that R3 hides from a diagnostic.
+
+- **Facts of round 4 of T23a.** The planner ran these on 2026-11-29 on the local machine (Linux x86_64, 8 CPUs, Python 3.12.3), each on a clean copy of `git archive 9c50902`, with `PYTHONPATH=<copy>/src` and `PYTHONDONTWRITEBYTECODE=1`. Every URL, host, path and key below is a synthetic marker.
+  1. **The parser.** `python -m hybrid_voice_kit.pipeline.measure run --turns t.json --result r.json --stt a --tts b --server-model m '--server-=http://usuario-sintetico:senha-sintetica@host-sintetico.invalid/v1'` exited 2, and its last stderr line was `python -m hybrid_voice_kit.pipeline.measure run: error: ambiguous option: --server-=http://usuario-sintetico:senha-sintetica@host-sintetico.invalid/v1 could match --server-url, --server-model`. With `--server-url http://x.invalid/v1` and `'--serverurl=http://host-sintetico-2.invalid/v1'`, the top-level parser printed `error: unrecognized arguments: --serverurl=http://host-sintetico-2.invalid/v1`; with `--reps 'http://host-sintetico-3.invalid/v1'`, `error: argument --reps: invalid int value: 'http://host-sintetico-3.invalid/v1'`. The loop's CLI, `python -m hybrid_voice_kit.pipeline --in a.wav --out b.wav --server-model m '--server-=http://host-sintetico.invalid/v1'`, printed the same kind of ambiguous-option line with the URL and exited 2. In argparse, `error()`, `exit()` and `_print_message` read `_sys.stderr` when they are called: `/usr/lib/python3.12/argparse.py` 2652, 2663 and 2675, and the 3.13 branch of `Lib/argparse.py` (read from `raw.githubusercontent.com`) 2660, 2672, 2684 and 2690 (its `_warning`). So `contextlib.redirect_stderr` holds all of it in 3.12 and 3.13.
+  2. **The DEBUG log.** `llm.chat_completion('oi', base_url=f'http://127.0.0.1:{port}/marcador-de-caminho/v1', model='m')`, on a loopback port bound and closed just before, under `logging.basicConfig(level=logging.DEBUG)`, logged `DEBUG hybrid_voice_kit.pipeline.llm POST http://127.0.0.1:<port>/marcador-de-caminho/v1/chat/completions model=m` and then raised `the text server could not be reached`. `grep -n 'logger\.\(debug\|info\|warning\|error\|exception\|critical\|log\)(' src/hybrid_voice_kit/pipeline/*.py` printed four lines: `llm.py:127` (that call), `core.py:137` (`logger.exception` with the transcript; the `LlmError` it logs has a fixed message and no context, `from None`), and `core.py:188` and `core.py:189`, the `stage=` and `route=` lines.
+  3. **The cancellation.** A turns manifest whose one wav is a FIFO makes the real CLI block in `read_wav` with no model: `/proc/<cli>/wchan` read `wait_for_partner`. Started directly, `measure run` on that manifest, sent SIGTERM, returned -15, and its CLI was still alive afterwards, under a new parent. With a SIGTERM handler that raises `SystemExit(143)` added to `main` of that copy, it returned 143 and the CLI was gone when it returned. Through the shell, in a temporary clone with `colab/m4_run.sh` of `9c50902` and a stub `python` that runs the fake server loop and `exec`s the real interpreter for `measure`: SIGINT and SIGTERM, each sent to the shell during `smoke`, exited 130 and 143; the measurement and the fake were gone, and the CLI was alive in both cases. With the handler added to `main` and the same script, all three were gone in both cases. R2 installs that handler at the process entry instead of in `main`, and its own test proves that version (Facts 7). `bash -c 'sleep 30 & grep SigIgn /proc/$!/status; kill $!'` printed `SigIgn: 0000000000000006` (a tab after the colon): a background job of a non-interactive bash starts with SIGINT and SIGQUIT ignored, so the INT trap of the script, which sends SIGTERM, is what reaches the measurement. `python -X importtime -c 'import hybrid_voice_kit.pipeline.__main__'` gave a cumulative 222–241 ms over three runs, so the CLI opens its FIFO at least that long after its exec.
+  4. **`subprocess.run` on an exception.** In `/usr/lib/python3.12/subprocess.py` (3.12.3), `run` (506) holds `except:  # Including KeyboardInterrupt, communicate handled that.` at 565, then `process.kill()` and `raise`; `Popen.__exit__` (1092) ends with `self.wait()` at 1118 for every exception but `KeyboardInterrupt`. The 3.13 branch (`cf31c2454b81`, read from `raw.githubusercontent.com`) has the same lines at 572 and 1132. A `SystemExit` raised by the handler while `communicate` waits is such an exception, so the CLI is killed and reaped before it propagates. Before that wait there is no kill: `_execute_child` forks (3.12: `self.pid = _fork_exec(` at 1885) and then reads the exec pipe (1908; 3.13: 1945), and `Popen.__init__` catches an exception there with `except:` (3.12: 1035; 3.13: 1049), closes the pipes and re-raises (1062; 3.13: 1076) without killing the child; and `run` enters `with Popen(...)` (3.12: 548; 3.13: 555) one line before its `try` (549; 556), where `__exit__` would wait without a kill. That is the spawn window above.
+  5. **The broken measurement.** `measure._redact_text(<a server log>, ['--server-url', 'http://server:8000/v1'])` turned `INFO stage=server ms=1.0` into `INFO stage=<redacted> ms=1.0` and the route line into `INFO route=<redacted> total_ms=6.0`; `parse_log` then had no route, and `check_measurement` raised `the log has no measurement`.
+  6. **The T23b test.** With the test of `9c50902`, the `pip list` line of the cell changed to `echo "python -m pip list --format=freeze"`, to `python -m pip list --format=freeze > /dev/null` and to `python -m pip list --format=freeze || true` gave 1 passed each time.
+  7. **The R list, built.** R1–R5 were applied in order, as written below, to a scratch copy of `9c50902` with its own git history. `.venv/bin/python -m pytest -q` gave 750, 754, 762, 768 and 768 passed after R1, R2, R3, R4 and R5, and `.venv/bin/ruff check .` was clean after each. Every red and green count in R1–R5 below is the one that copy gave, at the state the R leaves. After each red step of R2, no CLI process was left. The R2 test sends its signal only once the CLI holds its FIFO open for reading, which it does after its imports, so the test never signals inside the spawn window. `bash -n colab/m4_run.sh` passed at the end.
+
+### The corrections, R1–R6
+
+- **The rule of diagnostics (R1, R3, R4).** The secret is the `--server-url` value; the key lives only in the environment and keeps its round-2 handling. `llm.py` logs nothing. In `measure`, the two texts that may quote a command line are the messages of its own parser and the CLI output or log that an error of `run` quotes. Both go through `_redact_text`, which hides every value of six characters or more of the word list it is given, whatever flag carried it, plus its netloc, host and path when they have six characters or more. The parser's stderr is redacted with the whole `argv` of the measurement; an error of `run` is redacted with `cli_args`, so the `--in` and `--out` paths that `run` adds itself stay visible there. The measurement never goes through it. A diagnostic then shows `<redacted>` where it quoted an id or the model name too; that is the cost of not having to know which word is the URL.
+
+- **R1.** `src/hybrid_voice_kit/pipeline/llm.py` and `tests/test_llm.py`, one commit `fix(pipeline): keep the server URL out of the text client's log`.
+  1. In the module docstring of `llm.py`, right after the paragraph on the API key, the one that ends with `explicitly.`, add this paragraph, with one blank line on each side:
+
+     ```text
+     The module writes no log record at all, so neither the key nor any part of
+     ``base_url`` can reach a log through it, at any level.
+     ```
+
+  2. In `llm.py`, delete the line `import logging`, the line `logger = logging.getLogger(__name__)` together with the blank line after it, and the line `    logger.debug("POST %s model=%s", url, model)` of `chat_completion`. Nothing else in the file changes.
+  3. In `tests/test_llm.py`, add `import socket` between `import logging` and `import time`. Then, right after the last line of `test_the_key_never_appears_in_the_log_of_a_failed_turn` (`    assert SECRET not in repr(result)`), add two blank lines and:
+
+     ```python
+     URL_MARKER = "marcador-sintetico-de-caminho"
+     """A synthetic path segment of a private endpoint; never a real host or path."""
+
+
+     def test_a_refused_connection_logs_no_part_of_the_url(no_key, caplog):
+         """A DEBUG handler sees every record of a failed turn, and none holds the URL."""
+         with socket.socket() as probe:
+             probe.bind(("127.0.0.1", 0))
+             port = probe.getsockname()[1]
+         base_url = f"http://127.0.0.1:{port}/{URL_MARKER}/v1"
+
+         with caplog.at_level(logging.DEBUG, logger="hybrid_voice_kit"):
+             result = core.run_turn(None, _stages(llm.server_stage(base_url, MODEL)), tau=0.5)
+
+         assert result.route == core.SERVER_ERROR_ROUTE
+         assert caplog.records, "the failed turn logged nothing, so the check saw nothing"
+         assert URL_MARKER not in caplog.text
+         assert f"127.0.0.1:{port}" not in caplog.text
+     ```
+
+  4. Green: `.venv/bin/python -m pytest -q tests/test_llm.py`: 34 passed. `.venv/bin/python -m pytest -q`: 750 passed. `.venv/bin/ruff check .`: clean. Commit.
+  5. Red: `git show 9c50902:src/hybrid_voice_kit/pipeline/llm.py > src/hybrid_voice_kit/pipeline/llm.py`, then `.venv/bin/python -m pytest -q tests/test_llm.py -k refused_connection`: 1 failed, with `marcador-sintetico-de-caminho` in `caplog.text`.
+  6. `git checkout -- src/hybrid_voice_kit/pipeline/llm.py`, then the same command: 1 passed.
+
+- **R2.** `src/hybrid_voice_kit/pipeline/measure.py` and `tests/test_colab_scripts.py`, one commit `fix(pipeline): reap the CLI of a turn when the measurement is cancelled`.
+  1. In `measure.py`, add `import signal` between `import shlex` and `import subprocess`.
+  2. In the docstring of `_run_cli`, right after the paragraph that ends `headers it receives in memory.`, add this paragraph, with one blank line on each side:
+
+     ```text
+         A SIGTERM to this process ends the child too: :func:`_stop_on_signal` turns
+         it into :class:`SystemExit`, and while :func:`subprocess.run` waits for the
+         CLI in ``communicate``, it kills and reaps the CLI on any exception before
+         re-raising it, so this process exits after its CLI. A SIGTERM in the
+         instant between the fork of the CLI and that wait is not covered: the CLI
+         is then not killed.
+     ```
+
+  3. Replace the last two lines of `measure.py`:
+
+     ```python
+     if __name__ == "__main__":
+         main()
+     ```
+
+     with:
+
+     ```python
+     def _stop_on_signal(signum, _frame):
+         """Raise :class:`SystemExit` with ``128 + signum`` for the signal received.
+
+         The default action of SIGTERM ends this process at once, and the CLI of the
+         turn then runs on with no parent to wait for it. Raised as an exception
+         while :func:`subprocess.run` waits for a CLI, it makes that call kill and
+         reap the CLI first. The process then exits with 143, the status the shell
+         reports for SIGTERM.
+         """
+         raise SystemExit(128 + signum)
+
+
+     if __name__ == "__main__":
+         # Only the process entry installs the handler: the tests call main()
+         # in-process, and the test runner's own SIGTERM handling stays as it is.
+         signal.signal(signal.SIGTERM, _stop_on_signal)
+         main()
+     ```
+
+  4. In `tests/test_colab_scripts.py`, add `import errno` and `import json` between `import contextlib` and `import os`, and `import sys` between `import subprocess` and `import time`.
+  5. In the same file, replace the first lines of `_running_m4`:
+
+     ```python
+     @contextlib.contextmanager
+     def _running_m4(repo, bin_dir, argv, stub):
+         """Start the script with an interrupting stub, and yield its ``Popen``."""
+         stub.write_text(INTERRUPT_STUB, encoding="utf-8")
+     ```
+
+     with:
+
+     ```python
+     @contextlib.contextmanager
+     def _running_m4(repo, bin_dir, argv, stub, text=INTERRUPT_STUB):
+         """Start the script with an interrupting stub, and yield its ``Popen``."""
+         stub.write_text(text, encoding="utf-8")
+     ```
+
+     and, in the same function, add the line `    env["REAL_PYTHON"] = sys.executable` right after `    env["STUB_LOG"] = str(repo / "stub.log")`.
+  6. Right before the two decorator lines of `test_m4_run_reaps_the_fake_server_it_started` (`@pytest.mark.skipif(BASH is None, reason="bash is not installed")` and `@pytest.mark.parametrize("python_exit", [0, 9])`), add this, followed by two blank lines:
+
+     ```python
+     CANCEL_STUB = """#!/bin/sh
+     name=${0##*/}
+     if [ "$name" = python ]; then
+       case " $* " in
+         *" tests/fake_llm.py "*)
+           echo $$ > "$STUB_LOG.server.pid"
+           prev=""
+           for arg in "$@"; do
+             if [ "$prev" = "--ready-file" ]; then
+               printf 'http://127.0.0.1:9999\\n' > "$arg"
+             fi
+             prev="$arg"
+           done
+           while :; do sleep 0.2; done
+           ;;
+         *" hybrid_voice_kit.pipeline.measure "*)
+           echo $$ > "$STUB_LOG.measure.pid"
+           exec "$REAL_PYTHON" "$@"
+           ;;
+       esac
+     fi
+     exit 0
+     """
+     """The fake server of INTERRUPT_STUB, and the real ``measure`` in place of its stub.
+
+     ``exec`` keeps the pid, so the pid file names the measurement process itself.
+     """
+
+
+     def _cli_child(parent, timeout=30.0):
+         """Wait until ``parent`` runs the loop's CLI as a child, and return its pid.
+
+         The child is found in ``/proc`` by its parent pid and its command line, so
+         the test waits on the process and not on a fixed delay.
+         """
+         deadline = time.monotonic() + timeout
+         while time.monotonic() < deadline:
+             if not _alive(parent):
+                 raise AssertionError(f"process {parent} ended before it started the CLI")
+             for entry in Path("/proc").iterdir():
+                 if not entry.name.isdigit():
+                     continue
+                 try:
+                     stat = (entry / "stat").read_text(encoding="utf-8")
+                     words = (entry / "cmdline").read_bytes().split(b"\0")
+                 except OSError:
+                     continue
+                 if int(stat.rsplit(")", 1)[1].split()[1]) == parent and (
+                     b"hybrid_voice_kit.pipeline" in words
+                 ):
+                     return int(entry.name)
+             time.sleep(0.05)
+         raise AssertionError(f"process {parent} never started the CLI")
+
+
+     def _fifo_writer(path, timeout=30.0):
+         """Return a write fd of the FIFO ``path`` once a process holds it for reading.
+
+         ``O_NONBLOCK`` makes the open fail with ``ENXIO`` until the CLI has opened
+         the FIFO, which it does only after its imports, so by then its parent waits
+         for it in ``communicate``. The fd stays open and nothing is written, so the
+         CLI stays blocked in its read until a signal stops it.
+         """
+         deadline = time.monotonic() + timeout
+         while time.monotonic() < deadline:
+             try:
+                 return os.open(path, os.O_WRONLY | os.O_NONBLOCK)
+             except OSError as error:
+                 if error.errno != errno.ENXIO:
+                     raise
+             time.sleep(0.05)
+         raise AssertionError(f"no process opened {path} for reading")
+
+
+     @pytest.mark.skipif(BASH is None, reason="bash is not installed")
+     @pytest.mark.skipif(not Path("/proc/self/stat").is_file(), reason="needs /proc")
+     @pytest.mark.parametrize("subcommand", ["smoke", "full"])
+     @pytest.mark.parametrize("signal_name,status", [("SIGINT", 130), ("SIGTERM", 143)])
+     def test_m4_run_cancellation_ends_the_measurement_its_cli_and_the_server(
+         m4_clone, subcommand, signal_name, status
+     ):
+         """A signal to the script ends all three processes before the script exits.
+
+         The measurement is the real ``measure`` module and its child is the real
+         CLI, whose turn is a FIFO: the CLI blocks reading the wav, with no model,
+         until something stops it. The signal goes out only once the CLI holds the
+         FIFO open. Each pid is checked right after the script
+         returns, with no grace period, because the script must have waited for all
+         three.
+         """
+         repo, bin_dir = m4_clone
+         turns_dir = repo / "out" / "turns"
+         fifo = turns_dir / "turn-1.wav"
+         os.mkfifo(fifo)
+         turn = {"turn": 1, "text": "a", "expected_route": "local", "path": "out/turns/turn-1.wav"}
+         (turns_dir / "turns.json").write_text(json.dumps([turn]), encoding="utf-8")
+         argv = [subcommand, "--stt", M4_STT, "--tts", M4_TTS]
+         cli_pid = None
+         writer = None
+         try:
+             with _running_m4(repo, bin_dir, argv, bin_dir / "python", CANCEL_STUB) as process:
+                 measure_pid = _wait_for(repo / "stub.log.measure.pid")
+                 server_pid = _wait_for(repo / "stub.log.server.pid")
+                 cli_pid = _cli_child(measure_pid)
+                 writer = _fifo_writer(fifo)
+                 process.send_signal(getattr(signal, signal_name))
+                 try:
+                     _stdout, stderr = process.communicate(timeout=30)
+                 except subprocess.TimeoutExpired:
+                     raise AssertionError("the script did not end after the signal") from None
+
+                 assert process.returncode == status, stderr
+                 assert not _alive(measure_pid), "the measurement outlived the script"
+                 assert not _alive(cli_pid), "the CLI of the measurement outlived the script"
+                 assert not _alive(server_pid), "the fake text server outlived the script"
+         finally:
+             # A CLI that outlived the script would block on the FIFO forever.
+             if cli_pid is not None and _alive(cli_pid):
+                 with contextlib.suppress(ProcessLookupError):
+                     os.kill(cli_pid, signal.SIGKILL)
+     ```
+
+  7. Green: `.venv/bin/python -m pytest -q tests/test_colab_scripts.py -k cancellation_ends`: 4 passed; `tests/test_colab_scripts.py`: 118 passed. `.venv/bin/python -m pytest -q`: 754 passed. `.venv/bin/ruff check .`: clean. Commit.
+  8. Red: `sed -i '/^    signal.signal(signal.SIGTERM, _stop_on_signal)$/d' src/hybrid_voice_kit/pipeline/measure.py`, then `.venv/bin/python -m pytest -q tests/test_colab_scripts.py -k cancellation_ends`: 4 failed, each with `AssertionError: the CLI of the measurement outlived the script`. Then `ps -eo cmd | grep -c '[h]ybrid_voice_kit.pipeline --backends'` prints `0`: the `finally` of the test killed each CLI it left.
+  9. `git checkout -- src/hybrid_voice_kit/pipeline/measure.py`, then the same `-k cancellation_ends` command: 4 passed.
+
+- **R3.** `src/hybrid_voice_kit/pipeline/measure.py` and `tests/test_pipeline_measure.py`, one commit `fix(pipeline): parse the CLI log raw and redact every value in its errors`.
+  1. In `measure.py`, replace the docstring line under `REDACTED = "<redacted>"`:
+
+     ```python
+     """What the run record keeps of a value that may be a secret."""
+     ```
+
+     with:
+
+     ```python
+     """What the run record and the diagnostics show in place of a value that may be a secret."""
+     ```
+
+  2. In `_check_reserved`, replace:
+
+     ```python
+             option = _resolve_option(arg.split("=", 1)[0], options)
+             if option in _RESERVED_FLAGS:
+                 raise ValueError(
+                     f"{option} is reserved: it is set by this measurement and must not be "
+                     f"passed in cli_args (got {arg!r})"
+                 )
+     ```
+
+     with:
+
+     ```python
+             name = arg.split("=", 1)[0]
+             option = _resolve_option(name, options)
+             if option in _RESERVED_FLAGS:
+                 raise ValueError(
+                     f"{option} is reserved: it is set by this measurement and must not be "
+                     f"passed in cli_args (got {name!r})"
+                 )
+     ```
+
+  3. In the docstring of `run`, right after the paragraph that ends `nothing of the loop, even though every process exited zero.`, add this paragraph, with one blank line on each side:
+
+     ```text
+         The log is parsed as the CLI wrote it. An error that quotes the CLI output,
+         or what the log measured, goes through :func:`_redact_text` with
+         ``cli_args``, so no URL the caller passed shows in it, whatever flag
+         carried it.
+     ```
+
+  4. In the body of `run`, replace:
+
+     ```python
+                         + _tail(log)
+                     )
+                 parsed = check_measurement(parse_log(log), turn)
+     ```
+
+     with:
+
+     ```python
+                         + _redact_text(_tail(log), cli_args)
+                     )
+                 try:
+                     parsed = check_measurement(parse_log(log), turn)
+                 except RuntimeError as error:
+                     raise RuntimeError(_redact_text(str(error), cli_args)) from None
+     ```
+
+  5. In the docstring of `_run_cli`, replace its last paragraph:
+
+     ```text
+         The child's own output is scrubbed of the server URL before it is returned:
+         the CLI prints the message of the error it catches, and a URL the parser
+         refuses used to carry its host there. :func:`_redact_text` removes every
+         spelling of the URL the parent was given, so the error the caller reports
+         carries no part of the endpoint.
+     ```
+
+     with:
+
+     ```text
+         The output comes back as the CLI wrote it: :func:`run` parses the
+         measurement from it, and quotes it in an error only through
+         :func:`_redact_text`. Redacting it here changed the measurement itself: a
+         server at ``http://server:8000/v1`` turned ``stage=server`` and
+         ``route=server`` into ``<redacted>``, and the turn was refused.
+     ```
+
+  6. The last line of `_run_cli`:
+
+     ```python
+         return completed.returncode, _redact_text(completed.stderr + completed.stdout, argv)
+     ```
+
+     becomes:
+
+     ```python
+         return completed.returncode, completed.stderr + completed.stdout
+     ```
+
+  7. Replace the whole functions `_redact_text` and `_secret_values`, from `def _redact_text(text, argv):` to the `return sorted(...)` line of `_secret_values`, with:
+
+     ```python
+     def _redact_text(text, argv):
+         """Return ``text`` with the values of ``argv`` replaced by :data:`REDACTED`.
+
+         This is the one rule for every diagnostic that quotes text this module did
+         not write: the messages of its own parser, and the CLI output or log that
+         an error of :func:`run` quotes. Such a text gives no way to tell which word
+         is the server URL: argparse quotes ``--server-=URL`` as an ambiguous
+         prefix, ``--serverurl=URL`` as an unknown flag and ``--reps URL`` as a bad
+         number. So every value of six characters or more is hidden
+         (:func:`_hidden_values`), whatever flag it came with, and so are its
+         netloc, host and path when they have six characters or more, because the
+         CLI may quote only part of a URL it refused.
+
+         The measurement never goes through here: :func:`run` parses the log as the
+         CLI wrote it.
+         """
+         values = _hidden_values(argv)
+         for value in values:
+             text = text.replace(value, REDACTED)
+         for value in values:
+             text = _redact_parts(text, value)
+         return text
+
+
+     def _hidden_values(argv):
+         """Return the values of ``argv`` that a diagnostic hides, longest first.
+
+         A value is a word that does not start with ``-``, or the part after ``=``
+         of a word that does. Values shorter than six characters stay: no http or
+         https URL is that short, and replacing words of a few letters would garble
+         the message. Longer values go first, so a URL is replaced before a shorter
+         value inside it.
+         """
+         values = []
+         for word in argv:
+             if word.startswith("-"):
+                 _name, separator, value = word.partition("=")
+                 if separator:
+                     values.append(value)
+             else:
+                 values.append(word)
+         return sorted({value for value in values if len(value) >= 6}, key=len, reverse=True)
+     ```
+
+  8. In `tests/test_pipeline_measure.py`, the first line of `test_the_scrubber_leaves_a_command_without_the_flag_alone`:
+
+     ```python
+     def test_the_scrubber_leaves_a_command_without_the_flag_alone():
+     ```
+
+     becomes these two lines:
+
+     ```python
+     def test_the_scrubber_leaves_a_text_that_quotes_no_value_alone():
+         """A text that holds no value of the command line comes back unchanged."""
+     ```
+
+  9. Right before the decorator `@pytest.mark.parametrize("flag", ["--server-url", "--server-url=", "--server-u", "--server-u="])` of `test_a_bad_server_url_leaks_no_host_to_the_result_or_the_error`, add this, followed by two blank lines:
+
+     ```python
+     def test_a_host_named_like_a_stage_leaves_the_measurement_as_the_cli_logged_it(
+         tmp_path, monkeypatch
+     ):
+         """The log is parsed as the CLI wrote it, so a host named ``server`` changes nothing."""
+
+         class Completed:
+             returncode = 0
+             stdout = ""
+             stderr = _server_log()
+
+         monkeypatch.setattr(measure.subprocess, "run", lambda argv, **kwargs: Completed())
+         turns = [{"turn": 1, "text": "a", "expected_route": "server", "path": "t1.wav"}]
+
+         document = measure.run(
+             turns, 1, ["--server-url", "http://server:8000/v1"], tmp_path / "m4-run.json"
+         )
+
+         assert document["turns"][0]["repetitions"][0]["route"] == "server"
+         assert document["stages"]["server"]["n"] == 1
+
+
+     @pytest.mark.parametrize(
+         "cli_args",
+         [
+             ["--server-url", SECRET_URL],
+             ["--server-url=" + SECRET_URL],
+             ["--server-u", SECRET_URL],
+             ["--serverurl=" + SECRET_URL],
+             ["--stt", SECRET_URL],
+         ],
+     )
+     def test_a_failed_turn_quotes_the_cli_output_with_every_value_hidden(tmp_path, cli_args):
+         """Whatever flag carried it, no value of ``cli_args`` reaches the error."""
+         turns = [{"turn": 1, "text": "a", "expected_route": "local", "path": "t1.wav"}]
+         log = f"python -m hybrid_voice_kit.pipeline: refused {SECRET_URL}\n"
+
+         with pytest.raises(RuntimeError, match="exited 2") as info:
+             measure.run(turns, 1, cli_args, tmp_path / "m4-run.json", runner=_logs([(2, log)]))
+
+         for marker in SECRET_MARKERS:
+             assert marker not in str(info.value)
+         assert measure.REDACTED in str(info.value)
+
+
+     def test_a_refused_measurement_quotes_no_value_of_the_command_line(tmp_path):
+         """The error names the route the log gave, and that word may be the host."""
+         turns = [{"turn": 1, "text": "a", "expected_route": "local", "path": "t1.wav"}]
+         log = _stage_log(wake=1.0, vad=2.0) + "INFO route=hostsintetico total_ms=3.0\n"
+
+         with pytest.raises(RuntimeError, match="no known route") as info:
+             measure.run(
+                 turns,
+                 1,
+                 ["--server-url", "http://hostsintetico:8000/v1"],
+                 tmp_path / "m4-run.json",
+                 runner=_logs([(0, log)]),
+             )
+
+         assert "hostsintetico" not in str(info.value)
+
+
+     def test_a_reserved_flag_is_named_without_its_value(tmp_path):
+         turns = [{"turn": 1, "text": "a", "expected_route": "local", "path": "t1.wav"}]
+
+         with pytest.raises(ValueError, match="--wake is reserved") as info:
+             measure.run(
+                 turns, 1, ["--wake=" + SECRET_URL], tmp_path / "m4-run.json", runner=_logs([])
+             )
+
+         for marker in SECRET_MARKERS:
+             assert marker not in str(info.value)
+     ```
+
+  10. Green: `.venv/bin/python -m pytest -q tests/test_pipeline_measure.py -k 'named_like_a_stage or every_value_hidden or refused_measurement_quotes or named_without_its_value'`: 8 passed; `tests/test_pipeline_measure.py`: 80 passed. `.venv/bin/python -m pytest -q`: 762 passed. `.venv/bin/ruff check .`: clean. Commit.
+  11. Red, five mutations of `src/hybrid_voice_kit/pipeline/measure.py`, one at a time. Each one is followed by its test command, then by `git checkout -- src/hybrid_voice_kit/pipeline/measure.py`:
+      - the redaction back in `_run_cli`: `sed -i 's/^    return completed.returncode, completed.stderr + completed.stdout$/    return completed.returncode, _redact_text(completed.stderr + completed.stdout, argv)/' src/hybrid_voice_kit/pipeline/measure.py`; `-k named_like_a_stage`: 1 failed (finding 4);
+      - the tail unredacted: `sed -i 's/^                    + _redact_text(_tail(log), cli_args)$/                    + _tail(log)/' src/hybrid_voice_kit/pipeline/measure.py`; `-k every_value_hidden`: 5 failed;
+      - the refused measurement unredacted: `sed -i 's/^                raise RuntimeError(_redact_text(str(error), cli_args)) from None$/                raise/' src/hybrid_voice_kit/pipeline/measure.py`; `-k refused_measurement_quotes`: 1 failed;
+      - the value back in the reserved-flag error: `sed -i 's/(got {name!r})/(got {arg!r})/' src/hybrid_voice_kit/pipeline/measure.py`; `-k named_without_its_value`: 1 failed;
+      - a redaction by flag instead of the rule: `sed -i 's/^    values = \[\]$/    return [argv[i + 1] for i, w in enumerate(argv[:-1]) if w == "--server-url"]/' src/hybrid_voice_kit/pipeline/measure.py`; `-k every_value_hidden`: 4 failed, 1 passed (only the `--server-url URL` case passes).
+  12. After the last `git checkout`, the `-k 'named_like_a_stage or every_value_hidden or refused_measurement_quotes or named_without_its_value'` command of step 10: 8 passed.
+
+- **R4.** `src/hybrid_voice_kit/pipeline/measure.py` and `tests/test_pipeline_measure.py`, one commit `fix(pipeline): hide every value in the measurement's parser messages`.
+  1. In `measure.py`, add `import contextlib` and `import io` between `import argparse` and `import json`.
+  2. Replace the first three lines of `main`:
+
+     ```python
+     def main(argv=None):
+         parser = _build_parser()
+         args = parser.parse_args(argv)
+     ```
+
+     with:
+
+     ```python
+     def main(argv=None):
+         argv = sys.argv[1:] if argv is None else [str(arg) for arg in argv]
+         args = _parse(argv)
+     ```
+
+  3. Right before `def _build_parser():`, add this function, followed by two blank lines:
+
+     ```python
+     def _parse(argv):
+         """Return the parsed ``argv``; a refused one is reported with its values hidden.
+
+         On a bad command line argparse writes its usage and its error to stderr and
+         exits 2, and the error quotes the word it refused: ``--server-=URL`` as an
+         ambiguous prefix, ``--serverurl=URL`` as an unknown flag, ``--reps URL`` as
+         a bad number. None of them resolves to ``--server-url``, so a redaction by
+         flag would let the URL through. Whatever the parser writes to stderr is
+         held here and written only after :func:`_redact_text` has hidden the values
+         of ``argv`` in it. The help goes to stdout and quotes no value.
+         """
+         held = io.StringIO()
+         try:
+             with contextlib.redirect_stderr(held):
+                 return _build_parser().parse_args(argv)
+         finally:
+             sys.stderr.write(_redact_text(held.getvalue(), argv))
+     ```
+
+  4. In `tests/test_pipeline_measure.py`, right before `def test_the_wake_extra_holds_openwakeword_and_the_pipeline_extra_does_not():`, add this, followed by two blank lines:
+
+     ```python
+     RUN_ARGV = [
+         "run",
+         "--turns",
+         "out/turns/turns.json",
+         "--result",
+         "out/results/m4-run.json",
+         "--stt",
+         "parakeet-v3-int8",
+         "--tts",
+         "kokoro-pt-pf_dora",
+         "--server-model",
+         "modelo-de-teste",
+     ]
+     """Every flag of ``run`` but the server URL, so each case below fails on its URL word."""
+
+
+     @pytest.mark.parametrize(
+         "words",
+         [
+             ["--server-=" + SECRET_URL],
+             ["--server-url", "x", "--serverurl=" + SECRET_URL],
+             ["--server-url", "x", "--serverurl", SECRET_URL],
+             ["--server-url", "x", SECRET_URL],
+             ["--server-url", "x", "--reps", SECRET_URL],
+             ["--server-url", "x", "--reps=" + SECRET_URL],
+         ],
+     )
+     def test_a_refused_command_line_is_reported_with_every_value_hidden(capsys, words):
+         """argparse quotes the word it refuses, and it cannot tell which one is the URL."""
+         with pytest.raises(SystemExit) as info:
+             measure.main(RUN_ARGV + words)
+
+         captured = capsys.readouterr()
+         assert info.value.code == 2
+         assert "error:" in captured.err
+         assert measure.REDACTED in captured.err
+         for marker in SECRET_MARKERS:
+             assert marker not in captured.err
+             assert marker not in captured.out
+     ```
+
+  5. Green: `.venv/bin/python -m pytest -q tests/test_pipeline_measure.py -k refused_command_line`: 6 passed; `tests/test_pipeline_measure.py`: 86 passed. `.venv/bin/python -m pytest -q`: 768 passed. `.venv/bin/ruff check .`: clean. Commit.
+  6. Red: `sed -i 's/^        with contextlib.redirect_stderr(held):$/        with contextlib.nullcontext():/' src/hybrid_voice_kit/pipeline/measure.py`, then `.venv/bin/python -m pytest -q tests/test_pipeline_measure.py -k refused_command_line`: 6 failed.
+  7. `git checkout -- src/hybrid_voice_kit/pipeline/measure.py`, then the same command: 6 passed.
+
+- **R5.** `tests/test_colab_scripts.py` only, one commit `test(colab): compare the whole T23b cell with the commands it runs`.
+  1. Add `import shlex` between `import re` and `import shutil`.
+  2. Delete the function `_is_comment` (its three lines) and the two blank lines after it. R5 removes its only use.
+  3. Replace the whole function `test_the_t23b_cell_records_every_installed_package_between_setup_and_smoke`, which keeps its decorator line above it:
+
+     ```python
+     def test_the_t23b_cell_records_every_installed_package_between_setup_and_smoke():
+         """T23b's hand-over needs the versions it ran, and the cell is where T08b has it.
+
+         Only the lines bash would run count: a commented command is not a command,
+         so it does not satisfy this test.
+         """
+         plan = (ROOT / "docs" / "PLAN.md").read_text(encoding="utf-8")
+         section = plan[plan.index("### T23b."):plan.index("### T23c.")]
+         cell = section[section.index("```bash"):section.index("```\n\n", section.index("```bash"))]
+
+         lines = [line.strip() for line in cell.splitlines() if not _is_comment(line)]
+         freeze = [line for line in lines if "pip list --format=freeze" in line]
+         assert len(freeze) == 1, cell
+         index = lines.index(freeze[0])
+         setup = next(i for i, line in enumerate(lines) if "m4_run.sh setup" in line)
+         smoke = next(i for i, line in enumerate(lines) if "m4_run.sh smoke" in line)
+         assert setup < index < smoke, "pip list must run after setup and before smoke"
+     ```
+
+     with:
+
+     ```python
+     def test_the_t23b_cell_records_every_installed_package_between_setup_and_smoke():
+         """T23b's hand-over needs the versions it ran, and the cell is where T08b has it.
+
+         Each line of the cell is split into words the way the shell splits it, with
+         its comment dropped, and the whole list is compared, in order, with the
+         commands T23b runs. A commented, echoed, redirected, ``|| true`` or moved
+         ``pip list`` changes that list, so none of them satisfies this test.
+         """
+         plan = (ROOT / "docs" / "PLAN.md").read_text(encoding="utf-8")
+         section = plan[plan.index("### T23b."):plan.index("### T23c.")]
+         start = section.index("```bash") + len("```bash")
+         cell = section[start:section.index("```", start)]
+         commands = [shlex.split(line, comments=True) for line in cell.splitlines()]
+
+         assert [words for words in commands if words] == [
+             ["git", "checkout", "--detach", "<SHA>", "&&", "git", "rev-parse", "HEAD"],
+             ["git", "status", "--porcelain"],
+             ["bash", "colab/m4_run.sh", "setup", "--stt", "<id>", "--tts", "<id>"],
+             ["python", "-m", "pip", "list", "--format=freeze"],
+             ["bash", "colab/m4_run.sh", "smoke", "--stt", "<id>", "--tts", "<id>"],
+             ["bash", "colab/m4_run.sh", "full", "--stt", "<id>", "--tts", "<id>"],
+         ]
+     ```
+
+  4. Green: `.venv/bin/python -m pytest -q tests/test_colab_scripts.py -k t23b`: 1 passed; `tests/test_colab_scripts.py`: 118 passed. `.venv/bin/python -m pytest -q`: 768 passed. `.venv/bin/ruff check .`: clean. Commit.
+  5. Red, five mutations of the `pip list` line of the T23b cell, one at a time. Each one is followed by `.venv/bin/python -m pytest -q tests/test_colab_scripts.py -k t23b`, which gives 1 failed, then by `git checkout -- docs/PLAN.md`. With `P='^  python -m pip list --format=freeze\( *# every installed name and version, for the record\)$'`:
+      - commented: `sed -i "s@$P@  # python -m pip list --format=freeze\1@" docs/PLAN.md`;
+      - echoed: `sed -i "s@$P@  echo \"python -m pip list --format=freeze\"\1@" docs/PLAN.md`;
+      - redirected: `sed -i "s@$P@  python -m pip list --format=freeze > /dev/null\1@" docs/PLAN.md`;
+      - `|| true`: `sed -i "s@$P@  python -m pip list --format=freeze || true\1@" docs/PLAN.md`;
+      - moved after the smoke: `sed -i -e '/^  python -m pip list --format=freeze *# every installed name and version, for the record$/{h;d}' -e '/^  bash colab\/m4_run.sh smoke --stt <id> --tts <id>$/G' docs/PLAN.md`.
+  6. After the last `git checkout`, the same command: 1 passed.
+
+- **R6.** `docs/PLAN.md`, the T23a Status, one commit `docs(plan): record round 4 of the T23a review in the Status`. Right after the first bullet of the Status, the one that reports `749 passed`, add this bullet. Write the date of the implementer's run in place of `<date>`, the output of `nproc` in place of `<cpus>`, the output of `.venv/bin/python -c 'import platform; print(platform.python_version())'` in place of `<python>`, and the short SHA of `$BASE` in place of `<plan>`:
+
+     ```text
+       - **Round 4 of the review, <date>, on the local machine (Linux x86_64, <cpus> CPUs, Python <python>), on top of `<plan>`.** The round-3 review returned CHANGES on `9c50902`; "Round 4 of T23a" is the replan, and R1–R5 apply it. R1: `llm.py` writes no log record; `test_a_refused_connection_logs_no_part_of_the_url` failed with the `llm.py` of `9c50902`. R2: a SIGTERM to the measurement process is `SystemExit(143)`, so `subprocess.run`, while it waits for the CLI, kills and reaps it before the process exits; `test_m4_run_cancellation_ends_the_measurement_its_cli_and_the_server` runs the real `measure` and the real CLI on a FIFO turn, and gave 4 failed without the handler and 4 passed with it. R3: `run` parses the log as the CLI wrote it and hides every value of six characters or more of `cli_args` in the errors it raises; its four new tests failed under each of the five mutations of R3. R4: the stderr of the measurement's parser goes through the same redaction; `test_a_refused_command_line_is_reported_with_every_value_hidden` gave 6 failed without it. R5: the T23b cell is compared whole; a commented, echoed, redirected, `|| true` or moved `pip list` gave 1 failed each. `.venv/bin/python -m pytest -q` gave 768 passed, `.venv/bin/ruff check .` was clean, and `bash -n colab/m4_run.sh` passed. `not run`: every model, and a cancellation on Colab.
+     ```
+
+### Acceptance of round 4 of T23a
+
+- [ ] `git log --format=%s $BASE~1..HEAD` lists seven commits. From the oldest: `<plan>`, a `docs(plan)` commit; then the titles of R1, R2, R3, R4, R5 and R6, as written above. Each commit has a blank line after its title and no `Co-authored-by` (`git log -1 --format=%B <sha> | grep -ciE 'co-authored'` prints `0` for each). No push.
+- [ ] `git diff --stat $BASE` lists only `src/hybrid_voice_kit/pipeline/llm.py`, `src/hybrid_voice_kit/pipeline/measure.py`, `tests/test_llm.py`, `tests/test_pipeline_measure.py`, `tests/test_colab_scripts.py` and `docs/PLAN.md`, and `git diff $BASE -- colab pyproject.toml benchmarks artifacts docs/BENCHMARKS.md tests/fake_llm.py` prints nothing.
+- [ ] Every green, red and green-again count of R1–R5 is the one its R gives. Any other count is a BLOQUEIO for the orchestrator, and nothing more is committed.
+- [ ] These print nothing: `grep -n 'logger\|logging' src/hybrid_voice_kit/pipeline/llm.py`; `grep -rn --include='*.py' '_secret_values\|_is_comment' src tests`; `grep -nF -e '(got {arg!r})' -e '_redact_text(completed' src/hybrid_voice_kit/pipeline/measure.py`; `awk '/^### T23a\./,/^### T23b\./' docs/PLAN.md | grep -nF -e '<date>' -e '<cpus>' -e '<python>' -e '<plan>'`.
+- [ ] These print `1`: `grep -cF 'signal.signal(signal.SIGTERM, _stop_on_signal)' src/hybrid_voice_kit/pipeline/measure.py`, `grep -cF 'contextlib.redirect_stderr(held)' src/hybrid_voice_kit/pipeline/measure.py` and `awk '/^### T23a\./,/^### T23b\./' docs/PLAN.md | grep -cF 'Round 4 of the review'`.
+- [ ] `ps -eo cmd | grep -c '[h]ybrid_voice_kit.pipeline --backends'` prints `0` at the end.
+- [ ] `.venv/bin/python -m pytest -q` gives 768 passed, `.venv/bin/ruff check .` is clean and `bash -n colab/m4_run.sh` passes.
+
+- **Not in scope:** the five hits of the sweep above (the loop's CLI parser, which is F-05 for the orchestrator; the spawn window; the six-character floor; other cell tests; the run record); any change to `colab/m4_run.sh`, `tests/fake_llm.py`, `pyproject.toml`, `bench/report.py` or `docs/BENCHMARKS.md`; a Colab run or a model download; the push and its CI; a rewrite of any commit.
+- **Test command:** `.venv/bin/python -m pytest -q tests/test_llm.py tests/test_pipeline_measure.py tests/test_colab_scripts.py`, then `.venv/bin/python -m pytest -q`, `.venv/bin/ruff check .` and `bash -n colab/m4_run.sh`.
+- **Gate:** none
+- **Review rule of the final round.** The reviewer reads only the commits of `$BASE~1..HEAD`: `<plan>`, which adds this section and fixes the T23a Files and Acceptance in place, and the six commits of R1–R6. A finding blocks only when it shows one of these: a box of "Acceptance of round 4 of T23a" that is not met; a bug in a line that a commit of this round changes, which is wrong behaviour or a test that does not check what its name says; a false statement in a line that a commit of this round changes. Anything else goes in the review report as a note for the orchestrator and does not block: a true sentence that could be shorter, a line this round did not change, a new idea, and the five sweep hits above, which this section names and leaves out on purpose. The CI of the pushed tip is outside this rule, because it runs after the push.
+- **Before the push and T23b:**
+  - What gates the push: the approval of this round, by the rule above, then green CI on the pushed tip, which T23b needs ("Before, locally"). Only the orchestrator orders the push.
+  - The GPU cost of T23b does not change: ≈ 17 min, or ≈ 26 min with A3–A7 doubled ("Colab runtime estimate"). No R touches `setup`, the downloads, the turns, the repetitions or the work of a CLI process. R2 adds a handler that runs only on a signal, and R3 takes one redaction pass off each turn that succeeds.
+  - What changes no number T23b measures: R1–R5. With the loopback fake, whose URL is `http://127.0.0.1:<port>`, the round-3 redaction never touched a `stage=` or `route=` line, so finding 4 did not reach the T23b path; R1–R5 land before the push so that one push carries them, because the push waits for this review.
