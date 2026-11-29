@@ -3,6 +3,11 @@
 Checked on 2026-11-28 against the source links below. No model, voice or dataset
 was downloaded for this check: the sizes come from the repository file metadata.
 
+The T24 audit of 2026-11-29 moved the openWakeWord and TFLite Runtime rows to
+*Runtimes and phonemizers*, named every ONNX Runtime user, made the GPL rows say
+they serve only the measurement runs, and added the rows dated that day. No
+model, voice or dataset was downloaded for it either.
+
 Rule: non-commercial, research-only or unclear is not used. Copyleft is marked
 ⚠️, with a note on whether it would ship on the phone.
 
@@ -45,8 +50,6 @@ These are the short ids that T06, T07 and T22 use in their registries.
 | Whisper large-v3 weights | Reference ASR `whisper-large-v3` (GPU, score phase only) | Apache-2.0 on the model card; upstream repository MIT | ✅ | https://huggingface.co/openai/whisper-large-v3 | `06f233fe06e710322aca913c1bc4249a0d71fce1` | 2026-11-28 |
 | Qwen2.5-0.5B-Instruct weights | Decision backbone `qwen2.5-0.5b-instruct` | Apache-2.0 | ✅ | https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct | `7ae557604adf67be50417f59c2c2f167def9a775` | 2026-11-28 |
 | Silero VAD | VAD `silero-vad` | MIT | ✅ | https://github.com/snakers4/silero-vad | 6.3 (PyPI) | 2026-11-28 |
-| openWakeWord | Wake word runtime of T21 (`pipeline/wake_vad.py`) | Apache-2.0 | ✅ for the code; its pre-trained weights are ❌, see the note below | https://github.com/dscripka/openWakeWord | 0.6.0 (PyPI) | 2026-11-28 |
-| TFLite Runtime | Not used: openWakeWord's default runtime | Apache-2.0 | ✅ (not used: no wheel past CPython 3.11 while Colab is 3.13, so T21 feeds the ONNX build through ONNX Runtime) | https://pypi.org/project/tflite-runtime/ | 2.14.0 (PyPI; the newest wheel is `cp311`) | 2026-11-28 |
 | FLEURS `pt_br` | Benchmark dataset | CC BY 4.0 | ✅ attribution required | https://huggingface.co/datasets/google/fleurs | `70bb2e84b976b7e960aa89f1c648e09c59f894dd` | 2026-11-28 |
 
 Training data, where the source states it:
@@ -67,7 +70,10 @@ Training data, where the source states it:
 | What | Used for | Licence | Commercial use | Source link | Exact version or revision | Date checked |
 |---|---|---|---|---|---|---|
 | sherpa-onnx | STT `parakeet-v3-int8`, STT `whisper-small-int8`; on-device runtime | Apache-2.0 | ✅ | https://github.com/k2-fsa/sherpa-onnx | 2.0.3 (PyPI) | 2026-11-28 |
-| ONNX Runtime | sherpa-onnx, kokoro-onnx, Piper | MIT | ✅ | https://pypi.org/project/onnxruntime/1.32.0/ and https://pypi.org/project/sherpa-onnx-core/2.0.3/ | 1.32.0 (PyPI `onnxruntime`); 1.28.2 in `sherpa_onnx/lib/libonnxruntime.so` of the Linux x86_64 `sherpa-onnx-core` 2.0.3 wheel (`sherpa_onnx_core-2.0.3-py3-none-manylinux2014_x86_64.whl`), which the CPython 3.13 extension of the Linux x86_64 `sherpa-onnx` 2.0.3 wheel (`sherpa_onnx-2.0.3-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.whl`) requires as `VERS_1.28.2`; 1.28.2 for `onnxruntime-android`, which `build-android-arm64-v8a.sh` downloads for an own phone build | 2026-11-28 |
+| ONNX Runtime | sherpa-onnx (`parakeet-v3-int8`, `whisper-small-int8`), kokoro-onnx, Piper, Silero VAD, and the openWakeWord ONNX path of the `wake` extra | MIT | ✅ | https://pypi.org/project/onnxruntime/1.32.0/ and https://pypi.org/project/sherpa-onnx-core/2.0.3/ | 1.32.0 (PyPI `onnxruntime`); 1.28.2 in `sherpa_onnx/lib/libonnxruntime.so` of the Linux x86_64 `sherpa-onnx-core` 2.0.3 wheel (`sherpa_onnx_core-2.0.3-py3-none-manylinux2014_x86_64.whl`), which the CPython 3.13 extension of the Linux x86_64 `sherpa-onnx` 2.0.3 wheel (`sherpa_onnx-2.0.3-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.whl`) requires as `VERS_1.28.2`; 1.28.2 for `onnxruntime-android`, which `build-android-arm64-v8a.sh` downloads for an own phone build | 2026-11-28 |
+| openWakeWord | Wake word runtime of T21 (`pipeline/wake_vad.py`); its ONNX path runs through ONNX Runtime | Apache-2.0 | ✅ for the code; its pre-trained weights are ❌, see the note below | https://github.com/dscripka/openWakeWord | 0.6.0 (PyPI) | 2026-11-28 |
+| TFLite Runtime | Not used: openWakeWord's default runtime | Apache-2.0 | ✅ (not used: no wheel past CPython 3.11 while Colab is 3.13, so T21 feeds the ONNX build through ONNX Runtime) | https://pypi.org/project/tflite-runtime/ | 2.14.0 (PyPI; the newest wheel is `cp311`) | 2026-11-28 |
+| huggingface_hub | Decision backbone download (`snapshot_download`) in `colab/m4_run.sh`; installed with `transformers` and the benchmark extras | Apache-2.0 | ✅ | https://pypi.org/project/huggingface-hub/1.33.0/ | 1.33.0 (PyPI; the version the T23b run recorded) | 2026-11-29 |
 | CTranslate2 | STT `whisper-small-ct2` | MIT | ✅ | https://github.com/OpenNMT/CTranslate2 | 4.9.1 (PyPI) | 2026-11-28 |
 | faster-whisper | STT `whisper-small-ct2` | MIT | ✅ | https://github.com/SYSTRAN/faster-whisper | 1.2.1 (PyPI) | 2026-11-28 |
 | PyAV | Audio decoding inside faster-whisper; installed and imported by STT `whisper-small-ct2`, not called after F-04 (Colab only) | BSD-3-Clause wrapper, bundling FFmpeg (LGPL-3.0-or-later build) and x264 and x265 (GPL-2.0-or-later upstream; the wheel states none) | ⚠️ copyleft via the bundled x264 and x265 | https://github.com/PyAV-Org/PyAV | 19.0.2 (PyPI) | 2026-11-29 |
@@ -76,10 +82,10 @@ Training data, where the source states it:
 | kokoro-onnx | TTS `kokoro-pt-pf_dora`, `kokoro-pt-pm_alex` | MIT | ✅ | https://github.com/thewh1teagle/kokoro-onnx | 0.6.1 (PyPI) | 2026-11-28 |
 | misaki | Not used: Kokoro G2P alternative | Apache-2.0 | ✅ (not used: requires Python < 3.13) | https://github.com/hexgrad/misaki | 0.9.4 (PyPI) | 2026-11-28 |
 | kokoro | Kokoro PyTorch runtime | Apache-2.0 | ✅ (not used: requires Python < 3.13) | https://github.com/hexgrad/kokoro | 0.9.4 (PyPI) | 2026-11-28 |
-| piper-tts | TTS `piper-pt-faber`, `piper-pt-cadu` | GPL-3.0-or-later | ⚠️ copyleft | https://github.com/OHF-Voice/piper1-gpl | 1.8.0 (PyPI) | 2026-11-28 |
-| espeak-ng | Phonemizer for Kokoro and Piper | GPL-3.0 | ⚠️ copyleft | https://github.com/espeak-ng/espeak-ng | 1.52.0 | 2026-11-28 |
-| phonemizer | Kokoro G2P inside `kokoro-onnx` (Colab only) | GPL-3.0-or-later | ⚠️ copyleft | https://github.com/bootphon/phonemizer | 3.6.0 (PyPI) | 2026-11-28 |
-| espeakng-loader | espeak-ng library and data used by `phonemizer` (Colab only) | MIT wrapper, bundling espeak-ng (GPL-3.0) | ⚠️ copyleft via the bundled espeak-ng | https://github.com/thewh1teagle/espeakng-loader | 0.2.4 (PyPI) | 2026-11-28 |
+| piper-tts | TTS `piper-pt-faber`, `piper-pt-cadu` | GPL-3.0-or-later | ⚠️ copyleft; measurement runs only (the T09 benchmark and the T23 measurement), never shipped | https://github.com/OHF-Voice/piper1-gpl | 1.8.0 (PyPI) | 2026-11-28 |
+| espeak-ng | Phonemizer for Kokoro and Piper | GPL-3.0 | ⚠️ copyleft; measurement runs only (the T09 benchmark and the T23 measurement), never shipped | https://github.com/espeak-ng/espeak-ng | 1.52.0 | 2026-11-28 |
+| phonemizer | Kokoro G2P inside `kokoro-onnx` (Colab only) | GPL-3.0-or-later | ⚠️ copyleft; measurement runs only (the T09 benchmark and the T23 measurement), never shipped | https://github.com/bootphon/phonemizer | 3.6.0 (PyPI) | 2026-11-28 |
+| espeakng-loader | espeak-ng library and data used by `phonemizer` (Colab only) | MIT wrapper, bundling espeak-ng (GPL-3.0) | ⚠️ copyleft via the bundled espeak-ng; measurement runs only (the T09 benchmark and the T23 measurement), never shipped | https://github.com/thewh1teagle/espeakng-loader | 0.2.4 (PyPI) | 2026-11-28 |
 | numpy | Package dependency | BSD-3-Clause | ✅ | https://github.com/numpy/numpy | 2.5.5 (local `.venv`) | 2026-11-28 |
 | pytest | Tests | MIT | ✅ | https://github.com/pytest-dev/pytest | 9.2.0 (local `.venv`) | 2026-11-28 |
 | ruff | Lint | MIT | ✅ | https://github.com/astral-sh/ruff | 0.17.6 (local `.venv`) | 2026-11-28 |
