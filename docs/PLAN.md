@@ -1813,7 +1813,13 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
 
 ## F-04. Whisper small CT2 audio without PyAV
 
-- **Status:** to do. Planned on 2026-11-29 from the first T08b attempt (T08b Status). The probe of Facts ran the test of Files against the code of `570658b` and against a patched copy outside the repo; the repo code is unchanged.
+- **Status:** done in code, and the real decode is `not run`. Ran on 2026-11-29 on the local machine (Linux x86_64, 8 CPUs), on top of `dc9a429`:
+  - `.venv/bin/python -m pytest -q tests/test_bench_stt.py -k gets_the_samples_not_the_path`: red before the `stt.py` change (`TypeError: open() got an unexpected keyword argument 'metadata_errors'`, raised by the fake for the `str` path), green after it (1 passed).
+  - `.venv/bin/python -m pytest -q`: 591 passed (590 before; the one new test). `.venv/bin/ruff check .`: clean.
+  - `_load_whisper_small.transcribe` now runs `samples, _sample_rate = _read_wav_float32(path)` and `model.transcribe(samples, language="pt")`, with the same `WhisperModel` arguments as before. The fake records `("float32", [0.0, 0.5, -1.0], {"language": "pt"})`, matching the PyAV-free path of the other two ids. No change to `BACKEND_PACKAGES`, the other loaders or the JSON fields; no change to `pyproject.toml` or `colab/m2_bench.sh`; no new dependency.
+  - **`not run`:** faster-whisper, CTranslate2, PyAV and the real decode. The repo `.venv` has none of them (principle 2), so the new test runs only against the fake `faster_whisper` module. The first real decode of `whisper-small-ct2` is the `0 failure(s)` line of its STT smoke in the second T08b attempt.
+  - **PyAV licence:** the `THIRD_PARTY.md` row of Files is in. Its answer from the owner is still open, and F-04 does not wait for it: the change only removes PyAV calls, and the install and the import that faster-whisper forces stay. The answer goes in "Owner decisions" once given.
+  - **CI:** no push yet, so the box below stays open until the orchestrator's push and its green run.
 - **Goal:** `whisper-small-ct2` transcribes the FLEURS wav files whatever PyAV version pip picks, so the second T08b attempt scores all three STT ids (B2). This fixes the failure of the first T08b attempt (principle 7).
 - **Facts.**
   - **The failure.** The first T08b attempt ran on 2026-11-28 on a Colab T4 at `570658b9c9fc46e10981d38cd03a6adc1642d25b`. In the STT smoke, `whisper-small-ct2` wrote `0/5 scored, 5 failure(s)` (log line 399). Every row of its smoke JSON has the `error` `TypeError: open() got an unexpected keyword argument 'metadata_errors'` and a `decode_s` of at most 0.000384 s, while the model load passed (`load_s` 3.602289). So the failure is in the audio input, before any decoding. `pip install -e '.[bench]'` installed `faster-whisper-1.2.1` and `av-19.0.2`. `av` is not pinned: it came from `av>=11`, a requirement of faster-whisper (log lines 81–82 and 274).
@@ -1885,12 +1891,12 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
 - **The second attempt.** After the F-04 push and green CI, and after the owner's answer on PyAV (Facts), T08b runs again from the start in a new runtime: the bundle, `setup`, the checks, both smokes and the full `stt`. T09b follows in the same session (order 9b of "Execution order"). The estimate is ≈ 2.4 h of GPU, or ≈ 4.7 h if A3–A7 double ("Colab runtime estimate", "Spent").
 - **Not in scope:** a pin of `av` or of any other transitive package; the owner's answer on PyAV, and rows for the other transitive packages (T24); a fresh venv on Colab; any change to `colab/m2_bench.sh`, the other loaders, `bench.tts` or the JSON fields; a Colab run.
 - **Acceptance:**
-  - [ ] `test_whisper_small_ct2_gets_the_samples_not_the_path` fails before the `stt.py` change, with the `TypeError` of the fake, and passes after it.
-  - [ ] `.venv/bin/python -m pytest -q` is green and `.venv/bin/ruff check .` is clean.
-  - [ ] No change to `pyproject.toml` or `colab/m2_bench.sh`, and no new dependency.
-  - [ ] `THIRD_PARTY.md` has the PyAV row of Files.
+  - [x] `test_whisper_small_ct2_gets_the_samples_not_the_path` fails before the `stt.py` change, with the `TypeError` of the fake, and passes after it.
+  - [x] `.venv/bin/python -m pytest -q` is green and `.venv/bin/ruff check .` is clean.
+  - [x] No change to `pyproject.toml` or `colab/m2_bench.sh`, and no new dependency.
+  - [x] `THIRD_PARTY.md` has the PyAV row of Files.
   - [ ] The CI run of the pushed tip is `success` for `tests (3.11)` and `tests (3.13)`.
-  - [ ] The F-04 Status says that the real decode of `whisper-small-ct2` is `not run` until the STT smoke of the second T08b attempt.
+  - [x] The F-04 Status says that the real decode of `whisper-small-ct2` is `not run` until the STT smoke of the second T08b attempt.
 - **Test command:** `.venv/bin/python -m pytest -q tests/test_bench_stt.py`
 - **Gate:** none
 - **Depends on:** T06, T27 (both edit `bench/stt.py` and `tests/test_bench_stt.py`)
