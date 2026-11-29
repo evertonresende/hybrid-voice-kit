@@ -47,7 +47,7 @@ flowchart LR
 5. **Text LLM on the server** (the "back-end brain"): any OpenAI-compatible model. It only sees text, so it is much cheaper than audio.
 6. **Text to speech on the phone**: the answer is spoken on the device.
 
-The decision model follows the "System One" idea from [Jev](https://vercel.com/i/what-is-jev): a small model with a decision head that returns calibrated probabilities over typed options instead of free text. People have already built Jev-like models on top of Qwen (see Prior art). We want a version small enough to run on a phone, for app intents.
+The decision model follows the "System One" idea: a small model with a decision head that returns calibrated probabilities over typed options instead of free text. People have already built such models on top of small open backbones (see Prior art). We want a version small enough to run on a phone, for app intents.
 
 ## What makes it different
 
@@ -59,19 +59,19 @@ The decision model follows the "System One" idea from [Jev](https://vercel.com/i
 
 ## Building blocks
 
-The choices confirmed in the licence check, with their exact versions and
-licences in [THIRD_PARTY.md](THIRD_PARTY.md).
+The choices confirmed in the licence check. The exact names, versions and
+licences are in [THIRD_PARTY.md](THIRD_PARTY.md).
 
-| Part | Choice | Notes |
+| Part | Round-1 choice | Notes |
 |---|---|---|
-| Wake word | openWakeWord runtime | Apache-2.0 code; the pre-trained weights are non-commercial, so the M4 loop runs the stub wake word (owner decision D2) |
-| Voice activity | Silero VAD | MIT, through ONNX Runtime |
-| Speech to text | `parakeet-v3-int8`, `whisper-small-ct2`, `whisper-small-int8` | sherpa-onnx and CTranslate2; measured in [BENCHMARKS.md](docs/BENCHMARKS.md) |
-| Decision model | Qwen2.5-0.5B-Instruct, frozen, with a linear decision head | Apache-2.0 backbone; [DECISION_MODEL.md](docs/DECISION_MODEL.md) |
-| Text to speech | Kokoro voices `pf_dora` and `pm_alex`; Piper voices `pt_BR-faber-medium` and `pt_BR-cadu-medium` | Kokoro is Apache-2.0; the Piper runtime is GPL and measurement-only |
-| Reference ASR | Whisper large-v3 | Apache-2.0 on the model card, MIT upstream; GPU, score phase only |
-| Benchmark data | FLEURS `pt_br` | CC BY 4.0; a fixed sample of the test split |
-| Mobile runtime | ONNX Runtime, through sherpa-onnx | no phone run in round 1 |
+| Wake word | an Apache-2.0 runtime; the M4 loop uses the stub | the pre-trained weights are non-commercial, so the real stage is `not run` (owner decision D2) |
+| Voice activity | an MIT model | runs on the same inference runtime as speech to text |
+| Speech to text | three int8 builds | two runtimes; the exact ids and their WER are in [BENCHMARKS.md](docs/BENCHMARKS.md) |
+| Decision model | a frozen 0.5B open backbone with a linear decision head | Apache-2.0 backbone; [DECISION_MODEL.md](docs/DECISION_MODEL.md) |
+| Text to speech | two Apache-2.0 voices and two GPL voices | the GPL runtime is measurement-only and never ships |
+| Reference ASR | a large open model, GPU only | score phase only |
+| Benchmark data | a fixed sample of a CC BY 4.0 pt-BR test split | attribution required |
+| Mobile runtime | the same inference runtime as speech to text | no phone run in round 1 |
 | Text server | a chat-completions text API | the repo holds the client and a loopback fake for the tests |
 
 ## Milestones
@@ -148,7 +148,7 @@ and `colab/m4_run.sh` are the scripts that install and drive them on Colab.
   [PHONE_PROTOCOL.md](docs/PHONE_PROTOCOL.md); the phone runs of
   `whisper-small-ct2`, Kokoro and Piper are `not run`.
 - **The real wake word stage.** The M4 loop runs the stub wake word (D2),
-  because the pre-trained openWakeWord weights are non-commercial. The real
+  because the pre-trained wake word weights are non-commercial. The real
   stage is `not run`.
 - **The mobile demo app.** Out of round 1; the Python loop is the reference.
 - **M5, the event API.** Not started, out of round 1.
@@ -159,22 +159,22 @@ and `colab/m4_run.sh` are the scripts that install and drive them on Colab.
 - iOS audio session rules (always-on listening, sharing the mic with the app's own recorder).
 - Whether one small model can do both the decision and simple short answers.
 - The licences of future models and datasets. Round 1 is closed in
-  [THIRD_PARTY.md](THIRD_PARTY.md); the pre-trained openWakeWord weights stay
+  [THIRD_PARTY.md](THIRD_PARTY.md); the pre-trained wake word weights stay
   non-commercial and are not used.
 
 ## Prior art
 
-- Server-side open voice pipelines:
-  - [Hugging Face speech-to-speech](https://raw.githubusercontent.com/huggingface/speech-to-speech/main/README.md) (OpenAI-Realtime-compatible server);
-  - [Pipecat](https://docs.pipecat.ai/api-reference/server/services/s2s/sophon-realtime.md);
-  - [LiveKit Agents](https://docs.livekit.io/agents/v1/integrations/openai).
-- Local + cloud models working together:
-  - [Minions (Stanford Hazy Research)](https://hazyresearch.stanford.edu/blog/2025-02-24-minions);
-  - [Picovoice "escalation" hybrid mode](https://picovoice.ai/guide/voice-agents/on-device-voice-agents/) (commercial).
-- Jev and Jev-like decision models on Qwen:
-  - [what is Jev](https://vercel.com/i/what-is-jev);
-  - [kev](https://github.com/jaredpalmer/kev), [PostHog/jeeves](https://github.com/PostHog/jeeves), [litjev](https://github.com/zhengxuyu/litjev), [mini-jev](https://github.com/abirshhishirroy/mini-jev).
-- On-device speech: [sherpa-onnx for React Native](https://github.com/XDcobra/react-native-sherpa-onnx).
+- Server-side open voice pipelines. Several open projects put speech-to-speech
+  behind a realtime server and keep the audio stream there, the opposite of
+  this kit.
+- Local and cloud models working together. Hybrid voice agents already route a
+  turn to a cloud model when the local one is unsure, some of them as
+  commercial products.
+- Small models with decision heads. People have already built models that
+  return calibrated probabilities over typed options instead of free text;
+  this kit wants one small enough to run on a phone.
+- On-device speech. Open runtimes already expose on-device speech to mobile
+  wrappers.
 
 ## License
 
