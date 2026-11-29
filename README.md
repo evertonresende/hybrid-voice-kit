@@ -99,7 +99,7 @@ linked page is the one that explains that run. Anything not measured is written
 | Text to speech, `kokoro-pt-pf_dora`, round-trip WER over 100 texts | 0.019658 | Colab, 2026-11-29, [BENCHMARKS.md §3](docs/BENCHMARKS.md#3-text-to-speech) |
 | Text to speech, `piper-pt-cadu`, time to first audio | 0.745421 s | [BENCHMARKS.md §3](docs/BENCHMARKS.md#3-text-to-speech) |
 | Decision model, accuracy over 179 test rows | 0.8101 | Colab, 2026-11-28, [DECISION_MODEL.md §5](docs/DECISION_MODEL.md#5-results) |
-| Decision model, turns kept on the phone | 57.0% | [DECISION_MODEL.md §5](docs/DECISION_MODEL.md#5-results) |
+| Decision model, test rows routed locally by the decision rule | 57.0% (102 of 179) | Colab, 2026-11-28, [DECISION_MODEL.md §5](docs/DECISION_MODEL.md#5-results) |
 | Decision model, precision of the kept turns | 0.9216 | [DECISION_MODEL.md §5](docs/DECISION_MODEL.md#5-results) |
 | M4 loop, `stt` p50 / p95 | 485.678 / 961.707 ms | Colab, 2026-11-29, [BENCHMARKS.md §6](docs/BENCHMARKS.md#6-pipeline-m4) |
 | M4 loop, `tts` p50 / p95 | 1619.183 / 2409.827 ms | [BENCHMARKS.md §6](docs/BENCHMARKS.md#6-pipeline-m4) |
@@ -162,7 +162,7 @@ and `colab/m4_run.sh` are the scripts that install and drive them on Colab.
 - **The real wake word stage.** The M4 loop runs the stub wake word (D2),
   because the pre-trained wake word weights are non-commercial. The real
   stage is `not run`.
-- **The mobile demo app.** Out of round 1; the Python loop is the reference.
+- **The mobile demo app.** `not run`; out of round 1, the Python loop is the reference.
 - **M5, the event API.** Not started, out of round 1.
 
 ## Open questions
