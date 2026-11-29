@@ -2,6 +2,7 @@ import os
 import re
 import shutil
 import subprocess
+import time
 import tomllib
 from pathlib import Path
 
@@ -1180,3 +1181,68 @@ def test_m4_run_stops_when_measure_fails(m4_clone):
         python_exit=9,
     )
     assert result.returncode == 9
+
+
+FAKE_SERVER_STUB = """#!/bin/sh
+name=${0##*/}
+{
+  printf '%s' "$name"
+  for arg in "$@"; do
+    printf '\\t%s' "$arg"
+  done
+  printf '\\n'
+} >> "$STUB_LOG"
+if [ "$name" = python ]; then
+  case " $* " in
+    *" tests/fake_llm.py "*)
+      echo $$ > "$STUB_LOG.pid"
+      prev=""
+      for arg in "$@"; do
+        if [ "$prev" = "--ready-file" ]; then
+          printf 'http://127.0.0.1:9999\\n' > "$arg"
+        fi
+        prev="$arg"
+      done
+      while :; do sleep 0.2; done
+      ;;
+  esac
+  exit "${PYTHON_EXIT:-0}"
+fi
+exit 0
+"""
+
+
+def _alive(pid):
+    """Return True while ``pid`` is a live process."""
+    try:
+        os.kill(pid, 0)
+    except OSError:
+        return False
+    return True
+
+
+@pytest.mark.skipif(BASH is None, reason="bash is not installed")
+@pytest.mark.parametrize("python_exit", [0, 9])
+def test_m4_run_reaps_the_fake_server_it_started(m4_clone, python_exit):
+    """The fake server must not outlive smoke or full, on success or on failure."""
+    repo, bin_dir = m4_clone
+    stub = bin_dir / "python"
+    stub.write_text(FAKE_SERVER_STUB, encoding="utf-8")
+    stub.chmod(0o755)
+
+    result, _calls = _run_m4(
+        repo,
+        bin_dir,
+        ["smoke", "--stt", M4_STT, "--tts", M4_TTS],
+        python_exit=python_exit,
+    )
+
+    pid_file = repo / "stub.log.pid"
+    assert pid_file.is_file(), result.stderr
+    pid = int(pid_file.read_text(encoding="utf-8").strip())
+    for _ in range(50):
+        if not _alive(pid):
+            break
+        time.sleep(0.1)
+    assert not _alive(pid), "the fake text server outlived the script"
+    assert result.returncode == python_exit

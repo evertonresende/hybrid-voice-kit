@@ -29,6 +29,7 @@ SMOKE_RESULT="out/smoke/m4-run.json"
 FULL_RESULT="out/results/m4-run.json"
 SERVER_READY="out/server-url"
 SERVER_SECONDS=3600
+FAKE_SERVER_PID=""
 
 # Every download is pinned to the full revision (or the release tag, for the
 # GitHub bundle) recorded in THIRD_PARTY.md.
@@ -201,11 +202,23 @@ require_inputs() {
   fi
 }
 
+stop_server() {
+  # Only the process this run started, and only once: a later call finds the
+  # pid cleared. The wait collects it so the shell leaves no zombie behind.
+  if [ -n "$FAKE_SERVER_PID" ]; then
+    kill "$FAKE_SERVER_PID" 2>/dev/null || true
+    wait "$FAKE_SERVER_PID" 2>/dev/null || true
+    FAKE_SERVER_PID=""
+  fi
+}
+
 start_server() {
   mkdir -p "$(dirname "$SERVER_READY")"
   rm -f "$SERVER_READY"
   python tests/fake_llm.py --seconds "$SERVER_SECONDS" --ready-file "$SERVER_READY" \
     >out/fake_llm.log 2>&1 &
+  FAKE_SERVER_PID="$!"
+  trap stop_server EXIT INT TERM
   local tries=0
   while [ ! -s "$SERVER_READY" ]; do
     tries=$((tries + 1))
