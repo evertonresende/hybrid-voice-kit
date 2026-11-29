@@ -12,8 +12,8 @@
 #
 # It never clones, commits or pushes, and it never reads a token. Every path is
 # relative to the repo root, so the `command` of the run record has no machine
-# path, and every output goes under data/, models/ or out/, which git ignores,
-# so the run leaves `git_dirty` false.
+# path, and every output goes under models/ or out/ (plus the Hugging Face cache
+# under out/), which git ignores, so the run leaves `git_dirty` false.
 set -euo pipefail
 
 # The Hugging Face cache lives under out/, which git ignores, so the backbone
@@ -24,8 +24,6 @@ THREADS="${THREADS:-2}"
 STT=""
 TTS=""
 
-DATA_DIR="data/fleurs_pt_br"
-MANIFEST="$DATA_DIR/manifest.jsonl"
 TURNS_DIR="out/turns"
 SMOKE_RESULT="out/smoke/m4-run.json"
 FULL_RESULT="out/results/m4-run.json"
@@ -184,9 +182,6 @@ setup() {
   download_tts "$TTS"
   download_backbone
 
-  echo "colab/m4_run.sh: writing the FLEURS sample to $DATA_DIR"
-  python -m hybrid_voice_kit.bench.fleurs --out "$DATA_DIR" --n 200 --seed 0
-
   echo "colab/m4_run.sh: synthesizing the turns into $TURNS_DIR"
   python -m hybrid_voice_kit.pipeline.measure turns \
     --tts "$TTS" \
@@ -199,13 +194,11 @@ setup() {
 }
 
 require_inputs() {
-  local path
-  for path in "$MANIFEST" "$TURNS_DIR/turns.json"; do
-    if [ ! -f "$path" ]; then
-      echo "colab/m4_run.sh: $path is missing; run setup first" >&2
-      exit 2
-    fi
-  done
+  local path="$TURNS_DIR/turns.json"
+  if [ ! -f "$path" ]; then
+    echo "colab/m4_run.sh: $path is missing; run setup first" >&2
+    exit 2
+  fi
 }
 
 start_server() {

@@ -914,16 +914,17 @@ M4_TTS = "kokoro-pt-pf_dora"
 
 @pytest.fixture()
 def m4_clone(tmp_path):
-    """A minimal clone with the real M4 script and stub tools on PATH."""
+    """A minimal clone with the real M4 script and stub tools on PATH.
+
+    The M4 loop reads only ``out/turns/turns.json``; there is no FLEURS manifest
+    here, because the script neither downloads nor requires one.
+    """
     repo = tmp_path / "clone"
     pipeline = repo / "src" / "hybrid_voice_kit" / "pipeline"
     (repo / "colab").mkdir(parents=True)
     pipeline.mkdir(parents=True)
     shutil.copyfile(M4_SCRIPT, repo / "colab" / "m4_run.sh")
     (pipeline / "measure.py").write_text("", encoding="utf-8")
-    fleurs_dir = repo / "data" / "fleurs_pt_br"
-    fleurs_dir.mkdir(parents=True)
-    (fleurs_dir / "manifest.jsonl").write_text("", encoding="utf-8")
     turns_dir = repo / "out" / "turns"
     turns_dir.mkdir(parents=True)
     (turns_dir / "turns.json").write_text("[]", encoding="utf-8")
@@ -1060,12 +1061,14 @@ def test_m4_run_setup_installs_the_three_extras_and_uninstalls_the_stale_torch(m
 
 
 @pytest.mark.skipif(BASH is None, reason="bash is not installed")
-def test_m4_run_setup_writes_the_sample_and_the_turns(m4_clone):
+def test_m4_run_setup_writes_the_turns_and_no_fleurs_sample(m4_clone):
+    """The M4 loop reads only the synthesized turns; FLEURS must not be downloaded."""
     repo, bin_dir = m4_clone
     result, calls = _run_m4(repo, bin_dir, ["setup", "--stt", M4_STT, "--tts", M4_TTS])
     assert result.returncode == 0, result.stderr
+    modules = [args[1] for name, args in calls if name == "python" and args[:1] == ["-m"]]
+    assert "hybrid_voice_kit.bench.fleurs" not in modules
     harness = [args for name, args in calls if name == "python"]
-    assert ("-m", "hybrid_voice_kit.bench.fleurs") == tuple(harness[-2][:2])
     assert harness[-1][:2] == ["-m", "hybrid_voice_kit.pipeline.measure"]
     assert harness[-1][2] == "turns"
     assert harness[-1][harness[-1].index("--tts") + 1] == M4_TTS
@@ -1125,15 +1128,28 @@ def test_m4_run_smoke_and_full_call_the_measure_runner(m4_clone, subcommand, rep
 
 @pytest.mark.skipif(BASH is None, reason="bash is not installed")
 @pytest.mark.parametrize("subcommand", ["smoke", "full"])
-@pytest.mark.parametrize("missing", ["data/fleurs_pt_br/manifest.jsonl", "out/turns/turns.json"])
-def test_m4_run_asks_for_the_inputs_before_running(m4_clone, subcommand, missing):
+def test_m4_run_asks_only_for_the_turns_before_running(m4_clone, subcommand):
+    """The loop reads the turns manifest; the FLEURS manifest is not its input.
+
+    The clone of this test has no ``data/fleurs_pt_br`` at all, so a script that
+    still required the sample would stop before it started the server.
+    """
     repo, bin_dir = m4_clone
-    (repo / missing).unlink()
+    result, _calls = _run_m4(repo, bin_dir, [subcommand, "--stt", M4_STT, "--tts", M4_TTS])
+    assert result.returncode == 0, result.stderr
+    assert "manifest.jsonl" not in result.stderr
+
+
+@pytest.mark.skipif(BASH is None, reason="bash is not installed")
+@pytest.mark.parametrize("subcommand", ["smoke", "full"])
+def test_m4_run_asks_for_the_turns_before_running(m4_clone, subcommand):
+    repo, bin_dir = m4_clone
+    (repo / "out" / "turns" / "turns.json").unlink()
     result, calls = _run_m4(
         repo, bin_dir, [subcommand, "--stt", M4_STT, "--tts", M4_TTS]
     )
     assert result.returncode == 2
-    assert missing in result.stderr
+    assert "out/turns/turns.json" in result.stderr
     assert "run setup first" in result.stderr
     assert calls == []
 
