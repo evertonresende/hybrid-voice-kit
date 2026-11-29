@@ -832,7 +832,16 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
 
 ### T08b. STT run on Colab
 
-- **Status:** the first attempt failed. It ran on 2026-11-28 on a Colab T4 at `570658b9c9fc46e10981d38cd03a6adc1642d25b`, whose CI run `46184273175` of `tests.yml` is `success`. F-04 has the cause and the fix.
+- **Status:** the second attempt passed. It ran on 2026-11-29 on a Colab Tesla T4 at `8e0b223ec21f737060bec8551f48d1fd8843096b`, whose CI run `46208320898` of `tests.yml` is `success` for both `tests (3.11)` and `tests (3.13)`. All three STT ids have a smoke JSON and a full JSON, each with 0 failures. The F-04 fix held: `whisper-small-ct2` decoded 5/5 in the smoke and then 200/200 in the full run. The runtime stayed open for T09b, which ran in it from 12:25:14Z (t09b.log line 1). The first attempt failed; that record follows the second one here.
+  - **The second attempt.** Machine: Tesla T4 (Colab, T4 standard), driver 580.82.07 (CUDA 13.0) and torch on CUDA 13.2; `Intel(R) Xeon(R) CPU @ 2.00GHz`, 2 vCPUs (1 core × 2 threads); 12 GiB RAM (`ram_mb` 12975); Python 3.13.16; platform `Linux-6.6.159+-x86_64-with-glibc2.39`.
+    - Bundle sha256 `b7ee6c382f3fc2a0e94b7f1c33fc8a0e3554e1217f985d2252df808a0d27b9f8`, the same on both sides (t08b.log line 3). `git rev-parse HEAD` printed `8e0b223ec21f737060bec8551f48d1fd8843096b`, at the start of T08b (line 14) and again at the start of T09b. `grep -c x-access-token .git/config` printed `0`, and `git status --porcelain` printed nothing before the run, after T08b and after T09b.
+    - `setup` ran 11:08:06Z–11:12:48Z. It uninstalled `torchaudio 2.11.0+cu130`, `torchvision 0.29.1+cu130` and `torchao 0.10.0`, then printed `import check: torch 2.15.0+cu132 cuda 13.2 transformers 5.24.1` and `cuda check: Tesla T4 2.0` (lines 288–289), both before `colab/m2_bench.sh: downloading the STT models`. It then wrote `wrote 200 rows to data/fleurs_pt_br/manifest.jsonl`, `colab/m2_bench.sh: nproc 2` and `GPU 0: Tesla T4`.
+    - `pip list --format=freeze` is lines 394–1125, 732 entries, among them `av==19.0.2`, `faster-whisper==1.2.1`, `ctranslate2==4.9.1`, `sherpa_onnx==2.0.3`, `sherpa-onnx-core==2.0.3`, `onnxruntime==1.32.0`, `torch==2.15.0`, `transformers==5.24.1`, `phonemizer==3.6.0`, `piper-tts==1.8.0` and `kokoro-onnx==0.6.1`. `onnxruntime: 1.28.2`, the version sherpa-onnx 2.0.3 carries. `asr tokenizer: 108 True`, at 11:12:50Z, before the STT smoke at 11:13:03Z.
+    - The smoke: the 11 `wrote` lines all give `0 failure(s)`, and the runner printed `[smoke wrote lines: 11, with 0 failure(s): 11, expected 11]` and `[smoke ok: every wrote line has 0 failure(s)]`. Each smoke JSON has `n` 5 and 5 failures 0, and each has `git_sha` `8e0b223`.
+    - The full `stt` ran 11:18:40Z–12:25:14Z. `wrote out/results/stt-parakeet-v3-int8.json: 200/200 scored, 0 failure(s), WER 0.049753377653870896, RTF p50 0.207338`; `stt-whisper-small-ct2.json: 200/200 scored, 0 failure(s), WER 0.05940381728500965, RTF p50 0.527047`; `stt-whisper-small-int8.json: 200/200 scored, 0 failure(s), WER 0.06669526056187004, RTF p50 0.835756`. Just before the last one, sherpa-onnx printed `Only waves less than 30 seconds are supported. We process only the first 30 seconds and discard the remaining data`, once. The manifest count line printed `200 1`. The `sha256sum` lines are at the end of t08b.log.
+    - GPU time, by the executor's count from runtime creation (11:07:44Z) to deletion (13:29:31Z): 77.5 min ≈ 1.29 h for T08b, and ≈ 2.36 h for T08b and T09b together, under the 5 h ceiling.
+    - `not run`: nothing of the STT phase. The smoke JSONs are `--limit 5`, so their numbers are not M2 results and go into neither this Status nor `docs/BENCHMARKS.md`. They stay in the orchestrator's hand-over directory and are not committed.
+  - **The first attempt failed.** It ran on 2026-11-28 on a Colab T4 at `570658b9c9fc46e10981d38cd03a6adc1642d25b`, whose CI run `46184273175` of `tests.yml` is `success`. F-04 has the cause and the fix.
   - Before the run, the bundle had sha256 `017e30b635ed2871f76fa2caadbf0c46445908b738a8147bcbaa2ffd4c594b40` on both sides, `git rev-parse HEAD` printed the SHA, and `git status --porcelain` printed nothing.
   - `setup` passed. It printed the three uninstall lines, `import check: torch 2.15.0+cu132 cuda 13.2 transformers 5.24.1`, `cuda check: Tesla T4 2.0`, `wrote 200 rows to data/fleurs_pt_br/manifest.jsonl` and `nproc 2`. Then the checks printed `onnxruntime: 1.28.2` and `asr tokenizer: 108 True`.
   - The smoke: 10 of the 11 `wrote` lines have `0 failure(s)`. The eleventh is `wrote out/smoke/stt-whisper-small-ct2.json: 0/5 scored, 5 failure(s), WER None, RTF p50 None`, so the runner stopped at its smoke check with rc=3, at 2026-11-29T00:02:29Z.
@@ -845,7 +854,7 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
     - `out/smoke/stt-parakeet-v3-int8.json` `dc2f9f86e76dc2e6d64b35fa33b66d30921340e922ed30f4d927c22dcc7433e0`, `out/smoke/stt-whisper-small-ct2.json` `eefc60a749cefd7e3366f745b84093d358ca6bc89b00bb5ae56d4e43d0e3e10e`, `out/smoke/stt-whisper-small-int8.json` `a271c36fa5fec1747f4b70ad5c0fa2a792cf835e97036f3522d1550b57ce497d`;
     - `out/smoke/tts-kokoro-pt-pf_dora.json` `f088df9e5ac807b94b04296e61216753108ed4821798b107831c3eb0d6041c79`, `out/smoke/tts-kokoro-pt-pm_alex.json` `62497845f66a0b45ae5cb89fa398e8a740ffcdc790b8401f7af2dd5375c4ad94`, `out/smoke/tts-piper-pt-faber.json` `167707f106ebe47e6ef7b89fd86343ac366e3c87598511bfbc1de5c6f50cce81`, `out/smoke/tts-piper-pt-cadu.json` `e446e12f003f0010e3d637f92cc7828d382afc5f0b7a6551e57c48b550c5be62`.
   - The smoke JSONs are `--limit 5`. Their numbers are not M2 results, and they do not go into `docs/BENCHMARKS.md`. They close no box below: the first attempt met boxes 2, 3 and 4 and not 1 and 5, and the second attempt checks all five again, with its own smoke at its own SHA.
-  - The second attempt runs this whole block again from the start, in a new runtime, at a green tip that holds F-04 (order 9b of "Execution order"); T09b follows in the same session.
+  - The second attempt runs this whole block again from the start, in a new runtime, at a green tip that holds F-04 (order 9b of "Execution order"); T09b follows in the same session. Done: it is the second attempt above.
 - **Who:** a GPU executor. It edits nothing in the repo.
 - **Before the session, locally:** `gh run list --workflow tests.yml --commit <SHA> --json conclusion -q '.[0].conclusion'` prints `success`, where `<SHA>` is on `origin/main` and holds T08a, F-01, F-02, F-03, F-04 and T27, or T08a, F-01, F-02, F-03, F-04 and the owner's no to T27 (order 9b of "Execution order"); on the owner's no to PyAV, `<SHA>` would also hold the change that drops `whisper-small-ct2` and leaves `av` out of `setup`, as order 9b says. The answer came on 2026-11-29 (`PyAV ok no bench`, "Owner decisions"), so that change is the alternative that was not taken and `<SHA>` needs nothing more than order 9b lists.
 - **Colab, GPU runtime.** Bring the code in as in T16b: a git bundle of `main`, with the same sha256 on both sides, so no GitHub token reaches the runtime. Then, from the clone root:
@@ -876,16 +885,25 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
 
 - **Hand-over** (to the directory the orchestrator names, outside the repo): `out/results/stt-*.json`, `data/fleurs_pt_br/ids.txt`, the smoke JSONs `out/smoke/stt-*.json` and `out/smoke/tts-*.json`, and the log of the cells, which includes the last line above. The smoke boxes of T08b and T09b are checked against those smoke JSONs; they stay in the hand-over directory and are not committed. The file `data/fleurs_pt_br/manifest.jsonl` stays in the runtime, but the STT and TTS JSONs include its reference texts, in their `reference` field. No audio, no model file and no secret leaves the runtime.
 - **Acceptance:**
-  - [ ] Each id of `BACKENDS` has a smoke JSON with `n` 5, and then a full JSON.
-  - [ ] `setup` prints its `import check:` and `cuda check:` lines (F-01) before the first download.
-  - [ ] The `asr tokenizer:` line prints `108 True` (F-02), before the STT smoke.
-  - [ ] The `onnxruntime:` line is in the cell log, with the version the wheel carries (`1.28.2` for sherpa-onnx 2.0.3).
-  - [ ] The runtime session stays open for T09b.
+  - [x] Each id of `BACKENDS` has a smoke JSON with `n` 5, and then a full JSON.
+  - [x] `setup` prints its `import check:` and `cuda check:` lines (F-01) before the first download.
+  - [x] The `asr tokenizer:` line prints `108 True` (F-02), before the STT smoke.
+  - [x] The `onnxruntime:` line is in the cell log, with the version the wheel carries (`1.28.2` for sherpa-onnx 2.0.3).
+  - [x] The runtime session stays open for T09b.
 - **Gate:** GPU
 - **Depends on:** T02, T08a, T27 (or the owner's no to it, order 8 of "Execution order"), T28, F-01, F-02, F-03, F-04
 
 ### T08c. STT results into the repo
 
+- **Status:** done. The second attempt ran on 2026-11-29 on a Colab Tesla T4 at `8e0b223ec21f737060bec8551f48d1fd8843096b`, whose CI run `46208320898` of `tests.yml` is `success` for both `tests (3.11)` and `tests (3.13)`. The machine was a Tesla T4 (Colab, T4 standard), an `Intel(R) Xeon(R) CPU @ 2.00GHz` with 2 vCPUs (1 core × 2 threads), 12 GiB of RAM (`ram_mb` 12975) and Python 3.13.16. The command is the `stt` branch of `colab/m2_bench.sh` at `THREADS=2`, so `python -m hybrid_voice_kit.bench.stt --backend <id> --manifest data/fleurs_pt_br/manifest.jsonl --out out/results/stt-<id>.json --threads 2`; the run records carry that `command`, `threads` 2, `gpu` `Tesla T4` and `git_dirty` false. The T08b Status records the run itself.
+  - The four hand-over files were copied unchanged, and `sha256sum` of each copied file equals the value in the T08b cell log (t08b.log, `sha256sum` line at 12:25:14Z):
+    - `benchmarks/results/stt-parakeet-v3-int8.json`, 92,126 B, `7f8e59b7932cd4f1a1358684ebd73a8a78a2e4525d41fcdae964a3b490833139`;
+    - `benchmarks/results/stt-whisper-small-ct2.json`, 92,234 B, `e568e6d59f6d3fe613217dcdbaf616712993f7103203fb77b89299ec1a87a53e`;
+    - `benchmarks/results/stt-whisper-small-int8.json`, 92,336 B, `0ec9bf39bec37a7b1e89e66e3b8d850400f546abbb59a49e35cb35ae8cf037a2`;
+    - `benchmarks/results/fleurs_pt_br_ids.txt`, 4,087 B, `404f17f66701bc87fb023533f139e5f35144b4475bfd8edcbe1d8bdaff009060`. It holds the 200 sample ids only, one per line, in the order of the JSONs, with no audio and no text.
+  - Every backend of `BACKENDS` has 200 utterances and 0 failures, with `threads` 2 and `git_dirty` false: `parakeet-v3-int8` 200/200 scored at 2026-11-29T11:28:14Z, WER 0.049753377653870896, CER 0.02187075703643903; `whisper-small-ct2` 200/200 at 2026-11-29T11:50:08Z, WER 0.05940381728500965, CER 0.022604675057796043; `whisper-small-int8` 200/200 at 2026-11-29T12:25:13Z, WER 0.06669526056187004, CER 0.025026604528274193. The T08b log's `wrote` lines give the same `200/200 scored, 0 failure(s)`. No row of any JSON carries an `error`, a `score_error` or a `warnings` field, because no M2 JSON has the last one (F-04).
+  - The count of manifest rows at or over 29.5 s is 1 of 200, from the log's `200 1` line. It is the 29.64 s row `12126840954183360354`, the only row at or over 29.5 s in each JSON. `whisper-small-int8` cut it at 29.5 s (T27): the log printed, once and just before that JSON's `wrote` line, `Only waves less than 30 seconds are supported. We process only the first 30 seconds and discard the remaining data`. The row still scored, with `decode_s` 30.738585 and `hypothesis` present, so the cut touched its input audio and not the scoring, and the `0 failure(s)` above counts it as scored.
+  - No audio, model file, manifest or secret is committed: only the four files above. Re-checked on 2026-11-29 on the local machine (Linux x86_64, 8 CPUs) after the copy: `.venv/bin/python -m pytest -q` gave 591 passed, and `.venv/bin/ruff check .` was clean. No code changed, so the suite is the one of `2733f34`.
 - **Files:**
   - `benchmarks/results/stt-<id>.json` (new, one per backend);
   - `benchmarks/results/fleurs_pt_br_ids.txt` (new: the sample ids only, no audio, no text);
@@ -893,11 +911,11 @@ T27 has no Colab run: its numbers come from T08b. The STT, synthesis and M4 work
 
   The files are copied unchanged; `sha256sum` of each committed file equals the hand-over copy.
 - **Acceptance:**
-  - [ ] Every backend of `BACKENDS` has a JSON with 200 utterances, or its failures are listed in it.
-  - [ ] Each run record has `git_sha` equal to the T08b `<SHA>`, `git_dirty` false, the CPU model, the thread count and the date, and CI was green on that SHA.
-  - [ ] The Status gives the date, the SHA, the CPU and GPU models, the threads, the failures, and the count of manifest rows at or over 29.5 s from the hand-over log.
-  - [ ] No audio and no secret is committed.
-  - [ ] `.venv/bin/python -m pytest -q` is green.
+  - [x] Every backend of `BACKENDS` has a JSON with 200 utterances, or its failures are listed in it.
+  - [x] Each run record has `git_sha` equal to the T08b `<SHA>`, `git_dirty` false, the CPU model, the thread count and the date, and CI was green on that SHA.
+  - [x] The Status gives the date, the SHA, the CPU and GPU models, the threads, the failures, and the count of manifest rows at or over 29.5 s from the hand-over log.
+  - [x] No audio and no secret is committed.
+  - [x] `.venv/bin/python -m pytest -q` is green.
 - **Test command:** `.venv/bin/python -m pytest -q`
 - **Gate:** none
 - **Depends on:** T08b
