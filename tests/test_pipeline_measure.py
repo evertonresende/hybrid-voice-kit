@@ -460,6 +460,108 @@ def test_run_packages_names_the_backends_and_the_decision_stack():
     assert len(packages) == len(set(packages))
 
 
+SECRET_URL = "https://texto.private.invalid/v1/marcador-sintetico-de-segredo"
+SECRET_MARKERS = ("marcador-sintetico-de-segredo", "texto.private.invalid")
+"""Synthetic markers of a private endpoint; never a real host, path or key."""
+
+
+def _record_stub(command):
+    """Return a run record whose command line is ``command``."""
+    return {
+        "utc": "2026-11-29T00:00:00Z",
+        "command": command,
+        "git_sha": "a" * 40,
+        "git_dirty": False,
+        "python": "3.13.0",
+        "platform": "Linux",
+        "cpu": "Fake CPU",
+        "cores": 2,
+        "ram_mb": 1024,
+        "gpu": "none",
+        "packages": {},
+    }
+
+
+def test_the_run_record_redacts_the_server_url(tmp_path, monkeypatch):
+    """The URL may come from Colab Secrets, so the record keeps no part of it."""
+    turns = [{"turn": 1, "text": "a", "expected_route": "local", "path": "t1.wav"}]
+    record = _record_stub(
+        "python -m hybrid_voice_kit.pipeline.measure run --server-url " + SECRET_URL
+    )
+    monkeypatch.setattr(measure, "run_record", lambda packages: dict(record))
+
+    document = measure.run(
+        turns,
+        1,
+        ["--stt", "x"],
+        tmp_path / "m4-run.json",
+        runner=_logs([(0, _local_log())]),
+    )
+
+    written = (tmp_path / "m4-run.json").read_text(encoding="utf-8")
+    for marker in SECRET_MARKERS:
+        assert marker not in written
+        assert marker not in json.dumps(document)
+    command = document["run"]["command"]
+    assert command.count("--server-url") == 1
+    assert measure.REDACTED in command
+
+
+def test_the_run_record_redacts_the_server_url_in_the_flag_equals_form():
+    command = measure.redact_command_line(
+        "python -m hybrid_voice_kit.pipeline.measure run --server-url=" + SECRET_URL
+    )
+
+    for marker in SECRET_MARKERS:
+        assert marker not in command
+    assert f"--server-url={measure.REDACTED}" in command
+
+
+def test_the_redaction_keeps_the_other_flags_of_the_command():
+    command = measure.redact_command_line(
+        "python -m measure run --stt parakeet-v3-int8 --server-url " + SECRET_URL + " --reps 5"
+    )
+
+    assert "--stt parakeet-v3-int8" in command
+    assert "--reps 5" in command
+    assert SECRET_URL not in command
+
+
+def test_the_redaction_leaves_a_command_without_the_flag_alone():
+    command = "python -m measure run --stt parakeet-v3-int8"
+
+    assert measure.redact_command_line(command) == command
+
+
+def test_the_measurement_process_gets_no_api_key(monkeypatch):
+    """The fake server keeps the headers it receives in memory, so send no key."""
+    seen = {}
+
+    def fake_run(argv, **kwargs):
+        seen["argv"] = argv
+        seen.update(kwargs)
+
+        class Completed:
+            returncode = 0
+            stdout = ""
+            stderr = "INFO stage=wake ms=1.0\n"
+
+        return Completed()
+
+    monkeypatch.setenv("HVK_LLM_API_KEY", "marcador-sintetico-de-chave")
+    monkeypatch.setenv("PATH", "/usr/bin:/bin")
+    monkeypatch.setattr(measure.subprocess, "run", fake_run)
+
+    measure._run_cli(["--stt", "x"])
+
+    env = seen.get("env")
+    assert env is not None, "the child got the inherited environment, key included"
+    assert "HVK_LLM_API_KEY" not in env
+    assert "marcador-sintetico-de-chave" not in json.dumps(env)
+    assert env.get("PATH") == "/usr/bin:/bin", "the rest of the environment is kept"
+    assert seen["argv"][1:3] == ["-m", "hybrid_voice_kit.pipeline"]
+
+
 def test_the_wake_extra_holds_openwakeword_and_the_pipeline_extra_does_not():
     with open(ROOT / "pyproject.toml", "rb") as handle:
         extras = tomllib.load(handle)["project"]["optional-dependencies"]

@@ -26,7 +26,9 @@ this module loads none of them.
 
 import argparse
 import json
+import os
 import re
+import shlex
 import subprocess
 import sys
 from functools import partial
@@ -58,6 +60,15 @@ AUDIO_DIR = "m4-audio"
 
 WAKE_STUB = "stub"
 """The wake word of every turn (D2 option 2, T23): the real one is ``not run``."""
+
+REDACTED = "<redacted>"
+"""What the run record keeps of a value that may be a secret."""
+
+SECRET_FLAGS = ("--server-url",)
+"""The flags whose value may come from Colab Secrets and must not be stamped."""
+
+API_KEY_ENV = "HVK_LLM_API_KEY"
+"""The bearer token of the text server, which the measurement removes from its child."""
 
 DEFAULT_REPS = 5
 """The repetitions of the full run; the smoke uses one."""
@@ -163,6 +174,35 @@ def check_measurement(parsed, turn):
 def _names(stages):
     """Return a stage sequence as ``wake, vad, ...`` for an error message."""
     return ", ".join(stages) if stages else "(none)"
+
+
+def redact_command_line(command):
+    """Return ``command`` with the value of every :data:`SECRET_FLAGS` replaced.
+
+    The text server may be a real endpoint given through Colab Secrets, and the
+    run record copies the command line, so the value is replaced by
+    :data:`REDACTED` before it is stamped. Both spellings the parser accepts are
+    covered, ``--server-url URL`` and ``--server-url=URL``, and the rest of the
+    command is left as it is.
+    """
+    words = shlex.split(command)
+    for index, word in enumerate(words):
+        for flag in SECRET_FLAGS:
+            if word == flag and index + 1 < len(words):
+                words[index + 1] = REDACTED
+            elif word.startswith(flag + "="):
+                words[index] = flag + "=" + REDACTED
+    return " ".join(shlex.quote(word) for word in words)
+
+
+def _child_env():
+    """Return the environment of one measurement process, without the API key.
+
+    The fake text server keeps the headers it receives in memory, so a bearer
+    token present in the shell must not reach it. The proxy and TLS variables
+    the CLI may need are copied unchanged; only the key is removed.
+    """
+    return {name: value for name, value in os.environ.items() if name != API_KEY_ENV}
 
 
 def make_turns(voice_id, out_dir, *, threads=1, load=None):
@@ -325,10 +365,17 @@ def run(turns, reps, cli_args, result_path, *, runner=None):
         "reps": reps,
         "stages": _stage_summary(collected),
         "turns": records,
-        "run": run_record(run_packages(*_ids_from(cli_args))),
+        "run": _run_record(run_packages(*_ids_from(cli_args))),
     }
     write_result(result_path, document)
     return document
+
+
+def _run_record(packages):
+    """Return the run record with the secret flags of the command redacted."""
+    record = run_record(packages)
+    record["command"] = redact_command_line(record["command"])
+    return record
 
 
 def write_result(path, result):
@@ -428,12 +475,17 @@ def _stage_summary(collected):
 
 
 def _run_cli(argv):
-    """Run one CLI process and return ``(returncode, log)``; its log is on stderr."""
+    """Run one CLI process and return ``(returncode, log)``; its log is on stderr.
+
+    The process gets :func:`_child_env`: the key of the text server is removed,
+    because the fake server of the run keeps the headers it receives in memory.
+    """
     completed = subprocess.run(
         [sys.executable, "-m", "hybrid_voice_kit.pipeline", *argv],
         capture_output=True,
         text=True,
         check=False,
+        env=_child_env(),
     )
     return completed.returncode, completed.stderr + completed.stdout
 
