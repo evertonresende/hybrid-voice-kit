@@ -1763,6 +1763,1447 @@ The T23b row counts one CLI process per turn and repetition: 3 turns × 1 repeti
 - **Gate:** none
 - **Depends on:** T10, T11, T17, T23c (or T23's BLOQUEIO, written as `not run`), T27
 
+### Round 3 of T24
+
+Planned on 2026-11-29 and 2026-11-30 (UTC) on the local machine (Linux x86_64, 8 CPUs, Python 3.12.3), on top of `a91521e`. The review of round 2 returned CHANGES on `a91521e`, with six blocking findings and two notes. This section replans T24. The implementer applies R3-4 as written, in the order of its commits. Until step P2 of R3-4 reopens them, the T24 Status and boxes above stay the record of rounds 1 and 2.
+
+- **Why each round found more.** Three edges were never written down, so each review drew its own:
+  - **The inventory** had no definition of a source and no committed manifest to compare the table against. The table followed "named in the code or in the docs"; the reviews read "installed by a recorded run".
+  - **The names rule** of AGENTS.md was applied to the lines a review cited, with no list of the names the README may keep.
+  - **The facts** were checked on the cited lines only. A read of the whole README finds more. It points at an "M1 scope" and an "M5 scope" that this plan does not have, and lines 11, 54, 55, 56 and 57 state design goals as facts of today.
+
+  The orchestrator named the first two. The third has the same cause, on the facts. So this round writes the three edges (R3-1, R3-2, R3-3) and one edit list (R3-4), and the re-check (R3-8) is against them.
+- **Decisions of this round.** Each one below is recorded as "recomendado, aplicado com a autorização do dono", that is, **recommended, applied with the owner's authorization** (owner, 2026-11-29: "o que preciso decidir? só faz o recomendado aí"). The owner chose none of them.
+  - R3-D1: the inventory boundary of R3-1.
+  - R3-D2: the names rule of R3-2.
+  - R3-D3: the licence marks of R3-1 for the NVIDIA, MPL-2.0 and none-declared rows. Each NVIDIA wheel's licence file was read and grants install and use, so these rows are not "unclear" under the rule of `THIRD_PARTY.md`, and no result changes. This is not a BLOQUEIO.
+  - R3-D4: the Prior art section of the README is cut (R3-3).
+- **What the planner checked, and where.** Everything below was read or run on the local machine on 2026-11-29 and 2026-11-30 (UTC). No model was downloaded, nothing ran inference, and nothing was installed in `.venv`.
+  - **The T23b cell log.** The T23b hand-over, outside the repo; the orchestrator gives its path. Its sha256 is `619acda81e8fd54caeb7e7395b056a76cb14a067724b4c0afab9f41ca442eadf`, 1,079 lines. The resolver lines of `setup` are lines 51–279. The freeze is lines 327–1059, with 733 entries; line 1060 is its `[rc=0 …]`.
+  - **The local `.venv`.** `.venv/bin/python -m pip list --format=freeze` printed nine entries, and `.venv/lib/python3.12/site-packages/*.dist-info/METADATA` was read for each.
+  - **PyPI.** The JSON of each of the 79 distribution versions of the manifest. The PEP 658 `METADATA` of each wheel the manifest names, about 3–20 KB each.
+  - **Wheel licence files**, read by HTTP range requests on the zip, without downloading the wheels: every NVIDIA wheel of the manifest, `cuda-bindings`, `kokoro-onnx`, `espeakng-loader` and `torch`. The `cuda-toolkit` wheel was downloaded whole (2,607 B) into a scratch folder, and its zip listing was read; nothing in it was run.
+  - **`gh api`:** the trainer of M1 (its visibility and licence, and its README at the commit given in R3-4 P1), the `espeakng-loader` repository (MIT), `actions/checkout` and `actions/setup-python` (MIT, tag `v7`).
+  - **The model card** of `Systran/faster-whisper-small` at `536b0662742c02347bc0e980a01041f333bce120`: "`--quantization float16`" and "the model weights are saved in FP16".
+  - **NVIDIA's CUDA EULA page**, for the grant clause: "Install and use the SDK".
+  - **Every result JSON** of `benchmarks/results/`, by a script, against each number, date, machine and `--threads 2` claim of the README.
+  - **A scratch copy** of `git archive a91521e`, with every edit of R3-4 applied. It ran the whole suite (876 passed), `ruff check . --no-cache` (clean), `bash -n colab/m4_run.sh` (0) and the mutations of R3-6. The Quick start block of R3-4 ran in the repo, writing only under the ignored `out/`.
+
+#### R3-1. The inventory boundary (R3-D1)
+
+A source of `THIRD_PARTY.md` is exactly what I1–I6 below list. Each of I1–I5 has a test in the new `tests/test_third_party.py` (R3-4, file 4), so whether a row is missing does not depend on who reviews.
+
+| # | In the boundary | The row it needs | Test |
+|---|---|---|---|
+| I1 | Every requirement of `pyproject.toml`: `[build-system].requires`, `dependencies` and every extra, `wake` included. | A row of *Models, voices and datasets*, *Runtimes and phonemizers* or *Installed dependencies*. Without backticks and in PEP 503 form, its first cell is the distribution name. The exceptions are the four `ALIASES` of the test: `torch` → `PyTorch`, `av` → `PyAV`, `onnxruntime` → `ONNX Runtime`, `silero-vad` → `Silero VAD`. | `test_every_pyproject_requirement_has_a_row` |
+| I2 | Every distribution of the committed manifest `benchmarks/results/installed.json`. | The same row. Its version cell holds each version a record observed, as a whole dotted token, so `0.8.1` does not match `10.8.1`. Its Licence cell holds the `declared` string, not inside a longer token, so `BSD` does not match `BSD-3-Clause`. | `test_every_installed_distribution_has_its_row_version_and_licence`, `test_the_manifest_is_well_formed`, `test_the_manifest_holds_every_recorded_requirement`, `test_every_run_record_package_is_in_the_manifest` |
+| I3 | Every backend id of `stt.BACKENDS`, `tts.VOICES` and `train.BACKBONES`. | A row of *Backend ids* whose first cell, without backticks, is the id, hyphens kept. | `test_every_backend_id_has_a_row` |
+| I4 | Every pinned download. These are each `<NAME>_REPO` with its `<NAME>_REV` in `colab/*.sh`; the `KOKORO_RELEASE` tag, with the repository of its release URL; `fleurs.DATASET_REPO` with `DATASET_REVISION`; and each `model_id` of `train.BACKBONES` with its `revision`. | A row of *Models, voices and datasets* whose Source link holds the repository and whose version cell holds the revision or the tag. | `test_every_pinned_download_has_a_model_row` |
+| I5 | Every `uses:` action of `.github/workflows/*.yml`. | A row of the new *CI actions* section, with the ref in backticks in its version cell. | `test_every_ci_action_has_a_row` |
+| I6 | The host tools of `docs/PHONE_PROTOCOL.md`. | The existing *Host tools for the phone measurement* rows, unchanged. | none new: R3-3 does not sweep that doc |
+
+Out of the boundary, each with its reason:
+
+- **O1. Colab image packages that no resolver line names.** That is 660 of the 733 freeze entries, `wheel` and `absl-py` among them. They belong to the image, not to what the extras install. `torchaudio`, `torchvision` and `torchao` are not in the freeze at all, because `setup` uninstalls them before it (F-01).
+- **O2. The closure of the `wake` extra.** No run installed it (D2). Its direct requirement `openwakeword` is in by I1, and the `TFLite Runtime` row stays.
+- **O3. The installs of T08b, T09b and T16b.** `.[bench]` and `.[train]` are subsets of the T23b `.[bench,train,pipeline]`. The packages of their committed run records are tied to the manifest by `test_every_run_record_package_is_in_the_manifest`. All of them match the T23b versions; the planner checked each.
+- **O4. Components bundled inside a wheel, beyond what its metadata declares.** The exception is the closed list the table already records: FFmpeg, x264 and x265 inside PyAV; espeak-ng 1.52.0 inside `espeakng-loader`; ONNX Runtime 1.28.2 inside `sherpa-onnx-core`; and the compound expression of the `torch` wheel. Round 3 opens no other wheel for bundles. The licence files read for R3-D3 are the fallback of the licence rule below, not a bundle audit.
+- **O5. The machine.** This is the OS and the commands the scripts call (`bash`, `curl`, `git`, `sha256sum`, `nvidia-smi`, `lscpu`), the Colab runtime and its NVIDIA driver, and the CI runner image. Each run record names its machine (principle 3). CPython has its row.
+- **O6. The versions that CI installs.** CI installs `.[dev]` with the newest `pip`, and no run recorded those versions. I2 holds the versions that the local `.venv` recorded.
+
+**The manifest.** It is `benchmarks/results/installed.json` (R3-4, file 1): 80 entries, 16,522 B, sha256 `2d054abc6793399eb7d1efc914e6308b82220e55dd09fb9c958c2e0266e09ff6`. Each entry has `name` (PEP 503), `version`, `record`, `wheel` and `declared`.
+
+- **Record `t23b`, 72 entries.** It holds the 71 distributions that the `Collecting` and `Requirement already satisfied:` lines of the log name between line 51 (`+ bash colab/m4_run.sh setup …`) and line 279 (`Successfully installed …`), minus `hybrid-voice-kit`. It also holds `pip`, the installer that the Quick start, CI and the Colab scripts call. Each version is the one the freeze gives.
+- **Record `local-dev`, 8 entries.** These are the freeze of the local `.venv`, minus `hybrid-voice-kit`: `iniconfig` 2.3.1, `numpy` 2.5.5, `packaging` 26.4, `pip` 24.0, `pluggy` 1.7.0, `pygments` 2.21.0, `pytest` 9.2.0 and `ruff` 0.17.6.
+- **`wheel`.** For `t23b`, this is the file named by the log's `Downloading` line for that distribution. When the log reports the distribution as already satisfied, it is the PyPI wheel of that version for CPython 3.13 on manylinux x86_64, else the `abi3` one, else `py3-none-any`. For `local-dev` it is `null`, because the metadata is the installed `METADATA`.
+- **`declared`, the licence rule.** It is the wheel metadata's `License-Expression`. Without one, it is `License`, when that field is one line of at most 80 characters. Without that, it is the last segment of each `License ::` classifier, joined by `; `. Otherwise it is `null`. When the value is `null` or a proprietary reference, the row also names the licence file the wheel carries. Without such a file, it names the repository licence, with the date it was read.
+
+The reviewer can re-derive the names and versions of `t23b` from the log with this snippet. It prints 71 lines, the same lines in the same order as the `t23b` entries of the manifest without `pip` (the planner ran it on 2026-11-30). `newline=""` keeps the carriage returns of the progress bars inside their lines, so the indexes stay the line numbers of the log:
+
+```python
+import re, sys
+norm = lambda name: re.sub(r"[-_.]+", "-", name).lower()
+log = open(sys.argv[1], encoding="utf-8", newline="").read().split("\n")
+names = {norm(m.group(1)) for line in log[50:279]
+         if (m := re.match(r"(?:Collecting|Requirement already satisfied:) ([A-Za-z0-9._-]+)", line))}
+freeze = {norm(name): version for name, version in (line.split("==", 1) for line in log[326:1059])}
+for name in sorted(names - {"hybrid-voice-kit"}):
+    print(f"{name}=={freeze[name]}")
+```
+
+**The marks (R3-D3).** The *Commercial use* cell follows the `declared` string, by this closed table:
+
+| `declared` | Mark |
+|---|---|
+| `MIT`, `MIT License`, `BSD`, `BSD License`, `BSD-2-Clause`, `BSD-3-Clause`, `3-Clause BSD License`, `Apache-2.0`, `Apache 2.0`, `Apache 2.0 License`, `Apache Software License`, `Apache licensed, as found in the LICENSE file`, `ISC License`, `PSF-2.0`, `Apache-2.0 OR BSD-2-Clause`, `Apache-2.0 AND CNRI-Python`, `BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0`, and the `torch` expression | ✅ |
+| `MPL-2.0`, `MPL-2.0 AND MIT` (`certifi`, `tqdm`) | ⚠️ weak copyleft (MPL-2.0, file by file); used unmodified on Colab only, never shipped |
+| `GPL-3.0-or-later`, `GNU General Public License v3 or later (GPLv3+)` | the existing GPL rows, unchanged: `⚠️ copyleft…`, ending with the restriction that `GPL_RESTRICTION` of the test pins |
+| `LicenseRef-NVIDIA-Proprietary`, `LicenseRef-NVIDIA-SOFTWARE-LICENSE`, `NVIDIA Proprietary Software` | ✅ the wheel's licence file grants install and use; Colab GPU runtime only, never redistributed or shipped |
+| `null`: `cuda-toolkit` | ✅ no code of its own: it only requires the NVIDIA libraries of the rows below. Its wheel holds only `METADATA`, `WHEEL` and `RECORD`. |
+| `null`: `kokoro-onnx`, `espeakng-loader` | their existing marks. The `kokoro-onnx` wheel's `LICENSE` is the MIT text. The `espeakng-loader` wheel has no licence file, and its repository is MIT. |
+
+The NVIDIA licence files, as read in their wheels:
+
+- **The same 59,200-character `License.txt`.** This is NVIDIA's End User License Agreement, whose chapter 2 is the "CUDA Toolkit Supplement". It is in `nvidia-cublas`, `nvidia-cuda-cccl`, `nvidia-cuda-cupti`, `nvidia-cuda-nvrtc`, `nvidia-cuda-runtime`, `nvidia-cufft`, `nvidia-cufile`, `nvidia-cusolver`, `nvidia-cusparse`, `nvidia-nvjitlink` and `nvidia-nvshmem-cu13`. Its §1.1.1 grants "Install and use the SDK".
+- **The "License Agreement for NVIDIA Software Development Kits".** It is in `nvidia-cudnn-cu13` (`License.txt`) and in `nvidia-cusparselt-cu13` (`nvidia/cusparselt/LICENSE.txt`), and it grants "(i) Install and use the SDK".
+- **The NVIDIA Software License of CUDA Python.** It is in `cuda-bindings` (`LICENSE`), and it grants "(a) install and use the SOFTWARE".
+- **Open texts.** `nvidia-nccl-cu13` carries the BSD-3-Clause text, and `nvidia-nvtx` the Apache-2.0 text, although both declare `LicenseRef-NVIDIA-Proprietary`.
+
+#### R3-2. The names rule (R3-D2)
+
+AGENTS.md says: "Nenhum nome de empresa, produto, cliente, pessoa, e-mail ou caminho de máquina em código, docs ou commits. Exemplos só genéricos."
+
+Two sentences of the same file require names:
+
+- "Só fontes com licença comercial, e cada uma vai no THIRD_PARTY.md". A source that is listed is named.
+- "Número só junto com a execução que o gerou (comando, data, máquina)". A number names its machine.
+
+AGENTS.md itself also names Python, Colab, GitHub and Apache 2.0. The reading applied here: the two specific sentences win over the general ban, for exactly the names they need and only where they need them. For every other name, the ban holds.
+
+**Allowed in `README.md`.** This list is closed: after R3-4, the README holds no other proper name.
+
+- **N1. The project's own names:** `hybrid-voice-kit`, its module, files, scripts, extras (`dev`, `bench`, `train`, `pipeline`), flags, intent ids and routes, and `modelo-de-teste`.
+- **N2. The backend ids of the registries:** `parakeet-v3-int8`, `whisper-small-ct2`, `whisper-small-int8`, `kokoro-pt-pf_dora` and `piper-pt-cadu`, the ones the README uses. They are the repo's identifiers, the values that `--stt` and `--tts` take. The sources behind them are named in `THIRD_PARTY.md`.
+- **N3. The dataset a number was measured on:** FLEURS `pt_br`. A number names its run, and its CC BY 4.0 licence requires attribution.
+- **N4. The distributions a README command installs,** named in that command or in the sentence that says what it installs: `numpy`, `pytest` and `ruff`, plus `python3` and `pip` as commands.
+- **N5. The run machine, as its run record writes it:** Colab, Tesla T4, and Python with its version.
+- **N6. Licence identifiers:** Apache 2.0 and Apache-2.0, MIT, GPL, CC BY 4.0, non-commercial.
+- **N7. Generic technical terms and open formats:** pt-BR and Brazilian Portuguese, WER, CPU, GPU, LLM, API, JSON, CLI, ASR, int8, FP16, wav, p50 and p95, and the `mermaid` fence of the diagram.
+
+**Not allowed in `README.md`.** Any other name of a company, product, service, operating system, person, account, repository, e-mail or machine path. A source the README needs is described by its role, and its name is in `THIRD_PARTY.md`. R3-3 lists each such name that round 3 removes, by line, without writing it here.
+
+**Other docs** (`docs/*.md`, `THIRD_PARTY.md`). Besides N1–N7, they may name:
+
+- any source that has a row in `THIRD_PARTY.md`;
+- the platforms those rows target, which the phone protocol needs to be followed;
+- the hosts of a source link (PyPI, Hugging Face, GitHub);
+- the name of a licence, as its own text names it (for example the NVIDIA licences of R3-1).
+
+They name nothing else of the banned kinds. Round 3 sweeps only `README.md`, and the text it adds to `THIRD_PARTY.md` and `docs/PLAN.md` follows this rule. The other docs and the code go to T25 (B6), which applies this same rule. Known there, and outside round 3:
+
+- the vendor of the API, in "…-compatible", in `src/hybrid_voice_kit/pipeline/llm.py` (2), the CLI help of `__main__.py` (1), `tests/fake_llm.py` (1) and `tests/test_llm.py` (1);
+- B3 and B4 of the definition of done in this plan, which name a decision-model idea and the same API vendor.
+
+#### R3-3. The README sweep
+
+Every line of `README.md` at `a91521e` was read against R3-2 and against the facts. "keep" means the line stays byte for byte. "change" refers to R3-4, file 3.
+
+| Lines | Verdict | Why |
+|---|---|---|
+| 1–2 | keep | the title (N1) |
+| 3–7 | change | "`partial` on the phones" reads as a partial phone run, and "the loop runs" says nothing about where. The new text: `partial` because the phones are `not run`, and the loop ran on Colab (T23b). |
+| 8–10 | keep | the tagline names nothing. "open source": `LICENSE` is Apache 2.0. |
+| 11 | change | It states the phone as doing the work today (finding 3). The new text states the design and the round-1 state. |
+| 12–14 | keep | layout |
+| 15 | change | It names two vendors of hosted voice APIs (R3-2). Now generic; the claim is a conditional, true by its own terms. |
+| 16 | keep | layout |
+| 17 | change | It names a brand of voice assistant (R3-2). Now generic. |
+| 18–21 | keep | the pattern, as design |
+| 22 | change | finding 4 |
+| 23–42 | keep | the heading and the diagram, which are design and name nothing (N7 for the fence) |
+| 43–46, 48 | keep | the design list of "The idea". The intents of line 46 are the closed list of `docs/DECISION_MODEL.md` §1. |
+| 47 | change | It names the API vendor (finding 3). Now "a chat-completions API", the path that `llm.py` calls. |
+| 49 | keep | layout |
+| 50 | change | It names a decision-model idea, and its pointer to Prior art goes with R3-D4. Now it states the round-1 head: `head.npz` holds `weights` 896 × 5 and `bias` 5, a linear head (`docs/DECISION_MODEL.md` §3). |
+| 51–53 | keep | layout |
+| 54 | change | It names a board computer and the two mobile operating systems (R3-2). It also states a phone run that is `not run` (finding 3). |
+| 55 | change | "the server" is not in the repo: the repo holds `llm.py` and the loopback fake. No phone layer exists to be "checked against it by tests". The line names a model format by product. |
+| 56 | change | "Wake word … tested in Brazilian Portuguese": in this repo the wake word stage is the stub (D2). The new text says what was measured in pt-BR. |
+| 57 | change | "Audio stays on the phone" was stated as a fact of today. The new text states it as design, with the measured local turn: `docs/BENCHMARKS.md` §6, turn 1, `local` 5 of 5. |
+| 58 | change | "Every model ships with…": no model ships. The new text is principle 3 and the limits sections (`docs/BENCHMARKS.md` §7, `docs/DECISION_MODEL.md` §7). |
+| 59–67 | keep | Line 67 matches D2: the pre-trained weights are CC BY-NC-SA 4.0. |
+| 68 | change | "the same inference runtime as speech to text" is not exact. The VAD runs through `onnxruntime` 1.32.0 (`load_silero_vad(onnx=True)`, `src/hybrid_voice_kit/pipeline/wake_vad.py:220`). sherpa-onnx carries its own ONNX Runtime 1.28.2, and `whisper-small-ct2` runs on CTranslate2. |
+| 69 | change | finding 5 |
+| 70 | keep | frozen, 0.5B, linear head, Apache-2.0 backbone (the Qwen row) |
+| 71 | change | finding 5 |
+| 72–73 | keep | the reference ASR runs on the GPU in the score phase. The sample is 200 utterances of a CC BY 4.0 test split. |
+| 74 | change | The vague "same inference runtime" is now the Apache-2.0 runtime of two STT ids, which `docs/PHONE_PROTOCOL.md` §3.1 builds. |
+| 75 | keep | `llm.py` and `tests/fake_llm.py` |
+| 76–81 | keep | M0 |
+| 82 | change | finding 4 |
+| 83–85 | keep | The dates equal the `utc` of the run records: STT and TTS 2026-11-29, decision 2026-11-28, M4 2026-11-29. |
+| 86 | change | It linked a "M5 scope" that did not exist. Now `docs/PLAN.md#m5-scope` (R3-4, P1). |
+| 87–95 | keep | layout and the intro of the table |
+| 96–105 | keep | Each value equals its JSON: 0.049753, 0.059404, 0.066695 (`summary.wer`, n 200); 0.019658 (`score.wer`, n 100); 0.745421 s (`synth.time_to_first_audio_s`); 0.8101, 102 of 179, 0.9216 (`test.accuracy`, `routing.kept`, `routing.precision`); 485.678 / 961.707 and 1619.183 / 2409.827 (`stages`). |
+| 106–113 | keep | Every STT, TTS synth and M4 command holds `--threads 2`, and every record has `gpu` Tesla T4. |
+| 114–115 | change | `.[dev]` also installs what `pytest` requires (I2). |
+| 116–123 | keep | the commands |
+| 124–149 | change | finding 7 |
+| 150–157 | keep | The stub run prints `INFO stage=<name> ms=<float>` lines and a final `INFO route=local total_ms=<float>` (run on 2026-11-29 and 2026-11-30). The three scripts exist. |
+| 158–161 | change | It names two engines (finding 3), and it read as if only three candidates had no phone run. The new text: every phone row is `not run`, with the paths of `docs/PHONE_PROTOCOL.md` §3.3. |
+| 162–170 | keep | D2, the app, M5 and the first open question |
+| 171 | change | It names a mobile operating system (R3-2). |
+| 172–176 | keep | true, and they name nothing |
+| 177–190 | delete | R3-D4. The Prior art claims cannot carry a source without names that R3-2 forbids, so they go. The pointer of line 50 goes with them. |
+| 191–193 | keep | the licence |
+
+Of the 193 lines, 25 entries change or delete, and the rest stay.
+
+#### R3-4. Edit list
+
+**Commits.** Four commits, in this order, each one `tipo(escopo): resumo` with the why. Add each file by name. `git log -1 --format=%B | grep -ciE 'co-authored'` must print 0. Before each commit, run `.venv/bin/python -m pytest -q`, `.venv/bin/ruff check .` and `bash -n colab/m4_run.sh`, and see them green.
+
+1. `docs(third-party): list every installed source and its declared licence`: files 1 and 2. The old test still passes on this tree: 870.
+2. `test(third-party): check the table against the manifest, the downloads and CI`: file 4. Red first: with file 4 on the tree of `a91521e` plus file 1, `tests/test_third_party.py` gives 2 failed, 9 passed. The two are `test_every_installed_distribution_has_its_row_version_and_licence` and `test_every_ci_action_has_a_row`. On the tree of commit 1 it gives 11 passed, and the whole suite gives 876.
+3. `docs(readme): state the round-1 state and name only what the rule allows`: file 3.
+4. `docs(plan): add the M1 record and the M5 scope, and record T24 round 3`: file 5.
+
+**File 1, `benchmarks/results/installed.json`** (new). Write this content byte for byte, with a final newline. Its sha256 must be `2d054abc6793399eb7d1efc914e6308b82220e55dd09fb9c958c2e0266e09ff6`.
+
+```json
+{
+  "records": {
+    "t23b": "The T23b cell log (sha256 619acda81e8fd54caeb7e7395b056a76cb14a067724b4c0afab9f41ca442eadf, kept outside the repo): every distribution named by a `Collecting` or `Requirement already satisfied:` line of `bash colab/m4_run.sh setup` (log lines 51-279), plus `pip`, with the version of `python -m pip list --format=freeze` (log lines 327-1059); Colab, Tesla T4, CPython 3.13.16, Linux x86_64, git 5df8b37b752fd1e15b5a9256b9e221edd2c88089, 2026-11-29.",
+    "local-dev": "`.venv/bin/python -m pip list --format=freeze` of the local `.venv`, installed with `pip install -e '.[dev]'`; local machine, CPython 3.12.3, Linux x86_64, 2026-11-29."
+  },
+  "rule": "declared = License-Expression of the wheel metadata; else License when it is one line of at most 80 characters; else the License :: classifiers, last segment, joined by \"; \"; else null. The metadata is the PEP 658 file of `wheel` on PyPI, or the installed METADATA for `local-dev`.",
+  "distributions": [
+    {
+      "name": "annotated-doc",
+      "version": "0.0.5",
+      "record": "t23b",
+      "wheel": "annotated_doc-0.0.5-py3-none-any.whl",
+      "declared": "MIT"
+    },
+    {
+      "name": "anyio",
+      "version": "4.16.0",
+      "record": "t23b",
+      "wheel": "anyio-4.16.0-py3-none-any.whl",
+      "declared": "MIT"
+    },
+    {
+      "name": "attrs",
+      "version": "26.1.0",
+      "record": "t23b",
+      "wheel": "attrs-26.1.0-py3-none-any.whl",
+      "declared": "MIT"
+    },
+    {
+      "name": "av",
+      "version": "19.0.2",
+      "record": "t23b",
+      "wheel": "av-19.0.2-cp312-abi3-manylinux_2_28_x86_64.whl",
+      "declared": "BSD-3-Clause"
+    },
+    {
+      "name": "certifi",
+      "version": "2026.10.23",
+      "record": "t23b",
+      "wheel": "certifi-2026.10.23-py3-none-any.whl",
+      "declared": "MPL-2.0"
+    },
+    {
+      "name": "click",
+      "version": "8.5.0",
+      "record": "t23b",
+      "wheel": "click-8.5.0-py3-none-any.whl",
+      "declared": "BSD-3-Clause"
+    },
+    {
+      "name": "cloudpickle",
+      "version": "3.1.2",
+      "record": "t23b",
+      "wheel": "cloudpickle-3.1.2-py3-none-any.whl",
+      "declared": "BSD-3-Clause"
+    },
+    {
+      "name": "ctranslate2",
+      "version": "4.9.1",
+      "record": "t23b",
+      "wheel": "ctranslate2-4.9.1-cp313-cp313-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+      "declared": "MIT"
+    },
+    {
+      "name": "cuda-bindings",
+      "version": "13.0.3",
+      "record": "t23b",
+      "wheel": "cuda_bindings-13.0.3-cp313-cp313-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl",
+      "declared": "LicenseRef-NVIDIA-SOFTWARE-LICENSE"
+    },
+    {
+      "name": "cuda-pathfinder",
+      "version": "1.8.5",
+      "record": "t23b",
+      "wheel": "cuda_pathfinder-1.8.5-py3-none-any.whl",
+      "declared": "Apache-2.0"
+    },
+    {
+      "name": "cuda-toolkit",
+      "version": "13.2.2",
+      "record": "t23b",
+      "wheel": "cuda_toolkit-13.2.2-py2.py3-none-any.whl",
+      "declared": null
+    },
+    {
+      "name": "dlinfo",
+      "version": "2.0.0",
+      "record": "t23b",
+      "wheel": "dlinfo-2.0.0-py3-none-any.whl",
+      "declared": "MIT"
+    },
+    {
+      "name": "espeakng-loader",
+      "version": "0.2.4",
+      "record": "t23b",
+      "wheel": "espeakng_loader-0.2.4-py3-none-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+      "declared": null
+    },
+    {
+      "name": "faster-whisper",
+      "version": "1.2.1",
+      "record": "t23b",
+      "wheel": "faster_whisper-1.2.1-py3-none-any.whl",
+      "declared": "MIT"
+    },
+    {
+      "name": "filelock",
+      "version": "4.2.7",
+      "record": "t23b",
+      "wheel": "filelock-4.2.7-py3-none-any.whl",
+      "declared": "MIT"
+    },
+    {
+      "name": "flatbuffers",
+      "version": "25.12.19",
+      "record": "t23b",
+      "wheel": "flatbuffers-25.12.19-py2.py3-none-any.whl",
+      "declared": "Apache 2.0"
+    },
+    {
+      "name": "fsspec",
+      "version": "2025.12.0",
+      "record": "t23b",
+      "wheel": "fsspec-2025.12.0-py3-none-any.whl",
+      "declared": "BSD-3-Clause"
+    },
+    {
+      "name": "h11",
+      "version": "0.16.0",
+      "record": "t23b",
+      "wheel": "h11-0.16.0-py3-none-any.whl",
+      "declared": "MIT"
+    },
+    {
+      "name": "hf-xet",
+      "version": "1.8.0",
+      "record": "t23b",
+      "wheel": "hf_xet-1.8.0-cp38-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+      "declared": "Apache-2.0"
+    },
+    {
+      "name": "httpcore",
+      "version": "1.0.9",
+      "record": "t23b",
+      "wheel": "httpcore-1.0.9-py3-none-any.whl",
+      "declared": "BSD-3-Clause"
+    },
+    {
+      "name": "httpx",
+      "version": "0.28.1",
+      "record": "t23b",
+      "wheel": "httpx-0.28.1-py3-none-any.whl",
+      "declared": "BSD-3-Clause"
+    },
+    {
+      "name": "huggingface-hub",
+      "version": "1.33.0",
+      "record": "t23b",
+      "wheel": "huggingface_hub-1.33.0-py3-none-any.whl",
+      "declared": "Apache-2.0"
+    },
+    {
+      "name": "idna",
+      "version": "3.20",
+      "record": "t23b",
+      "wheel": "idna-3.20-py3-none-any.whl",
+      "declared": "BSD-3-Clause"
+    },
+    {
+      "name": "iniconfig",
+      "version": "2.3.1",
+      "record": "local-dev",
+      "wheel": null,
+      "declared": "MIT"
+    },
+    {
+      "name": "jinja2",
+      "version": "3.1.6",
+      "record": "t23b",
+      "wheel": "jinja2-3.1.6-py3-none-any.whl",
+      "declared": "BSD License"
+    },
+    {
+      "name": "joblib",
+      "version": "1.6.0",
+      "record": "t23b",
+      "wheel": "joblib-1.6.0-py3-none-any.whl",
+      "declared": "BSD-3-Clause"
+    },
+    {
+      "name": "kokoro-onnx",
+      "version": "0.6.1",
+      "record": "t23b",
+      "wheel": "kokoro_onnx-0.6.1-py3-none-any.whl",
+      "declared": null
+    },
+    {
+      "name": "markdown-it-py",
+      "version": "4.2.0",
+      "record": "t23b",
+      "wheel": "markdown_it_py-4.2.0-py3-none-any.whl",
+      "declared": "MIT License"
+    },
+    {
+      "name": "markupsafe",
+      "version": "3.0.4",
+      "record": "t23b",
+      "wheel": "markupsafe-3.0.4-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+      "declared": "BSD-3-Clause"
+    },
+    {
+      "name": "mdurl",
+      "version": "0.1.2",
+      "record": "t23b",
+      "wheel": "mdurl-0.1.2-py3-none-any.whl",
+      "declared": "MIT License"
+    },
+    {
+      "name": "mpmath",
+      "version": "1.3.0",
+      "record": "t23b",
+      "wheel": "mpmath-1.3.0-py3-none-any.whl",
+      "declared": "BSD"
+    },
+    {
+      "name": "networkx",
+      "version": "3.7",
+      "record": "t23b",
+      "wheel": "networkx-3.7-py3-none-any.whl",
+      "declared": "BSD-3-Clause"
+    },
+    {
+      "name": "numpy",
+      "version": "2.5.5",
+      "record": "local-dev",
+      "wheel": null,
+      "declared": "BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0"
+    },
+    {
+      "name": "numpy",
+      "version": "2.4.6",
+      "record": "t23b",
+      "wheel": "numpy-2.4.6-cp313-cp313-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+      "declared": "BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0"
+    },
+    {
+      "name": "nvidia-cublas",
+      "version": "13.4.1.3",
+      "record": "t23b",
+      "wheel": "nvidia_cublas-13.4.1.3-py3-none-manylinux_2_27_x86_64.whl",
+      "declared": "LicenseRef-NVIDIA-Proprietary"
+    },
+    {
+      "name": "nvidia-cuda-cccl",
+      "version": "13.0.85",
+      "record": "t23b",
+      "wheel": "nvidia_cuda_cccl-13.0.85-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+      "declared": "LicenseRef-NVIDIA-Proprietary"
+    },
+    {
+      "name": "nvidia-cuda-cupti",
+      "version": "13.2.86",
+      "record": "t23b",
+      "wheel": "nvidia_cuda_cupti-13.2.86-py3-none-manylinux_2_25_x86_64.whl",
+      "declared": "LicenseRef-NVIDIA-Proprietary"
+    },
+    {
+      "name": "nvidia-cuda-nvrtc",
+      "version": "13.2.86",
+      "record": "t23b",
+      "wheel": "nvidia_cuda_nvrtc-13.2.86-py3-none-manylinux2010_x86_64.manylinux_2_12_x86_64.whl",
+      "declared": "LicenseRef-NVIDIA-Proprietary"
+    },
+    {
+      "name": "nvidia-cuda-runtime",
+      "version": "13.2.86",
+      "record": "t23b",
+      "wheel": "nvidia_cuda_runtime-13.2.86-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+      "declared": "LicenseRef-NVIDIA-Proprietary"
+    },
+    {
+      "name": "nvidia-cudnn-cu13",
+      "version": "9.26.0.51",
+      "record": "t23b",
+      "wheel": "nvidia_cudnn_cu13-9.26.0.51-py3-none-manylinux_2_27_x86_64.whl",
+      "declared": "LicenseRef-NVIDIA-Proprietary"
+    },
+    {
+      "name": "nvidia-cufft",
+      "version": "12.2.0.57",
+      "record": "t23b",
+      "wheel": "nvidia_cufft-12.2.0.57-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+      "declared": "LicenseRef-NVIDIA-Proprietary"
+    },
+    {
+      "name": "nvidia-cufile",
+      "version": "1.17.1.22",
+      "record": "t23b",
+      "wheel": "nvidia_cufile-1.17.1.22-py3-none-manylinux_2_27_x86_64.whl",
+      "declared": "LicenseRef-NVIDIA-Proprietary"
+    },
+    {
+      "name": "nvidia-cusolver",
+      "version": "12.2.0.11",
+      "record": "t23b",
+      "wheel": "nvidia_cusolver-12.2.0.11-py3-none-manylinux_2_27_x86_64.whl",
+      "declared": "LicenseRef-NVIDIA-Proprietary"
+    },
+    {
+      "name": "nvidia-cusparse",
+      "version": "12.7.10.12",
+      "record": "t23b",
+      "wheel": "nvidia_cusparse-12.7.10.12-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+      "declared": "LicenseRef-NVIDIA-Proprietary"
+    },
+    {
+      "name": "nvidia-cusparselt-cu13",
+      "version": "0.8.1",
+      "record": "t23b",
+      "wheel": "nvidia_cusparselt_cu13-0.8.1-py3-none-manylinux2014_x86_64.whl",
+      "declared": "NVIDIA Proprietary Software"
+    },
+    {
+      "name": "nvidia-nccl-cu13",
+      "version": "2.30.7",
+      "record": "t23b",
+      "wheel": "nvidia_nccl_cu13-2.30.7-py3-none-manylinux_2_18_x86_64.whl",
+      "declared": "LicenseRef-NVIDIA-Proprietary"
+    },
+    {
+      "name": "nvidia-nvjitlink",
+      "version": "13.4.92",
+      "record": "t23b",
+      "wheel": "nvidia_nvjitlink-13.4.92-py3-none-manylinux2010_x86_64.manylinux_2_12_x86_64.whl",
+      "declared": "LicenseRef-NVIDIA-Proprietary"
+    },
+    {
+      "name": "nvidia-nvshmem-cu13",
+      "version": "3.7.2",
+      "record": "t23b",
+      "wheel": "nvidia_nvshmem_cu13-3.7.2-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+      "declared": "LicenseRef-NVIDIA-Proprietary"
+    },
+    {
+      "name": "nvidia-nvtx",
+      "version": "13.2.86",
+      "record": "t23b",
+      "wheel": "nvidia_nvtx-13.2.86-py3-none-manylinux1_x86_64.manylinux_2_5_x86_64.whl",
+      "declared": "LicenseRef-NVIDIA-Proprietary"
+    },
+    {
+      "name": "onnxruntime",
+      "version": "1.32.0",
+      "record": "t23b",
+      "wheel": "onnxruntime-1.32.0-cp313-cp313-manylinux_2_28_x86_64.whl",
+      "declared": "MIT License"
+    },
+    {
+      "name": "packaging",
+      "version": "26.4",
+      "record": "local-dev",
+      "wheel": null,
+      "declared": "Apache-2.0 OR BSD-2-Clause"
+    },
+    {
+      "name": "packaging",
+      "version": "26.3",
+      "record": "t23b",
+      "wheel": "packaging-26.3-py3-none-any.whl",
+      "declared": "Apache-2.0 OR BSD-2-Clause"
+    },
+    {
+      "name": "pathvalidate",
+      "version": "3.3.1",
+      "record": "t23b",
+      "wheel": "pathvalidate-3.3.1-py3-none-any.whl",
+      "declared": "MIT License"
+    },
+    {
+      "name": "phonemizer",
+      "version": "3.6.0",
+      "record": "t23b",
+      "wheel": "phonemizer-3.6.0-py3-none-any.whl",
+      "declared": "GNU General Public License v3 or later (GPLv3+)"
+    },
+    {
+      "name": "pip",
+      "version": "24.0",
+      "record": "local-dev",
+      "wheel": null,
+      "declared": "MIT"
+    },
+    {
+      "name": "pip",
+      "version": "26.2.2",
+      "record": "t23b",
+      "wheel": "pip-26.2.2-py3-none-any.whl",
+      "declared": "MIT"
+    },
+    {
+      "name": "piper-tts",
+      "version": "1.8.0",
+      "record": "t23b",
+      "wheel": "piper_tts-1.8.0-cp39-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.manylinux_2_28_x86_64.whl",
+      "declared": "GPL-3.0-or-later"
+    },
+    {
+      "name": "pluggy",
+      "version": "1.7.0",
+      "record": "local-dev",
+      "wheel": null,
+      "declared": "MIT"
+    },
+    {
+      "name": "protobuf",
+      "version": "6.33.6",
+      "record": "t23b",
+      "wheel": "protobuf-6.33.6-cp39-abi3-manylinux2014_x86_64.whl",
+      "declared": "3-Clause BSD License"
+    },
+    {
+      "name": "pygments",
+      "version": "2.21.0",
+      "record": "local-dev",
+      "wheel": null,
+      "declared": "BSD-2-Clause"
+    },
+    {
+      "name": "pygments",
+      "version": "2.21.0",
+      "record": "t23b",
+      "wheel": "pygments-2.21.0-py3-none-any.whl",
+      "declared": "BSD-2-Clause"
+    },
+    {
+      "name": "pytest",
+      "version": "9.2.0",
+      "record": "local-dev",
+      "wheel": null,
+      "declared": "MIT"
+    },
+    {
+      "name": "pyyaml",
+      "version": "6.0.3",
+      "record": "t23b",
+      "wheel": "pyyaml-6.0.3-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+      "declared": "MIT"
+    },
+    {
+      "name": "regex",
+      "version": "2025.11.3",
+      "record": "t23b",
+      "wheel": "regex-2025.11.3-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+      "declared": "Apache-2.0 AND CNRI-Python"
+    },
+    {
+      "name": "rich",
+      "version": "13.9.4",
+      "record": "t23b",
+      "wheel": "rich-13.9.4-py3-none-any.whl",
+      "declared": "MIT"
+    },
+    {
+      "name": "ruff",
+      "version": "0.17.6",
+      "record": "local-dev",
+      "wheel": null,
+      "declared": "MIT"
+    },
+    {
+      "name": "safetensors",
+      "version": "0.8.0",
+      "record": "t23b",
+      "wheel": "safetensors-0.8.0-cp310-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+      "declared": "Apache Software License"
+    },
+    {
+      "name": "setuptools",
+      "version": "80.10.2",
+      "record": "t23b",
+      "wheel": "setuptools-80.10.2-py3-none-any.whl",
+      "declared": "MIT"
+    },
+    {
+      "name": "shellingham",
+      "version": "1.5.4",
+      "record": "t23b",
+      "wheel": "shellingham-1.5.4-py2.py3-none-any.whl",
+      "declared": "ISC License"
+    },
+    {
+      "name": "sherpa-onnx",
+      "version": "2.0.3",
+      "record": "t23b",
+      "wheel": "sherpa_onnx-2.0.3-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+      "declared": "Apache licensed, as found in the LICENSE file"
+    },
+    {
+      "name": "sherpa-onnx-core",
+      "version": "2.0.3",
+      "record": "t23b",
+      "wheel": "sherpa_onnx_core-2.0.3-py3-none-manylinux2014_x86_64.whl",
+      "declared": "Apache-2.0"
+    },
+    {
+      "name": "silero-vad",
+      "version": "6.3",
+      "record": "t23b",
+      "wheel": "silero_vad-6.3-py3-none-any.whl",
+      "declared": "MIT License"
+    },
+    {
+      "name": "sympy",
+      "version": "1.14.0",
+      "record": "t23b",
+      "wheel": "sympy-1.14.0-py3-none-any.whl",
+      "declared": "BSD"
+    },
+    {
+      "name": "tokenizers",
+      "version": "0.23.3",
+      "record": "t23b",
+      "wheel": "tokenizers-0.23.3-cp310-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+      "declared": "Apache Software License"
+    },
+    {
+      "name": "torch",
+      "version": "2.15.0",
+      "record": "t23b",
+      "wheel": "torch-2.15.0-cp313-cp313-manylinux_2_28_x86_64.whl",
+      "declared": "Apache-2.0 AND Apache-2.0 WITH LLVM-exception AND BSD-2-Clause AND BSD-3-Clause AND BSL-1.0 AND ISC AND MIT AND Zlib"
+    },
+    {
+      "name": "tqdm",
+      "version": "4.67.3",
+      "record": "t23b",
+      "wheel": "tqdm-4.67.3-py3-none-any.whl",
+      "declared": "MPL-2.0 AND MIT"
+    },
+    {
+      "name": "transformers",
+      "version": "5.24.1",
+      "record": "t23b",
+      "wheel": "transformers-5.24.1-py3-none-any.whl",
+      "declared": "Apache 2.0 License"
+    },
+    {
+      "name": "triton",
+      "version": "3.9.0",
+      "record": "t23b",
+      "wheel": "triton-3.9.0-cp312-abi3-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+      "declared": "MIT"
+    },
+    {
+      "name": "typer",
+      "version": "0.27.3",
+      "record": "t23b",
+      "wheel": "typer-0.27.3-py3-none-any.whl",
+      "declared": "MIT"
+    },
+    {
+      "name": "typing-extensions",
+      "version": "4.16.0",
+      "record": "t23b",
+      "wheel": "typing_extensions-4.16.0-py3-none-any.whl",
+      "declared": "PSF-2.0"
+    }
+  ]
+}
+```
+
+**File 2, `THIRD_PARTY.md`.** After T1–T5, its sha256 must be `293f0b4ce9ea86953ac3a2f6463846a0424790c71c3549a3bf6e4e4918b72ee0`.
+
+**T1.** After the paragraph that ends "No model, voice or dataset was downloaded for it either.", insert a blank line, then this paragraph:
+
+```markdown
+Round 3 of T24 fixed the boundary of this file, from metadata read on
+2026-11-29. Every distribution of the committed manifest
+[`benchmarks/results/installed.json`](benchmarks/results/installed.json) has a
+row, with each version a record observed and the licence its wheel metadata
+declares, quoted as declared. Every pinned download has a row in *Models,
+voices and datasets*, and every CI action has one in *CI actions*.
+`tests/test_third_party.py` checks all three. The boundary is written in
+"Round 3 of T24" of [`docs/PLAN.md`](docs/PLAN.md). No model, voice or dataset
+was downloaded for it.
+```
+
+**T2.** Replace these cells. A row is found by its first cell; each old cell must match exactly.
+
+| Row | Column | Old cell | New cell |
+|---|---|---|---|
+| `` sherpa-onnx `` | Licence | `` Apache-2.0 `` | `` Apache-2.0 (`Apache licensed, as found in the LICENSE file` in the wheel metadata) `` |
+| `` ONNX Runtime `` | Licence | `` MIT `` | `` MIT (`MIT License` in the wheel metadata) `` |
+| `` transformers `` | Licence | `` Apache-2.0 `` | `` Apache-2.0 (`Apache 2.0 License` in the wheel metadata) `` |
+| `` tokenizers `` | Licence | `` Apache-2.0 `` | `` Apache-2.0 (`Apache Software License` in the wheel metadata) `` |
+| `` safetensors `` | Licence | `` Apache-2.0 `` | `` Apache-2.0 (`Apache Software License` in the wheel metadata) `` |
+| `` protobuf `` | Licence | `` BSD-3-Clause `` | `` BSD-3-Clause (`3-Clause BSD License` in the wheel metadata) `` |
+| `` PyTorch `` | Licence | `` BSD-3-Clause `` | `` BSD-3-Clause, the project `LICENSE`; the Linux x86_64 CPython 3.13 wheel declares `Apache-2.0 AND Apache-2.0 WITH LLVM-exception AND BSD-2-Clause AND BSD-3-Clause AND BSL-1.0 AND ISC AND MIT AND Zlib` `` |
+| `` kokoro-onnx `` | Licence | `` MIT `` | `` MIT (the wheel's `LICENSE` file; its metadata declares none) `` |
+| `` pathvalidate `` | Licence | `` MIT `` | `` MIT (`MIT License` in the wheel metadata) `` |
+| `` phonemizer `` | Licence | `` GPL-3.0-or-later `` | `` GPL-3.0-or-later (`GNU General Public License v3 or later (GPLv3+)` in the wheel metadata) `` |
+| `` espeakng-loader `` | Licence | `` MIT wrapper, bundling espeak-ng 1.52.0 (GPL-3.0-or-later) `` | `` MIT wrapper (the repository licence, read with `gh api` on 2026-11-29; the wheel has no licence file and its metadata declares none), bundling espeak-ng 1.52.0 (GPL-3.0-or-later) `` |
+| `` numpy `` | Licence | `` BSD-3-Clause `` | `` `BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0`, as the wheel metadata declares it `` |
+| `` numpy `` | Exact version or revision | `` 2.5.5 (local `.venv`) `` | `` 2.4.6 (T23b); 2.5.5 (local `.venv`) `` |
+| `` setuptools `` | Exact version or revision | `` `>= 77` (build requirement of `pyproject.toml`; no version observed) `` | `` 80.10.2 (T23b, required by `torch`); the build requirement of `pyproject.toml` is `>= 77` `` |
+| `` Silero VAD `` | Licence | `` MIT `` | `` MIT (`MIT License` in the wheel metadata) `` |
+
+**T3.** After the `CPython` row of *Runtimes and phonemizers*, insert a blank line, then the first block below (the heading, the intro and the table header), then the 54 rows of the second block, in its order.
+
+```markdown
+## Installed dependencies
+
+Every distribution of `benchmarks/results/installed.json` that has no row above:
+the rest of what `pip install -e '.[bench,train,pipeline]'` installed on Colab in
+T23b, and of what `pip install -e '.[dev]'` installed in the local `.venv`. The
+Licence cell quotes, in backticks, what the wheel metadata declares; when that
+is a proprietary reference or nothing, it also names the licence file the wheel
+carries.
+
+| What | Used for | Licence | Commercial use | Source link | Exact version or revision | Date checked |
+|---|---|---|---|---|---|---|
+```
+
+```markdown
+| `annotated-doc` | Required by `typer` (Colab only) | `MIT` | ✅ | https://pypi.org/project/annotated-doc/ | 0.0.5 (T23b) | 2026-11-29 |
+| `anyio` | Required by `httpx` (Colab only) | `MIT` | ✅ | https://pypi.org/project/anyio/ | 4.16.0 (T23b) | 2026-11-29 |
+| `attrs` | Required by `phonemizer` (Colab only) | `MIT` | ✅ | https://pypi.org/project/attrs/ | 26.1.0 (T23b) | 2026-11-29 |
+| `certifi` | Required by `httpx` (Colab only) | `MPL-2.0` | ⚠️ weak copyleft (MPL-2.0, file by file); used unmodified on Colab only, never shipped | https://pypi.org/project/certifi/ | 2026.10.23 (T23b) | 2026-11-29 |
+| `click` | Required by `huggingface-hub` (Colab only) | `BSD-3-Clause` | ✅ | https://pypi.org/project/click/ | 8.5.0 (T23b) | 2026-11-29 |
+| `cloudpickle` | Required by `joblib` (Colab only) | `BSD-3-Clause` | ✅ | https://pypi.org/project/cloudpickle/ | 3.1.2 (T23b) | 2026-11-29 |
+| `cuda-bindings` | Required by `torch` (Colab only) | `LicenseRef-NVIDIA-SOFTWARE-LICENSE`; the wheel's `LICENSE` is the NVIDIA Software License of CUDA Python | ✅ the wheel's licence file grants install and use; Colab GPU runtime only, never redistributed or shipped | https://pypi.org/project/cuda-bindings/ | 13.0.3 (T23b) | 2026-11-29 |
+| `cuda-pathfinder` | Required by `cuda-bindings` (Colab only) | `Apache-2.0` | ✅ | https://pypi.org/project/cuda-pathfinder/ | 1.8.5 (T23b) | 2026-11-29 |
+| `cuda-toolkit` | Required by `torch` (Colab only) | none declared; the wheel holds only `METADATA`, `WHEEL` and `RECORD` | ✅ no code of its own: it only requires the NVIDIA libraries of the rows below | https://pypi.org/project/cuda-toolkit/ | 13.2.2 (T23b) | 2026-11-29 |
+| `filelock` | Required by `torch` (Colab only) | `MIT` | ✅ | https://pypi.org/project/filelock/ | 4.2.7 (T23b) | 2026-11-29 |
+| `flatbuffers` | Required by `onnxruntime` (Colab only) | `Apache 2.0` | ✅ | https://pypi.org/project/flatbuffers/ | 25.12.19 (T23b) | 2026-11-29 |
+| `fsspec` | Required by `torch` (Colab only) | `BSD-3-Clause` | ✅ | https://pypi.org/project/fsspec/ | 2025.12.0 (T23b) | 2026-11-29 |
+| `h11` | Required by `httpcore` (Colab only) | `MIT` | ✅ | https://pypi.org/project/h11/ | 0.16.0 (T23b) | 2026-11-29 |
+| `hf-xet` | Required by `huggingface-hub` (Colab only) | `Apache-2.0` | ✅ | https://pypi.org/project/hf-xet/ | 1.8.0 (T23b) | 2026-11-29 |
+| `httpcore` | Required by `httpx` (Colab only) | `BSD-3-Clause` | ✅ | https://pypi.org/project/httpcore/ | 1.0.9 (T23b) | 2026-11-29 |
+| `httpx` | Required by `huggingface-hub` (Colab only) | `BSD-3-Clause` | ✅ | https://pypi.org/project/httpx/ | 0.28.1 (T23b) | 2026-11-29 |
+| `idna` | Required by `httpx` (Colab only) | `BSD-3-Clause` | ✅ | https://pypi.org/project/idna/ | 3.20 (T23b) | 2026-11-29 |
+| `iniconfig` | Required by `pytest` (tests) | `MIT` | ✅ | https://pypi.org/project/iniconfig/ | 2.3.1 (local `.venv`) | 2026-11-29 |
+| `jinja2` | Required by `torch` (Colab only) | `BSD License` | ✅ | https://pypi.org/project/jinja2/ | 3.1.6 (T23b) | 2026-11-29 |
+| `joblib` | Required by `phonemizer` (Colab only) | `BSD-3-Clause` | ✅ | https://pypi.org/project/joblib/ | 1.6.0 (T23b) | 2026-11-29 |
+| `markdown-it-py` | Required by `rich` (Colab only) | `MIT License` | ✅ | https://pypi.org/project/markdown-it-py/ | 4.2.0 (T23b) | 2026-11-29 |
+| `markupsafe` | Required by `jinja2` (Colab only) | `BSD-3-Clause` | ✅ | https://pypi.org/project/markupsafe/ | 3.0.4 (T23b) | 2026-11-29 |
+| `mdurl` | Required by `markdown-it-py` (Colab only) | `MIT License` | ✅ | https://pypi.org/project/mdurl/ | 0.1.2 (T23b) | 2026-11-29 |
+| `mpmath` | Required by `sympy` (Colab only) | `BSD` | ✅ | https://pypi.org/project/mpmath/ | 1.3.0 (T23b) | 2026-11-29 |
+| `networkx` | Required by `torch` (Colab only) | `BSD-3-Clause` | ✅ | https://pypi.org/project/networkx/ | 3.7 (T23b) | 2026-11-29 |
+| `nvidia-cublas` | Required by `cuda-toolkit` (Colab only) | `LicenseRef-NVIDIA-Proprietary`; the wheel's `License.txt` is NVIDIA's End User License Agreement, with the CUDA Toolkit supplement | ✅ the wheel's licence file grants install and use; Colab GPU runtime only, never redistributed or shipped | https://pypi.org/project/nvidia-cublas/ | 13.4.1.3 (T23b) | 2026-11-29 |
+| `nvidia-cuda-cccl` | Required by `nvidia-nvshmem-cu13` (Colab only) | `LicenseRef-NVIDIA-Proprietary`; the wheel's `License.txt` is NVIDIA's End User License Agreement, with the CUDA Toolkit supplement | ✅ the wheel's licence file grants install and use; Colab GPU runtime only, never redistributed or shipped | https://pypi.org/project/nvidia-cuda-cccl/ | 13.0.85 (T23b) | 2026-11-29 |
+| `nvidia-cuda-cupti` | Required by `cuda-toolkit` (Colab only) | `LicenseRef-NVIDIA-Proprietary`; the wheel's `License.txt` is NVIDIA's End User License Agreement, with the CUDA Toolkit supplement | ✅ the wheel's licence file grants install and use; Colab GPU runtime only, never redistributed or shipped | https://pypi.org/project/nvidia-cuda-cupti/ | 13.2.86 (T23b) | 2026-11-29 |
+| `nvidia-cuda-nvrtc` | Required by `cuda-toolkit` (Colab only) | `LicenseRef-NVIDIA-Proprietary`; the wheel's `License.txt` is NVIDIA's End User License Agreement, with the CUDA Toolkit supplement | ✅ the wheel's licence file grants install and use; Colab GPU runtime only, never redistributed or shipped | https://pypi.org/project/nvidia-cuda-nvrtc/ | 13.2.86 (T23b) | 2026-11-29 |
+| `nvidia-cuda-runtime` | Required by `cuda-toolkit` (Colab only) | `LicenseRef-NVIDIA-Proprietary`; the wheel's `License.txt` is NVIDIA's End User License Agreement, with the CUDA Toolkit supplement | ✅ the wheel's licence file grants install and use; Colab GPU runtime only, never redistributed or shipped | https://pypi.org/project/nvidia-cuda-runtime/ | 13.2.86 (T23b) | 2026-11-29 |
+| `nvidia-cudnn-cu13` | Required by `torch` (Colab only) | `LicenseRef-NVIDIA-Proprietary`; the wheel's `License.txt` is the License Agreement for NVIDIA Software Development Kits | ✅ the wheel's licence file grants install and use; Colab GPU runtime only, never redistributed or shipped | https://pypi.org/project/nvidia-cudnn-cu13/ | 9.26.0.51 (T23b) | 2026-11-29 |
+| `nvidia-cufft` | Required by `cuda-toolkit` (Colab only) | `LicenseRef-NVIDIA-Proprietary`; the wheel's `License.txt` is NVIDIA's End User License Agreement, with the CUDA Toolkit supplement | ✅ the wheel's licence file grants install and use; Colab GPU runtime only, never redistributed or shipped | https://pypi.org/project/nvidia-cufft/ | 12.2.0.57 (T23b) | 2026-11-29 |
+| `nvidia-cufile` | Required by `cuda-toolkit` (Colab only) | `LicenseRef-NVIDIA-Proprietary`; the wheel's `License.txt` is NVIDIA's End User License Agreement, with the CUDA Toolkit supplement | ✅ the wheel's licence file grants install and use; Colab GPU runtime only, never redistributed or shipped | https://pypi.org/project/nvidia-cufile/ | 1.17.1.22 (T23b) | 2026-11-29 |
+| `nvidia-cusolver` | Required by `cuda-toolkit` (Colab only) | `LicenseRef-NVIDIA-Proprietary`; the wheel's `License.txt` is NVIDIA's End User License Agreement, with the CUDA Toolkit supplement | ✅ the wheel's licence file grants install and use; Colab GPU runtime only, never redistributed or shipped | https://pypi.org/project/nvidia-cusolver/ | 12.2.0.11 (T23b) | 2026-11-29 |
+| `nvidia-cusparse` | Required by `cuda-toolkit` (Colab only) | `LicenseRef-NVIDIA-Proprietary`; the wheel's `License.txt` is NVIDIA's End User License Agreement, with the CUDA Toolkit supplement | ✅ the wheel's licence file grants install and use; Colab GPU runtime only, never redistributed or shipped | https://pypi.org/project/nvidia-cusparse/ | 12.7.10.12 (T23b) | 2026-11-29 |
+| `nvidia-cusparselt-cu13` | Required by `torch` (Colab only) | `NVIDIA Proprietary Software`; the wheel's `nvidia/cusparselt/LICENSE.txt` is the License Agreement for NVIDIA Software Development Kits | ✅ the wheel's licence file grants install and use; Colab GPU runtime only, never redistributed or shipped | https://pypi.org/project/nvidia-cusparselt-cu13/ | 0.8.1 (T23b) | 2026-11-29 |
+| `nvidia-nccl-cu13` | Required by `torch` (Colab only) | `LicenseRef-NVIDIA-Proprietary`; the wheel's `License.txt` is the BSD-3-Clause text | ✅ the wheel's licence file grants install and use; Colab GPU runtime only, never redistributed or shipped | https://pypi.org/project/nvidia-nccl-cu13/ | 2.30.7 (T23b) | 2026-11-29 |
+| `nvidia-nvjitlink` | Required by `cuda-toolkit` (Colab only) | `LicenseRef-NVIDIA-Proprietary`; the wheel's `License.txt` is NVIDIA's End User License Agreement, with the CUDA Toolkit supplement | ✅ the wheel's licence file grants install and use; Colab GPU runtime only, never redistributed or shipped | https://pypi.org/project/nvidia-nvjitlink/ | 13.4.92 (T23b) | 2026-11-29 |
+| `nvidia-nvshmem-cu13` | Required by `torch` (Colab only) | `LicenseRef-NVIDIA-Proprietary`; the wheel's `License.txt` is NVIDIA's End User License Agreement, with the CUDA Toolkit supplement | ✅ the wheel's licence file grants install and use; Colab GPU runtime only, never redistributed or shipped | https://pypi.org/project/nvidia-nvshmem-cu13/ | 3.7.2 (T23b) | 2026-11-29 |
+| `nvidia-nvtx` | Required by `cuda-toolkit` (Colab only) | `LicenseRef-NVIDIA-Proprietary`; the wheel's `License.txt` is the Apache-2.0 text | ✅ the wheel's licence file grants install and use; Colab GPU runtime only, never redistributed or shipped | https://pypi.org/project/nvidia-nvtx/ | 13.2.86 (T23b) | 2026-11-29 |
+| `packaging` | Required by `onnxruntime` (Colab) and by `pytest` (tests) | `Apache-2.0 OR BSD-2-Clause` | ✅ | https://pypi.org/project/packaging/ | 26.3 (T23b); 26.4 (local `.venv`) | 2026-11-29 |
+| `pip` | Installer that the Quick start, CI and the Colab scripts call | `MIT` | ✅ | https://pypi.org/project/pip/ | 26.2.2 (T23b); 24.0 (local `.venv`) | 2026-11-29 |
+| `pluggy` | Required by `pytest` (tests) | `MIT` | ✅ | https://pypi.org/project/pluggy/ | 1.7.0 (local `.venv`) | 2026-11-29 |
+| `pygments` | Required by `rich` (Colab) and by `pytest` (tests) | `BSD-2-Clause` | ✅ | https://pypi.org/project/pygments/ | 2.21.0 (T23b); 2.21.0 (local `.venv`) | 2026-11-29 |
+| `pyyaml` | Required by `ctranslate2` (Colab only) | `MIT` | ✅ | https://pypi.org/project/pyyaml/ | 6.0.3 (T23b) | 2026-11-29 |
+| `regex` | Required by `transformers` (Colab only) | `Apache-2.0 AND CNRI-Python` | ✅ | https://pypi.org/project/regex/ | 2025.11.3 (T23b) | 2026-11-29 |
+| `rich` | Required by `typer` (Colab only) | `MIT` | ✅ | https://pypi.org/project/rich/ | 13.9.4 (T23b) | 2026-11-29 |
+| `shellingham` | Required by `typer` (Colab only) | `ISC License` | ✅ | https://pypi.org/project/shellingham/ | 1.5.4 (T23b) | 2026-11-29 |
+| `sherpa-onnx-core` | Required by `sherpa-onnx` (Colab only) | `Apache-2.0` | ✅ | https://pypi.org/project/sherpa-onnx-core/ | 2.0.3 (T23b) | 2026-11-29 |
+| `sympy` | Required by `torch` (Colab only) | `BSD` | ✅ | https://pypi.org/project/sympy/ | 1.14.0 (T23b) | 2026-11-29 |
+| `tqdm` | Required by `faster-whisper` (Colab only) | `MPL-2.0 AND MIT` | ⚠️ weak copyleft (MPL-2.0, file by file); used unmodified on Colab only, never shipped | https://pypi.org/project/tqdm/ | 4.67.3 (T23b) | 2026-11-29 |
+| `triton` | Required by `torch` (Colab only) | `MIT` | ✅ | https://pypi.org/project/triton/ | 3.9.0 (T23b) | 2026-11-29 |
+| `typer` | Required by `transformers` (Colab only) | `MIT` | ✅ | https://pypi.org/project/typer/ | 0.27.3 (T23b) | 2026-11-29 |
+| `typing-extensions` | Required by `torch` (Colab only) | `PSF-2.0` | ✅ | https://pypi.org/project/typing-extensions/ | 4.16.0 (T23b) | 2026-11-29 |
+```
+
+**T4.** After the `Xcode and the Apple SDKs` row of *Host tools for the phone measurement*, and before the blank line that comes before `## Notes`, insert a blank line, then:
+
+```markdown
+## CI actions
+
+These run on the CI host for `.github/workflows/tests.yml`. They are not
+dependencies of the package and are not shipped in this repository.
+
+| What | Used for | Licence | Commercial use | Source link | Exact version or revision | Date checked |
+|---|---|---|---|---|---|---|
+| `actions/checkout` | Checks out the repository in `.github/workflows/tests.yml` | MIT | ✅ | https://github.com/actions/checkout | `v7`, the moving tag the workflow names; not pinned to a commit | 2026-11-29 |
+| `actions/setup-python` | Installs CPython 3.11 and 3.13 in `.github/workflows/tests.yml` | MIT | ✅ | https://github.com/actions/setup-python | `v7`, the moving tag the workflow names; not pinned to a commit | 2026-11-29 |
+```
+
+**T5.** In *Notes*, insert this bullet before the bullet that starts with `- **Kokoro on the phone.**`:
+
+```markdown
+- **Colab-only licences.** The NVIDIA rows of *Installed dependencies* are
+  proprietary: each wheel's licence file grants install and use, and the PyPI
+  `torch` wheel installs them only on the Colab GPU runtime. Nothing here
+  redistributes them, and a phone app would not carry them. `certifi` is
+  MPL-2.0 and `tqdm` is MPL-2.0 and MIT, both used unmodified on Colab.
+```
+
+**File 3, `README.md`.** The line numbers are those of `README.md` at `a91521e`. Apply the edits from the bottom up, so each number still points at its line. Each edit replaces the whole of its lines with the block given; an empty block deletes them. After the edits, the sha256 must be `2e1f37a367e5a8fef3e3f53eea99dbfc8e7a49ae1d5545a6c3752f1ec1bf2436`.
+
+**Lines 177–190.** Delete them.
+
+**Line 171.** Replace with:
+
+````markdown
+- The audio session rules of each mobile system (always-on listening, sharing the mic with the app's own recorder).
+````
+
+**Lines 158–161.** Replace with:
+
+````markdown
+- **The phones.** No phone measured any speech to text model or voice, so every
+  phone row is `not run`. [PHONE_PROTOCOL.md](docs/PHONE_PROTOCOL.md) is the
+  procedure the owner follows; it gives `parakeet-v3-int8` and
+  `whisper-small-int8` a path on one of the two mobile systems, and
+  `whisper-small-ct2` and the four voices none in round 1 (§3.3 there).
+````
+
+**Lines 124–149.** Replace with:
+
+````markdown
+The reference loop runs end to end with `--backends stub`: no model, no
+download and no audio of a person. The block writes a 1 s synthetic tone as the
+input wav, because the stub voice activity gate stops a silent turn, and beside
+it the `.txt` transcript that the stub speech to text reads. The loopback fake
+answers the text server. The block runs in a subshell, so its exit status is
+the CLI's, and its trap stops the fake on every exit:
+
+```bash
+(
+  mkdir -p out/quickstart
+  rm -f out/quickstart/server-url out/quickstart/reply.wav
+  .venv/bin/python -c '
+import math, struct, wave
+with wave.open("out/quickstart/in.wav", "wb") as w:
+    w.setnchannels(1)
+    w.setsampwidth(2)
+    w.setframerate(16000)
+    w.writeframes(b"".join(
+        struct.pack("<h", int(8000 * math.sin(2 * math.pi * 440 * n / 16000)))
+        for n in range(16000)))
+'
+  echo "coloca um timer de cinco minutos" > out/quickstart/in.txt
+  .venv/bin/python tests/fake_llm.py --seconds 120 --ready-file out/quickstart/server-url &
+  fake_pid=$!
+  trap 'kill "$fake_pid" 2>/dev/null; wait "$fake_pid" 2>/dev/null' EXIT
+  tries=0
+  while [ ! -s out/quickstart/server-url ]; do
+    tries=$((tries + 1))
+    if [ "$tries" -gt 300 ]; then
+      echo "the fake text server did not start" >&2
+      exit 1
+    fi
+    sleep 0.1
+  done
+  .venv/bin/python -m hybrid_voice_kit.pipeline \
+    --in out/quickstart/in.wav --out out/quickstart/reply.wav \
+    --server-url "$(cat out/quickstart/server-url)" --server-model modelo-de-teste \
+    --backends stub
+)
+```
+````
+
+**Lines 114–115.** Replace with:
+
+````markdown
+Python 3.11 or newer, as [pyproject.toml](pyproject.toml) requires. The default
+install is light: `numpy`, plus `pytest` and `ruff` for development, and the
+packages that `pytest` requires ([THIRD_PARTY.md](THIRD_PARTY.md)).
+````
+
+**Line 86.** Replace with:
+
+````markdown
+| **M5** An event API shaped like a realtime speech API | not started, out of round 1 | [M5 scope](docs/PLAN.md#m5-scope) |
+````
+
+**Line 82.** Replace with:
+
+````markdown
+| **M1** Publish the pt-BR wake word trainer, in its own repository | done, outside this repository: published under Apache-2.0; it trained on synthetic voices and records no phone run | [M1 record](docs/PLAN.md#m1-record) |
+````
+
+**Line 74.** Replace with:
+
+````markdown
+| Mobile runtime | the Apache-2.0 runtime that runs `parakeet-v3-int8` and `whisper-small-int8` | the phone protocol builds it; no phone run in round 1 |
+````
+
+**Line 71.** Replace with:
+
+````markdown
+| Text to speech | four voices of two engines: two Apache-2.0 voices, and two MIT voices, one of them fine-tuned from a CC BY 4.0 voice | both engines phonemize through GPL code, and one engine's runtime is GPL: measurement runs only, never shipped |
+````
+
+**Lines 68–69.** Replace with:
+
+````markdown
+| Voice activity | an MIT model | runs on an MIT inference runtime |
+| Speech to text | three candidates: two int8 exports, and one FP16 build that runs with int8 compute | two runtimes; the exact ids and their WER are in [BENCHMARKS.md](docs/BENCHMARKS.md) |
+````
+
+**Lines 54–58.** Replace with:
+
+````markdown
+- **Mobile first.** The voice side is meant to run on the phone. Round 1 measured it on a Colab CPU, and every phone run is `not run`.
+- **Python first.** Training, the reference pipeline, its text-server client and every benchmark are Python. A phone layer is meant to stay thin: run exported models and match the Python reference in tests. Round 1 has no phone layer.
+- **Portuguese first.** Speech to text and the voices are measured in Brazilian Portuguese, on FLEURS `pt_br`; the decision dataset and the M1 wake word trainer are Brazilian Portuguese too.
+- **Cost by design.** The design keeps the audio on the device and sends only text to the server. A turn the decision model keeps never reaches the server: in the M4 run, the known-intent turn took the `local` route in 5 of 5 repetitions ([BENCHMARKS.md §6](docs/BENCHMARKS.md#6-pipeline-m4)).
+- **Honest numbers.** Every number comes from the committed result JSON of its run, with its command, date and machine, and each results page states its limits ([BENCHMARKS.md §7](docs/BENCHMARKS.md#7-limits), [DECISION_MODEL.md §7](docs/DECISION_MODEL.md#7-limits)).
+````
+
+**Line 50.** Replace with:
+
+````markdown
+The decision model is a small model with a decision head that returns calibrated probabilities over typed options instead of free text. Round 1 trains a linear head on a frozen 0.5B open backbone ([DECISION_MODEL.md](docs/DECISION_MODEL.md)); a version small enough to run on a phone, for app intents, is the goal.
+````
+
+**Line 47.** Replace with:
+
+````markdown
+5. **Text LLM on the server** (the "back-end brain"): any model behind a chat-completions API. It only sees text, so it is much cheaper than audio.
+````
+
+**Line 22.** Replace with:
+
+````markdown
+M1, a separate pt-BR wake word trainer published in its own repository, trained a wake word on synthetic voices and checked its export for mobile runtimes on a Colab CPU; it records no phone run ([M1 record](docs/PLAN.md#m1-record)). This project extends the idea to the whole conversation loop.
+````
+
+**Line 17.** Replace with:
+
+````markdown
+A cheaper pattern keeps the audio on the device:
+````
+
+**Line 15.** Replace with:
+
+````markdown
+A hosted realtime voice API that bills audio in both directions charges for every second people talk. For an assistant that is always one word away, inside a normal app, that cost grows with every minute of use.
+````
+
+**Line 11.** Replace with:
+
+````markdown
+The design: the phone does the listening and the speaking, and the server only gets text. A small decision model on the phone picks what it can answer alone and what needs the big model on the server. Round 1 builds and measures that loop in Python, on a Colab machine; no phone has run it yet.
+````
+
+**Lines 3–7.** Replace with:
+
+````markdown
+> **Status: round 1, in progress.** M2 was measured on Colab and is `partial`,
+> because the phones are `not run`; M3 v0 is `done`; M4 is `partial`, because
+> the Python loop ran on Colab and the mobile app is out of round 1; M5 is
+> `not started`. The states, the numbers and their sources are under
+> [Milestones](#milestones) and [Measured so far](#measured-so-far).
+````
+
+After file 3, run the new Quick start block from the repo root. It must give rc 0, a `route=local` line and `out/quickstart/reply.wav`. Then replace `--in out/quickstart/in.wav` with `--in out/quickstart/missing.wav` in a copy of the block and run that. It must give rc 2. Afterwards, as a separate command, `ps -eo pid,comm,args | awk '$2 ~ /^python/ && /fake_llm\.py/'` must print nothing, and `git status --porcelain` must list `README.md` only: the block writes under the ignored `out/`. The planner's runs on 2026-11-29 and 2026-11-30 gave: rc 0, `INFO route=local total_ms=1.271` and a reply of 26,924 B; rc 2 for the missing input; no fake left; and no file of the block in `git status`. A silent input gives `route=stopped` and no reply, which is why the block writes a tone.
+
+**File 4, `tests/test_third_party.py`.** Replace the whole file with this content. Its sha256 must be `68b4e3ca0dee4ae02ef8d9af76a641ab6c2873aa915ac45292469fc5953ad288`.
+
+```python
+"""The licence table covers every source inside the T24 boundary (B5).
+
+The boundary is "Round 3 of T24" in ``docs/PLAN.md``. The table is the one
+committed in ``THIRD_PARTY.md``, and the installed set is the committed manifest
+``benchmarks/results/installed.json``. A requirement, a backend id, a pinned
+download, a CI action or an installed distribution with no row, a row whose
+version or declared licence differs from the manifest, or a loosened GPL
+restriction turns one of these tests red. Names are compared exactly.
+"""
+
+import json
+import re
+import tomllib
+from pathlib import Path
+
+from hybrid_voice_kit.bench import fleurs, stt, tts
+from hybrid_voice_kit.decision import train
+
+ROOT = Path(__file__).resolve().parents[1]
+THIRD_PARTY = ROOT / "THIRD_PARTY.md"
+PYPROJECT = ROOT / "pyproject.toml"
+RESULTS = ROOT / "benchmarks" / "results"
+MANIFEST = RESULTS / "installed.json"
+COLAB = ROOT / "colab"
+WORKFLOWS = ROOT / ".github" / "workflows"
+
+BACKEND_IDS = "Backend ids"
+MODELS = "Models, voices and datasets"
+RUNTIMES = "Runtimes and phonemizers"
+INSTALLED = "Installed dependencies"
+CI = "CI actions"
+DISTRIBUTION_SECTIONS = (MODELS, RUNTIMES, INSTALLED)
+
+ALIASES = {
+    "av": "PyAV",
+    "onnxruntime": "ONNX Runtime",
+    "silero-vad": "Silero VAD",
+    "torch": "PyTorch",
+}
+"""Distributions whose row is named after the project, not the distribution."""
+
+UNRECORDED_EXTRAS = ("wake",)
+"""Extras that no recorded run installed (D2); only their direct requirements count."""
+
+RECORDS = ("local-dev", "t23b")
+
+GPL_ROWS = ("piper-tts", "espeak-ng", "phonemizer", "espeakng-loader")
+"""The rows whose licence is copyleft (owner, 2026-11-28)."""
+
+GPL_RESTRICTION = (
+    "measurement runs only (the T09 benchmark and the T23 measurement), never shipped"
+)
+
+
+def _distribution(name):
+    """Return the PEP 503 normal form of a distribution name."""
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
+def _sections():
+    """Return the Markdown tables of ``THIRD_PARTY.md`` as ``{heading: rows}``."""
+    sections = {}
+    heading = None
+    for line in THIRD_PARTY.read_text(encoding="utf-8").splitlines():
+        if line.startswith("## "):
+            heading = line[3:].strip()
+            sections[heading] = []
+        elif heading is not None and line.startswith("|"):
+            sections[heading].append(
+                [cell.strip() for cell in line.strip().strip("|").split("|")]
+            )
+    return sections
+
+
+def _rows(sections, heading):
+    """Return the data rows of one section, without its header and separator."""
+    rows = sections.get(heading, [])
+    return [row for row in rows[2:] if any(cell.strip("-: ") for cell in row)]
+
+
+def _key(row):
+    """Return the first cell of a row without its backticks."""
+    return row[0].strip("`")
+
+
+def _distribution_rows():
+    """Return ``{key: row}`` over the sections whose rows are distributions."""
+    sections = _sections()
+    return {
+        _key(row): row for heading in DISTRIBUTION_SECTIONS for row in _rows(sections, heading)
+    }
+
+
+def _row_for(name, rows):
+    """Return the row of a distribution, or ``None`` when it has none."""
+    alias = ALIASES.get(_distribution(name))
+    if alias is not None:
+        return rows.get(alias)
+    matches = [row for key, row in rows.items() if _distribution(key) == _distribution(name)]
+    return matches[0] if matches else None
+
+
+def _package_name(requirement):
+    """Return the distribution name of a PEP 508 requirement string."""
+    return re.split(r"[<>=!~;\[\s]", requirement, maxsplit=1)[0]
+
+
+def _pin(requirement):
+    """Return the version of an ``name==version`` requirement, or ``None``."""
+    match = re.fullmatch(r"[A-Za-z0-9._-]+==([0-9][0-9.]*)", requirement.strip())
+    return match.group(1) if match else None
+
+
+def _requirements(*, recorded_only=False):
+    """Return every requirement of ``pyproject.toml``, the build ones included."""
+    data = tomllib.loads(PYPROJECT.read_text(encoding="utf-8"))
+    names = list(data["build-system"]["requires"])
+    names.extend(data["project"]["dependencies"])
+    for extra, requirements in data["project"]["optional-dependencies"].items():
+        if not (recorded_only and extra in UNRECORDED_EXTRAS):
+            names.extend(requirements)
+    return names
+
+
+def _manifest():
+    """Return the distributions of the committed manifest."""
+    return json.loads(MANIFEST.read_text(encoding="utf-8"))["distributions"]
+
+
+def _versions(cell):
+    """Return every dotted version written in a cell, each as a whole token."""
+    return re.findall(r"\d+(?:\.\d+)+", cell)
+
+
+def _holds(cell, text):
+    """Return whether ``text`` is in ``cell`` and not part of a longer token."""
+    return re.search(r"(?<![\w-])" + re.escape(text) + r"(?![\w-])", cell) is not None
+
+
+def _backend_ids():
+    """Return every backend id of the registries."""
+    return sorted({*stt.BACKENDS, *tts.VOICES, *train.BACKBONES})
+
+
+def _pinned_downloads():
+    """Return the ``(repo, revision or tag)`` pairs that the scripts and registries pin."""
+    pins = {(fleurs.DATASET_REPO, fleurs.DATASET_REVISION)}
+    pins.update((b["model_id"], b["revision"]) for b in train.BACKBONES.values())
+    for script in sorted(COLAB.glob("*.sh")):
+        text = script.read_text(encoding="utf-8")
+        repos = dict(re.findall(r'^([A-Z0-9_]+)_REPO="([^"]+)"$', text, re.MULTILINE))
+        revisions = dict(re.findall(r'^([A-Z0-9_]+)_REV="([0-9a-f]{40})"$', text, re.MULTILINE))
+        assert repos.keys() == revisions.keys(), script.name
+        pins.update((repos[name], revisions[name]) for name in repos)
+        releases = re.findall(r'^KOKORO_RELEASE="([^"]+)"$', text, re.MULTILINE)
+        sources = set(re.findall(r"https://github\.com/([^/]+/[^/]+)/releases/download/", text))
+        pins.update((source, tag) for source in sources for tag in releases)
+    return sorted(pins)
+
+
+def test_every_pyproject_requirement_has_a_row():
+    rows = _distribution_rows()
+    missing = [
+        _package_name(requirement)
+        for requirement in _requirements()
+        if _row_for(_package_name(requirement), rows) is None
+    ]
+    assert missing == []
+
+
+def test_every_backend_id_has_a_row():
+    keys = {_key(row) for row in _rows(_sections(), BACKEND_IDS)}
+    missing = [backend_id for backend_id in _backend_ids() if backend_id not in keys]
+    assert missing == []
+
+
+def test_openwakeword_and_tflite_are_runtimes():
+    sections = _sections()
+    runtime_keys = {_key(row) for row in _rows(sections, RUNTIMES)}
+    model_keys = {_key(row) for row in _rows(sections, MODELS)}
+    for name in ("openWakeWord", "TFLite Runtime"):
+        assert name in runtime_keys
+        assert name not in model_keys
+
+
+def test_onnx_runtime_names_every_user():
+    rows = {_key(row): row for row in _rows(_sections(), RUNTIMES)}
+    used_for = rows["ONNX Runtime"][1]
+    for user in (
+        "sherpa-onnx",
+        "parakeet-v3-int8",
+        "whisper-small-int8",
+        "kokoro-onnx",
+        "Piper",
+        "Silero VAD",
+        "openWakeWord",
+    ):
+        assert user in used_for
+    assert "`wake` extra" in used_for
+
+
+def test_gpl_rows_serve_the_measurement_only():
+    rows = {_key(row): row for row in _rows(_sections(), RUNTIMES)}
+    for name in GPL_ROWS:
+        commercial = rows[name][3]
+        assert commercial.startswith("⚠️ copyleft")
+        assert commercial.endswith(GPL_RESTRICTION)
+
+
+def test_the_manifest_is_well_formed():
+    entries = _manifest()
+    assert entries == sorted(entries, key=lambda entry: (entry["name"], entry["record"]))
+    assert len({(entry["name"], entry["record"]) for entry in entries}) == len(entries)
+    for entry in entries:
+        assert entry["name"] == _distribution(entry["name"])
+        assert re.fullmatch(r"\d+(?:\.\d+)+", entry["version"])
+        assert entry["record"] in RECORDS
+
+
+def test_the_manifest_holds_every_recorded_requirement():
+    recorded = {(entry["name"], entry["version"]) for entry in _manifest()}
+    names = {name for name, _version in recorded}
+    problems = []
+    for requirement in _requirements(recorded_only=True):
+        name = _distribution(_package_name(requirement))
+        pin = _pin(requirement)
+        if name not in names:
+            problems.append(f"{name}: not in the manifest")
+        elif pin is not None and (name, pin) not in recorded:
+            problems.append(f"{name}: the pin {pin} is not the recorded version")
+    assert problems == []
+
+
+def test_every_installed_distribution_has_its_row_version_and_licence():
+    rows = _distribution_rows()
+    problems = []
+    for entry in _manifest():
+        row = _row_for(entry["name"], rows)
+        if row is None:
+            problems.append(f"{entry['name']}: no row")
+            continue
+        if entry["version"] not in _versions(row[5]):
+            problems.append(f"{entry['name']}: {entry['version']} not in {row[5]!r}")
+        if entry["declared"] is not None and not _holds(row[2], entry["declared"]):
+            problems.append(f"{entry['name']}: {entry['declared']!r} not in {row[2]!r}")
+    assert problems == []
+
+
+def test_every_run_record_package_is_in_the_manifest():
+    recorded = {(entry["name"], entry["version"]) for entry in _manifest()}
+    missing = []
+    for path in sorted(RESULTS.glob("*.json")):
+        if path == MANIFEST:
+            continue
+        data = json.loads(path.read_text(encoding="utf-8"))
+        for record in (data.get("run"), data.get("score_run")):
+            for name, version in ((record or {}).get("packages") or {}).items():
+                if (_distribution(name), version) not in recorded:
+                    missing.append(f"{path.name}: {name}=={version}")
+    assert missing == []
+
+
+def test_every_pinned_download_has_a_model_row():
+    rows = _rows(_sections(), MODELS)
+    missing = [
+        f"{repo}@{revision}"
+        for repo, revision in _pinned_downloads()
+        if not any(repo in row[4] and revision in row[5] for row in rows)
+    ]
+    assert missing == []
+
+
+def test_every_ci_action_has_a_row():
+    rows = {_key(row): row for row in _rows(_sections(), CI)}
+    missing = []
+    for workflow in sorted(WORKFLOWS.glob("*.yml")):
+        text = workflow.read_text(encoding="utf-8")
+        for action, ref in re.findall(r"^\s*-?\s*uses:\s*([\w.-]+/[\w.-]+)@(\S+)\s*$", text, re.MULTILINE):
+            row = rows.get(action)
+            if row is None or f"`{ref}`" not in row[5]:
+                missing.append(f"{action}@{ref}")
+    assert missing == []
+```
+
+**File 5, `docs/PLAN.md`.**
+
+**P1.** At the top of the file, in *Definition of done*, after the line `- **B6. Leak sweep.** Leak sweep done by the Reviewer.` and its blank line, and before `## Gates`, insert:
+
+```markdown
+## Milestones outside round 1
+
+### M1 record
+
+- **What M1 is.** The idea document of `0605551` defines M1 as publishing the pt-BR wake word trainer in its own repository, under Apache 2.0, in Python. This repository does not name or link that one (AGENTS.md).
+- **Published.** `gh api` on 2026-11-29 showed that repository public, with the Apache-2.0 licence.
+- **What ran**, as its public README records it, read through `gh api` on 2026-11-29 at commit `51a9cc3c9371a6b4464590b4d8e436b7f12a1869`, the last commit that changed that file: one example word ran end to end on a Colab GPU runtime on 2026-11-28 (synthetic utterances of the word, the training of a small detection head, and an evaluation on synthetic voices that the training never saw), and the export for mobile runtimes was checked against the reference models on the CPU of that runtime.
+- **Not run**, by the same README: a measurement with real people. It records no run on a phone.
+- So the README calls M1 `done` as a published trainer that ran on synthetic voices, and makes no phone claim for it.
+
+### M5 scope
+
+- M5 is an event API shaped like a realtime speech API, from the idea document of `0605551`. It is out of round 1 (the top of this plan) and `not started`.
+```
+
+**P2.** In the T24 Status, at the start of its first line (not the quote here), replace `` - **Status:** done, in commits `57e98b4` (the `THIRD_PARTY.md` audit), `` with `` - **Status:** reopened for round 3 ("Round 3 of T24"). Rounds 1 and 2 were done, in commits `57e98b4` (the `THIRD_PARTY.md` audit), ``.
+**P3.** In the T24 Acceptance list (not the quotes here):
+- delete the sentence `` The only other numbers are the Python version of `pyproject.toml`, the wav format and the `--seconds` timeout of the Quick start, none of them a measurement. ``, with the space before it, from the second box. The README holds other numbers that are not measurements (`0.5B`, the 300 tries and the 0.1 s wait), and the box now only states that each metric can be traced;
+- in the third box, replace `` ; `tests/test_third_party.py` pins the exact first-column keys of the `pyproject.toml` requirements (the `[build-system]` ones included) and the backend ids. `` with `` . Round 3 replaces this boundary with R3-1 of "Round 3 of T24". ``. The removed claim was false at `a91521e`: the test compared normalised keys.
+**P4.** At the end of the T24 Status bullets, add a bullet `**Round 3.**` that records:
+- the four SHAs, the date and the machine;
+- the red count of commit 2 and the green count of commit 2;
+- the count of each mutation of R3-6;
+- the whole suite, ruff and `bash -n`;
+- the two Quick start runs above;
+- `not run`: every model, the CI versions (O6) and the phone runs.
+
+Then tick the boxes of R3-7 that hold. A box that does not hold stays `[ ]`, and the implementer returns it as a BLOQUEIO.
+
+#### R3-5. The findings of round 2, as edits
+
+1. **The missing installed sources** (`sherpa-onnx-core`, `flatbuffers`, `hf-xet`, `iniconfig`, `packaging`, `pluggy`, `pygments`). These land in file 1 (the manifest), in file 2 T3 (their rows and the 47 other rows of the closure) and in file 4 (I2). The coverage box is reopened as R3-7 box 1. The run recorded `sherpa-onnx-core` 2.0.3, `flatbuffers` 25.12.19, `hf-xet` 1.8.0 and `packaging` 26.3 (T23b), and `iniconfig` 2.3.1, `packaging` 26.4, `pluggy` 1.7.0 and `pygments` 2.21.0 (local `.venv`).
+2. **The `torch` licence.** This is file 2 T2, the `PyTorch` Licence cell: the project's `LICENSE` and the full expression of the wheel. The wheel `torch-2.15.0-cp313-cp313-manylinux_2_28_x86_64.whl` is the one the T23b log downloaded. Its `METADATA` declares `Apache-2.0 AND Apache-2.0 WITH LLVM-exception AND BSD-2-Clause AND BSD-3-Clause AND BSL-1.0 AND ISC AND MIT AND Zlib`, and its `dist-info/licenses/LICENSE` is the BSD-3-Clause text, clause 3 included.
+3. **The names and the mobile claim.** In file 3, lines 15, 17, 47, 50, 54, 55, 158–161 and 171 lose their names, under R3-2. Lines 11 and 54–58 state the phone as the goal and give the round-1 state. Lines 177–190 are cut (R3-D4).
+4. **The trainer.** File 3, lines 22 and 82, and file 5 P1, the M1 record. The facts are from `gh api` on 2026-11-29: the repository is public and Apache-2.0, and its README, at `51a9cc3c9371a6b4464590b4d8e436b7f12a1869`, records training on synthetic voices and a check of the export on the CPU of a Colab runtime. It records no phone run.
+5. **The int8 builds and the GPL voices.** File 3, lines 69 and 71.
+   - Two of the candidates are int8 exports (`encoder.int8.onnx` and the `-int8` repos). The third is stored in FP16, as its card at the pinned revision says, and it is loaded with `compute_type="int8"` (`src/hybrid_voice_kit/bench/stt.py:97`).
+   - The four voices are Apache-2.0 and MIT (`THIRD_PARTY.md`, the Kokoro and Piper voice rows). The GPL parts are the phonemizer stack and the Piper runtime (the four GPL rows).
+6. **The two tests that let regressions pass.** File 4.
+   - `test_every_backend_id_has_a_row` compares the id with the first cell, without backticks and with its hyphens.
+   - `test_gpl_rows_serve_the_measurement_only` requires that each GPL cell start with `⚠️ copyleft` and end with `GPL_RESTRICTION`, the full affirmative restriction.
+   - Mutations M2 and M3 of R3-6 turn them red.
+7. **The Quick start.** File 3, lines 124–149: a subshell, a trap that kills and reaps the fake without masking the CLI's status, and an audible synthetic input under `out/quickstart/`.
+8. **The terms of the FLEURS texts in the result JSONs.** No change. The matches are words of the public FLEURS texts and of the hypotheses scored against them, inside committed result JSONs, which principle 1 copies unchanged. T25 reports them as benchmark text, not as leaks.
+
+- **The evidence note of the review** (the "only other numbers" sentence). File 5 P3.
+
+#### R3-6. Mutations
+
+The planner ran each one on the scratch copy with every edit of R3-4, then restored it. The implementer repeats them on the tree of commit 2 and records the counts in P4. Each is applied to `THIRD_PARTY.md` or to the manifest, then `.venv/bin/python -m pytest -q tests/test_third_party.py` runs.
+
+| # | Mutation | Result |
+|---|---|---|
+| M1 | delete the `sherpa-onnx-core` row | 1 failed, 10 passed |
+| M2 | the `whisper-small-ct2` backend id written `whispersmallct2` | 1 failed, 10 passed |
+| M3 | `measurement runs only` → `used outside measurement runs` in the `piper-tts` row | 1 failed, 10 passed |
+| M4 | the `PyTorch` Licence cell back to `BSD-3-Clause` | 1 failed, 10 passed |
+| M5 | `2.4.6 (T23b); ` removed from the `numpy` row | 1 failed, 10 passed |
+| M6 | the `nvidia-cusparselt-cu13` version cell `10.8.1 (T23b)` | 1 failed, 10 passed |
+| M7 | the `sherpa-onnx` entry removed from the manifest | 2 failed, 9 passed |
+| M8 | the Piper revision changed in both Piper voice rows | 1 failed, 10 passed |
+| M9 | delete the `actions/setup-python` row | 1 failed, 10 passed |
+| M10 | the `mpmath` Licence cell `` `BSD-3-Clause` `` instead of `` `BSD` `` | 1 failed, 10 passed |
+| M11 | the `torch` version of the manifest `2.14.1` | 3 failed, 8 passed |
+| M12 | delete the `Qwen2.5-0.5B-Instruct weights` row | 1 failed, 10 passed |
+
+The Piper revision changed in one Piper row only stays green, by design: the other row still pins the same repository at the same revision.
+
+#### R3-7. Acceptance of round 3
+
+- [ ] The manifest is file 1, byte for byte, and every distribution in it has a row with each observed version and its declared licence (I2). `THIRD_PARTY.md` has the sha256 of file 2.
+- [ ] I1, I3, I4 and I5 hold, and the new `tests/test_third_party.py` passes 11. On the tree of `a91521e` plus file 1, it gives 2 failed, 9 passed.
+- [ ] Each mutation of R3-6 gives its count.
+- [ ] `README.md` has the sha256 of file 3. Every proper name in it is in N1–N7, and every changed line of R3-3 states only what its source in R3-3 says.
+- [ ] The Quick start block gives rc 0 and a reply wav, and rc 2 with a missing input. No fake process is left, and `git status --porcelain` lists no file the block wrote.
+- [ ] `docs/PLAN.md` has the M1 record and the M5 scope, and the README links reach them (`#m1-record`, `#m5-scope`).
+- [ ] `.venv/bin/python -m pytest -q` gives 876 passed, `.venv/bin/ruff check .` is clean and `bash -n colab/m4_run.sh` gives 0, before each of the four commits; the first commit gives 870.
+
+#### R3-8. Re-check rule of the round 3 plan
+
+The next review checks:
+
+1. **The edit list.** Each item of R3-4 is applied as written: the three sha256 values, the cells of T2, and the blocks of P1–P4.
+2. **The inventory.** R3-1 holds: the tests of I1–I5 pass, each mutation of R3-6 turns them red, and the manifest matches the log. The reviewer reruns the snippet of R3-1 on the T23b log, which the orchestrator gives. A `declared` value can be checked against the PEP 658 `METADATA` of its `wheel`.
+3. **The names.** Every proper name of the final `README.md` is in N1–N7, and the lines that R3-4 adds to `THIRD_PARTY.md` and `docs/PLAN.md` follow the rule for other docs.
+4. **The facts.** Every line of the final `README.md` against its row in R3-3. Each changed line must say only what the source named there says. A kept line is a finding only if a committed file or a recorded run contradicts it.
+5. **Regressions** in the lines that round 3 changed, in any of the five files.
+
+Outside the re-check, and not a CHANGES of round 3:
+
+- names in the other docs and in the code (T25, as R3-2 lists);
+- the history of `231c20d` and earlier, and of `3d6d0f9` (T25);
+- everything O1–O6 puts out of the boundary;
+- a new kind of source that I1–I6 do not list. That one goes to the orchestrator as a proposal for a new `F-xx` task, with the boundary unchanged until the orchestrator decides.
+
 ## T25. Leak sweep
 
 - **Goal:** leak sweep done by the Reviewer (B6).
