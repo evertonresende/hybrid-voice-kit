@@ -1,17 +1,25 @@
 """The licence table covers every source inside the T24 boundary (B5).
 
-The boundary is "Round 3 of T24" in ``docs/PLAN.md``. The table is the one
-committed in ``THIRD_PARTY.md``, and the installed set is the committed manifest
-``benchmarks/results/installed.json``. A requirement, a backend id, a pinned
-download, a CI action or an installed distribution with no row, a row whose
-version or declared licence differs from the manifest, or a loosened GPL
-restriction turns one of these tests red. Names are compared exactly.
+The boundary is "Round 3 of T24" in ``docs/PLAN.md``; what each test reads and
+compares is "Round 4 of T24" there. The table is the one committed in
+``THIRD_PARTY.md``, and the installed set is the committed manifest
+``benchmarks/results/installed.json``.
+
+Two rules hold for every test:
+
+- An input is read whole, or the test fails. A table row outside its table, a
+  second row for one key, a ``uses:`` line, a pin or a shell assignment that
+  the reader cannot parse is an error, never skipped.
+- A value is compared whole, with ``==``: a cell against its approved text, a
+  version against the first token of a statement, a licence against the whole
+  cell or a whole backticked span, a link against its host and repository.
 """
 
 import json
 import re
 import tomllib
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from hybrid_voice_kit.bench import fleurs, stt, tts
 from hybrid_voice_kit.decision import train
@@ -43,13 +51,39 @@ UNRECORDED_EXTRAS = ("wake",)
 """Extras that no recorded run installed (D2); only their direct requirements count."""
 
 RECORDS = ("local-dev", "t23b")
+LOCAL_DEV_LABEL = "(local `.venv`)"
+"""The label that follows a version the ``local-dev`` record observed."""
 
-GPL_ROWS = ("piper-tts", "espeak-ng", "phonemizer", "espeakng-loader")
-"""The rows whose licence is copyleft (owner, 2026-11-28)."""
+FIELDS = {"name", "version", "record", "wheel", "declared"}
+"""The fields of a manifest entry, all of them required."""
 
 GPL_RESTRICTION = (
     "measurement runs only (the T09 benchmark and the T23 measurement), never shipped"
 )
+GPL_CELLS = {
+    "piper-tts": f"⚠️ copyleft; {GPL_RESTRICTION}",
+    "espeak-ng": f"⚠️ copyleft; {GPL_RESTRICTION}",
+    "phonemizer": f"⚠️ copyleft; {GPL_RESTRICTION}",
+    "espeakng-loader": f"⚠️ copyleft via the bundled espeak-ng; {GPL_RESTRICTION}",
+}
+"""The whole *Commercial use* cell of each copyleft row (owner, 2026-11-28)."""
+
+ONNX_RUNTIME_USERS = (
+    "sherpa-onnx (`parakeet-v3-int8`, `whisper-small-int8`), kokoro-onnx, Piper, "
+    "Silero VAD, and the openWakeWord ONNX path of the `wake` extra"
+)
+"""The whole *Used for* cell of the ONNX Runtime row."""
+
+ASSIGNMENT = re.compile(r'([A-Z0-9_]+_(?:REPO|REV|RELEASE))="([^"\s$`\\]+)"')
+RELEASE_URL = re.compile(
+    r"https://github\.com/([\w.-]+/[\w.-]+)/releases/download/\$([A-Z0-9_]+_RELEASE)/"
+)
+USES_KEY = re.compile(r"""(?<![\w-])["']?uses["']?\s*:""")
+USES_LINE = re.compile(
+    r"""\s*(?:-\s+)?uses:\s+(?:"([^"\s]+)"|'([^'\s]+)'|([^\s"'#]\S*))(?:\s+#.*)?"""
+)
+ACTION = re.compile(r"([\w.-]+/[\w.-]+)@([\w.-]+)")
+WHEEL = re.compile(r"([A-Za-z0-9_.]+)-([^-]+)(?:-\d[^-]*)?-[^-]+-[^-]+-[^-]+\.whl")
 
 
 def _distribution(name):
@@ -58,24 +92,39 @@ def _distribution(name):
 
 
 def _sections():
-    """Return the Markdown tables of ``THIRD_PARTY.md`` as ``{heading: rows}``."""
+    """Return the one table of each ``## `` section of ``THIRD_PARTY.md``, as rows of cells.
+
+    A table is the run of ``|`` lines under its heading. A ``|`` line after that run
+    has ended, a row whose cell count is not the header's, a missing delimiter row,
+    an HTML comment or a code fence fails: the rendered page would not show such a
+    row in its table.
+    """
+    text = THIRD_PARTY.read_text(encoding="utf-8")
+    assert "<!--" not in text and "```" not in text and "~~~" not in text
     sections = {}
     heading = None
-    for line in THIRD_PARTY.read_text(encoding="utf-8").splitlines():
+    ended = False
+    for line in text.splitlines():
         if line.startswith("## "):
-            heading = line[3:].strip()
+            heading, ended = line[3:].strip(), False
+            assert heading not in sections, f"two sections {heading!r}"
             sections[heading] = []
-        elif heading is not None and line.startswith("|"):
-            sections[heading].append(
-                [cell.strip() for cell in line.strip().strip("|").split("|")]
-            )
+        elif line.strip().startswith("|"):
+            assert heading is not None and not ended, f"a row outside a table: {line!r}"
+            sections[heading].append([cell.strip() for cell in line.strip().strip("|").split("|")])
+        elif heading is not None and sections[heading]:
+            ended = True
+    for heading, rows in sections.items():
+        if rows:
+            assert len(rows) > 1, heading
+            assert all(re.fullmatch(r":?-+:?", cell) for cell in rows[1]), heading
+            assert all(len(row) == len(rows[0]) for row in rows), heading
     return sections
 
 
 def _rows(sections, heading):
-    """Return the data rows of one section, without its header and separator."""
-    rows = sections.get(heading, [])
-    return [row for row in rows[2:] if any(cell.strip("-: ") for cell in row)]
+    """Return the data rows of one section, without its header and delimiter row."""
+    return sections[heading][2:]
 
 
 def _key(row):
@@ -83,21 +132,30 @@ def _key(row):
     return row[0].strip("`")
 
 
+def _by_key(rows, key=_key):
+    """Return ``{key: row}``; two rows with one key fail, since a lookup would see one."""
+    keyed = {}
+    for row in rows:
+        assert key(row) not in keyed, f"two rows for {key(row)!r}"
+        keyed[key(row)] = row
+    return keyed
+
+
 def _distribution_rows():
-    """Return ``{key: row}`` over the sections whose rows are distributions."""
+    """Return ``{PEP 503 key: row}`` over the sections whose rows are distributions."""
     sections = _sections()
-    return {
-        _key(row): row for heading in DISTRIBUTION_SECTIONS for row in _rows(sections, heading)
-    }
+    rows = [row for heading in DISTRIBUTION_SECTIONS for row in _rows(sections, heading)]
+    return _by_key(rows, key=lambda row: _distribution(_key(row)))
 
 
 def _row_for(name, rows):
     """Return the row of a distribution, or ``None`` when it has none."""
-    alias = ALIASES.get(_distribution(name))
-    if alias is not None:
-        return rows.get(alias)
-    matches = [row for key, row in rows.items() if _distribution(key) == _distribution(name)]
-    return matches[0] if matches else None
+    return rows.get(_distribution(ALIASES.get(_distribution(name), name)))
+
+
+def _spans(cell):
+    """Return the backticked spans of a cell, in order."""
+    return re.findall(r"`([^`]*)`", cell)
 
 
 def _package_name(requirement):
@@ -106,9 +164,12 @@ def _package_name(requirement):
 
 
 def _pin(requirement):
-    """Return the version of an ``name==version`` requirement, or ``None``."""
-    match = re.fullmatch(r"[A-Za-z0-9._-]+==([0-9][0-9.]*)", requirement.strip())
-    return match.group(1) if match else None
+    """Return the whole version of a ``name==version`` requirement; ``None`` without ``==``."""
+    if "==" not in requirement:
+        return None
+    match = re.fullmatch(r"[A-Za-z0-9._-]+==([^\s;,]+)", requirement)
+    assert match, f"unread pin {requirement!r}"
+    return match.group(1)
 
 
 def _requirements(*, recorded_only=False):
@@ -127,14 +188,24 @@ def _manifest():
     return json.loads(MANIFEST.read_text(encoding="utf-8"))["distributions"]
 
 
-def _versions(cell):
-    """Return every dotted version written in a cell, each as a whole token."""
-    return re.findall(r"\d+(?:\.\d+)+", cell)
+def _states(cell, version, record):
+    """Return whether a version cell states ``version`` as observed by ``record``.
+
+    The cell is split at ``"; "`` into statements. A statement states a version
+    when its first token, up to the first space, equals it. The rest of a
+    ``local-dev`` statement is exactly ``LOCAL_DEV_LABEL``; a ``t23b`` statement
+    has any other rest.
+    """
+    for statement in cell.split("; "):
+        token, _, label = statement.partition(" ")
+        if token == version and (label == LOCAL_DEV_LABEL) == (record == "local-dev"):
+            return True
+    return False
 
 
-def _holds(cell, text):
-    """Return whether ``text`` is in ``cell`` and not part of a longer token."""
-    return re.search(r"(?<![\w-])" + re.escape(text) + r"(?![\w-])", cell) is not None
+def _quotes(cell, declared):
+    """Return whether ``declared`` is the whole cell or a whole backticked span of it."""
+    return cell == declared or declared in _spans(cell)
 
 
 def _backend_ids():
@@ -142,20 +213,80 @@ def _backend_ids():
     return sorted({*stt.BACKENDS, *tts.VOICES, *train.BACKBONES})
 
 
+def _script_pins(script):
+    """Return the ``(repository URL, version cell)`` pairs that one Colab script pins.
+
+    Every ``*_REPO``, ``*_REV`` or ``*_RELEASE`` assignment and every GitHub release
+    URL must have the one form read here, or the test fails.
+    """
+    text = script.read_text(encoding="utf-8")
+    values = {}
+    for line in text.splitlines():
+        if re.search(r"[A-Z0-9_]+_(?:REPO|REV|RELEASE)\s*=", line):
+            match = ASSIGNMENT.fullmatch(line)
+            assert match, f"{script.name}: unread assignment {line!r}"
+            values[match[1]] = match[2]
+    repos = {name[: -len("_REPO")]: v for name, v in values.items() if name.endswith("_REPO")}
+    revisions = {name[: -len("_REV")]: v for name, v in values.items() if name.endswith("_REV")}
+    assert repos.keys() == revisions.keys(), script.name
+    pins = set()
+    for name, repo in repos.items():
+        assert re.fullmatch(r"[0-9a-f]{40}", revisions[name]), f"{script.name}: {name}_REV"
+        pins.add((f"https://huggingface.co/{repo}", f"`{revisions[name]}`"))
+    for url in re.findall(r"\w+://[^\s\"']*github\.com/[^\s\"']*/releases/[^\s\"']*", text):
+        match = RELEASE_URL.match(url)
+        assert match, f"{script.name}: unread release URL {url!r}"
+        pins.add((f"https://github.com/{match[1]}", f"tag `{values[match[2]]}`"))
+    return pins
+
+
 def _pinned_downloads():
-    """Return the ``(repo, revision or tag)`` pairs that the scripts and registries pin."""
-    pins = {(fleurs.DATASET_REPO, fleurs.DATASET_REVISION)}
-    pins.update((b["model_id"], b["revision"]) for b in train.BACKBONES.values())
+    """Return the ``(repository URL, version cell)`` pairs that the scripts and registries pin."""
+    hub = "https://huggingface.co"
+    pins = {(f"{hub}/datasets/{fleurs.DATASET_REPO}", f"`{fleurs.DATASET_REVISION}`")}
+    pins.update((f"{hub}/{b['model_id']}", f"`{b['revision']}`") for b in train.BACKBONES.values())
     for script in sorted(COLAB.glob("*.sh")):
-        text = script.read_text(encoding="utf-8")
-        repos = dict(re.findall(r'^([A-Z0-9_]+)_REPO="([^"]+)"$', text, re.MULTILINE))
-        revisions = dict(re.findall(r'^([A-Z0-9_]+)_REV="([0-9a-f]{40})"$', text, re.MULTILINE))
-        assert repos.keys() == revisions.keys(), script.name
-        pins.update((repos[name], revisions[name]) for name in repos)
-        releases = re.findall(r'^KOKORO_RELEASE="([^"]+)"$', text, re.MULTILINE)
-        sources = set(re.findall(r"https://github\.com/([^/]+/[^/]+)/releases/download/", text))
-        pins.update((source, tag) for source in sources for tag in releases)
+        pins.update(_script_pins(script))
     return sorted(pins)
+
+
+def _repository(link):
+    """Return the repository URL that a source link points into, or ``None``.
+
+    The link is one ``https`` URL with no query or fragment, on Hugging Face (a
+    model, or a dataset under ``datasets/``) or GitHub; the repository is its host
+    and the two path segments after that prefix.
+    """
+    url = urlsplit(link)
+    if url.scheme != "https" or url.query or url.fragment or re.search(r"\s", link):
+        return None
+    parts = url.path.split("/")[1:]
+    prefix = f"https://{url.netloc}"
+    if url.netloc == "huggingface.co" and parts[:1] == ["datasets"]:
+        prefix, parts = f"{prefix}/datasets", parts[1:]
+    elif url.netloc not in ("huggingface.co", "github.com"):
+        return None
+    if len(parts) < 2 or not all(parts[:2]):
+        return None
+    return f"{prefix}/{parts[0]}/{parts[1]}"
+
+
+def _ci_actions():
+    """Return the ``(action, ref)`` of every ``uses:`` key of the workflows.
+
+    A ``uses`` key that is not one ``- uses: owner/repo@ref`` line, with optional
+    quotes and an optional ``#`` comment, fails.
+    """
+    actions = []
+    for workflow in sorted([*WORKFLOWS.glob("*.yml"), *WORKFLOWS.glob("*.yaml")]):
+        for line in workflow.read_text(encoding="utf-8").splitlines():
+            if line.lstrip().startswith("#") or not USES_KEY.search(line):
+                continue
+            match = USES_LINE.fullmatch(line)
+            action = match and ACTION.fullmatch(match[1] or match[2] or match[3])
+            assert action, f"{workflow.name}: unread {line!r}"
+            actions.append((action[1], action[2]))
+    return actions
 
 
 def test_every_pyproject_requirement_has_a_row():
@@ -169,52 +300,50 @@ def test_every_pyproject_requirement_has_a_row():
 
 
 def test_every_backend_id_has_a_row():
-    keys = {_key(row) for row in _rows(_sections(), BACKEND_IDS)}
+    keys = _by_key(_rows(_sections(), BACKEND_IDS)).keys()
     missing = [backend_id for backend_id in _backend_ids() if backend_id not in keys]
     assert missing == []
 
 
 def test_openwakeword_and_tflite_are_runtimes():
     sections = _sections()
-    runtime_keys = {_key(row) for row in _rows(sections, RUNTIMES)}
-    model_keys = {_key(row) for row in _rows(sections, MODELS)}
+    runtime_keys = _by_key(_rows(sections, RUNTIMES)).keys()
+    model_keys = _by_key(_rows(sections, MODELS)).keys()
     for name in ("openWakeWord", "TFLite Runtime"):
         assert name in runtime_keys
         assert name not in model_keys
 
 
 def test_onnx_runtime_names_every_user():
-    rows = {_key(row): row for row in _rows(_sections(), RUNTIMES)}
-    used_for = rows["ONNX Runtime"][1]
-    for user in (
-        "sherpa-onnx",
-        "parakeet-v3-int8",
-        "whisper-small-int8",
-        "kokoro-onnx",
-        "Piper",
-        "Silero VAD",
-        "openWakeWord",
-    ):
-        assert user in used_for
-    assert "`wake` extra" in used_for
+    rows = _by_key(_rows(_sections(), RUNTIMES))
+    assert rows["ONNX Runtime"][1] == ONNX_RUNTIME_USERS
 
 
 def test_gpl_rows_serve_the_measurement_only():
-    rows = {_key(row): row for row in _rows(_sections(), RUNTIMES)}
-    for name in GPL_ROWS:
-        commercial = rows[name][3]
-        assert commercial.startswith("⚠️ copyleft")
-        assert commercial.endswith(GPL_RESTRICTION)
+    rows = _by_key(_rows(_sections(), RUNTIMES))
+    assert {name: rows[name][3] for name in GPL_CELLS} == GPL_CELLS
 
 
 def test_the_manifest_is_well_formed():
-    entries = _manifest()
+    data = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    assert set(data) == {"records", "rule", "distributions"}
+    assert set(data["records"]) == set(RECORDS)
+    entries = data["distributions"]
     assert entries == sorted(entries, key=lambda entry: (entry["name"], entry["record"]))
     assert len({(entry["name"], entry["record"]) for entry in entries}) == len(entries)
     for entry in entries:
-        assert entry["name"] == _distribution(entry["name"])
-        assert re.fullmatch(r"\d+(?:\.\d+)+", entry["version"])
-        assert entry["record"] in RECORDS
+        assert set(entry) == FIELDS, entry
+        assert entry["name"] == _distribution(entry["name"]), entry
+        assert re.fullmatch(r"\d+(?:\.\d+)+", entry["version"]), entry
+        assert entry["record"] in RECORDS, entry
+        assert entry["declared"] is None or isinstance(entry["declared"], str), entry
+        if entry["record"] == "local-dev":
+            assert entry["wheel"] is None, entry
+        else:
+            assert isinstance(entry["wheel"], str), entry
+            wheel = WHEEL.fullmatch(entry["wheel"])
+            assert wheel, entry
+            assert (_distribution(wheel[1]), wheel[2]) == (entry["name"], entry["version"]), entry
 
 
 def test_the_manifest_holds_every_recorded_requirement():
@@ -239,10 +368,10 @@ def test_every_installed_distribution_has_its_row_version_and_licence():
         if row is None:
             problems.append(f"{entry['name']}: no row")
             continue
-        if entry["version"] not in _versions(row[5]):
-            problems.append(f"{entry['name']}: {entry['version']} not in {row[5]!r}")
-        if entry["declared"] is not None and not _holds(row[2], entry["declared"]):
-            problems.append(f"{entry['name']}: {entry['declared']!r} not in {row[2]!r}")
+        if not _states(row[5], entry["version"], entry["record"]):
+            problems.append(f"{entry['name']}: {entry['version']} not stated in {row[5]!r}")
+        if entry["declared"] is not None and not _quotes(row[2], entry["declared"]):
+            problems.append(f"{entry['name']}: {entry['declared']!r} not quoted in {row[2]!r}")
     assert problems == []
 
 
@@ -261,22 +390,16 @@ def test_every_run_record_package_is_in_the_manifest():
 
 
 def test_every_pinned_download_has_a_model_row():
-    rows = _rows(_sections(), MODELS)
-    missing = [
-        f"{repo}@{revision}"
-        for repo, revision in _pinned_downloads()
-        if not any(repo in row[4] and revision in row[5] for row in rows)
-    ]
+    stated = {(_repository(row[4]), row[5]) for row in _rows(_sections(), MODELS)}
+    missing = [f"{repo} {cell}" for repo, cell in _pinned_downloads() if (repo, cell) not in stated]
     assert missing == []
 
 
 def test_every_ci_action_has_a_row():
-    rows = {_key(row): row for row in _rows(_sections(), CI)}
-    missing = []
-    for workflow in sorted(WORKFLOWS.glob("*.yml")):
-        text = workflow.read_text(encoding="utf-8")
-        for action, ref in re.findall(r"^\s*-?\s*uses:\s*([\w.-]+/[\w.-]+)@(\S+)\s*$", text, re.MULTILINE):
-            row = rows.get(action)
-            if row is None or f"`{ref}`" not in row[5]:
-                missing.append(f"{action}@{ref}")
+    rows = _by_key(_rows(_sections(), CI))
+    missing = [
+        f"{action}@{ref}"
+        for action, ref in _ci_actions()
+        if action not in rows or _spans(rows[action][5])[:1] != [ref]
+    ]
     assert missing == []
