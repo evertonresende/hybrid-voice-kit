@@ -424,12 +424,15 @@ def test_gpl_rows_serve_the_measurement_only():
 def test_the_manifest_is_well_formed():
     data = _json(MANIFEST)
     assert set(data) == {"records", "rule", "distributions"}
-    assert set(data["records"]) == set(RECORDS)
+    assert isinstance(data["records"], dict) and set(data["records"]) == set(RECORDS)
+    assert all(isinstance(text, str) for text in (data["rule"], *data["records"].values()))
     entries = data["distributions"]
+    assert isinstance(entries, list)
+    assert all(isinstance(entry, dict) and set(entry) == FIELDS for entry in entries), entries
     assert entries == sorted(entries, key=lambda entry: (entry["name"], entry["record"]))
     assert len({(entry["name"], entry["record"]) for entry in entries}) == len(entries)
     for entry in entries:
-        assert set(entry) == FIELDS, entry
+        assert all(isinstance(entry[field], str) for field in ("name", "version", "record")), entry
         assert entry["name"] == _distribution(entry["name"]), entry
         assert re.fullmatch(r"\d+(?:\.\d+)+", entry["version"]), entry
         assert entry["record"] in RECORDS, entry
@@ -473,14 +476,26 @@ def test_every_installed_distribution_has_its_row_version_and_licence():
 
 
 def test_every_run_record_package_is_in_the_manifest():
+    """Every result JSON has a ``run`` object, and ``score_run`` is absent, ``null`` or an object.
+
+    ``null`` is what the TTS bench writes before it scores. Each record has a
+    ``packages`` object whose versions are strings; any other type fails.
+    """
     recorded = {(entry["name"], entry["version"]) for entry in _manifest()}
     missing = []
     for path in sorted(RESULTS.glob("*.json")):
         if path == MANIFEST:
             continue
         data = _json(path)
-        for record in (data.get("run"), data.get("score_run")):
-            for name, version in ((record or {}).get("packages") or {}).items():
+        assert isinstance(data, dict) and isinstance(data.get("run"), dict), path.name
+        records = [data["run"]]
+        if data.get("score_run") is not None:
+            records.append(data["score_run"])
+        for record in records:
+            packages = record.get("packages") if isinstance(record, dict) else None
+            assert isinstance(packages, dict), f"{path.name}: unread packages {packages!r}"
+            for name, version in packages.items():
+                assert isinstance(version, str), f"{path.name}: {name}={version!r}"
                 if (_distribution(name), version) not in recorded:
                     missing.append(f"{path.name}: {name}=={version}")
     assert missing == []
