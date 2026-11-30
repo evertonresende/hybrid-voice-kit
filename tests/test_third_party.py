@@ -1,15 +1,20 @@
 """The licence table covers every source inside the T24 boundary (B5).
 
 The boundary is "Round 3 of T24" in ``docs/PLAN.md``; what each test reads and
-compares is "Round 4 of T24" there. The table is the one committed in
+compares is R4-1 of "Round 4 of T24" there, and what the tests must catch is
+R5-0 of "Round 5 of T24". The table is the one committed in
 ``THIRD_PARTY.md``, and the installed set is the committed manifest
 ``benchmarks/results/installed.json``.
 
 Two rules hold for every test:
 
-- An input is read whole, or the test fails. A table row outside its table, a
-  second row for one key, a repeated JSON key, a ``uses:`` line, a pin or a
-  shell assignment that the reader cannot parse is an error, never skipped.
+- An input is read whole, or the test fails. Each reader finds what it reads by
+  a token that is wider than the one form it accepts, and a token in any other
+  form fails, never skipped: a ``|`` in ``THIRD_PARTY.md``; the word ``uses``
+  in a workflow; a ``*_REPO``, ``*_REV`` or ``*_RELEASE`` word, a URL or a
+  download call in a Colab script; a ``pip install`` in either. JSON and TOML
+  are parsed whole, a repeated JSON key fails, and every value that a test
+  iterates must have the type it expects.
 - A value is compared whole, with ``==``: a cell against its approved text, a
   version against the first token of a statement, a licence against the whole
   cell or a whole backticked span, a link against its host and repository.
@@ -98,7 +103,14 @@ USES_STEP = re.compile(
     r"""\s*-\s+uses:\s+(?:"([^"\s]+)"|'([^'\s]+)'|([^\s"'#]\S*))(?:\s+#.*)?"""
 )
 ACTION = re.compile(r"([\w.-]+/[\w.-]+)@([\w.-]+)")
-WHEEL = re.compile(r"([A-Za-z0-9_.]+)-([^-]+)(?:-\d[^-]*)?-[^-]+-[^-]+-[^-]+\.whl")
+WHEEL = re.compile(
+    r"([A-Za-z0-9_.]+)-([A-Za-z0-9_.!+]+)(?:-\d[A-Za-z0-9_]*)?(?:-[A-Za-z0-9_.]+){3}\.whl"
+)
+"""A wheel file name: distribution, version, optional build tag, then the three tags.
+
+Every part is made of the characters the wheel spec allows, so a path separator,
+a space or any other character fails.
+"""
 
 
 def _distribution(name):
