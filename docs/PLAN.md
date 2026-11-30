@@ -20,6 +20,20 @@ Out of round 1: the mobile app, M5 (the Realtime-style event API), and running t
 - **B5. Honest docs.** The README shows the real state of each milestone. `THIRD_PARTY.md` lists every new source with its licence.
 - **B6. Leak sweep.** Leak sweep done by the Reviewer.
 
+## Milestones outside round 1
+
+### M1 record
+
+- **What M1 is.** The idea document of `0605551` defines M1 as publishing the pt-BR wake word trainer in its own repository, under Apache 2.0, in Python. This repository does not name or link that one (AGENTS.md).
+- **Published.** `gh api` on 2026-11-29 showed that repository public, with the Apache-2.0 licence.
+- **What ran**, as its public README records it, read through `gh api` on 2026-11-29 at commit `51a9cc3c9371a6b4464590b4d8e436b7f12a1869`, the last commit that changed that file: one example word ran end to end on a Colab GPU runtime on 2026-11-28 (synthetic utterances of the word, the training of a small detection head, and an evaluation on synthetic voices that the training never saw), and the export for mobile runtimes was checked against the reference models on the CPU of that runtime.
+- **Not run**, by the same README: a measurement with real people. It records no run on a phone.
+- So the README calls M1 `done` as a published trainer that ran on synthetic voices, and makes no phone claim for it.
+
+### M5 scope
+
+- M5 is an event API shaped like a realtime speech API, from the idea document of `0605551`. It is out of round 1 (the top of this plan) and `not started`.
+
 ## Gates
 
 | Gate | Meaning |
@@ -1720,7 +1734,7 @@ The T23b row counts one CLI process per turn and repetition: 3 turns × 1 repeti
 
 ## T24. README state and `THIRD_PARTY.md` audit
 
-- **Status:** done, in commits `57e98b4` (the `THIRD_PARTY.md` audit), `d123d51` (the new test) and `3d6d0f9` (the `README.md`), on 2026-11-29 on the local machine (Linux x86_64, 8 CPUs, Python 3.12.3), on top of `231c20d`. They are local commits: this child does not push. Round 2 of the review is in `7fa206f` (the licence table), `1af9e55` (the test), `b642ed9` (the trainer link), `55bd30a` (the generic table and prior art), `8f4713a` (the readiness wait), `646fbe8` (the routed share and the app) and this commit (the M5 link and this record).
+- **Status:** reopened for round 3 ("Round 3 of T24"). Rounds 1 and 2 were done, in commits `57e98b4` (the `THIRD_PARTY.md` audit), `d123d51` (the new test) and `3d6d0f9` (the `README.md`), on 2026-11-29 on the local machine (Linux x86_64, 8 CPUs, Python 3.12.3), on top of `231c20d`. They are local commits: this child does not push. Round 2 of the review is in `7fa206f` (the licence table), `1af9e55` (the test), `b642ed9` (the trainer link), `55bd30a` (the generic table and prior art), `8f4713a` (the readiness wait), `646fbe8` (the routed share and the app) and this commit (the M5 link and this record).
   - **The audit.** The sources were read from the extras of `pyproject.toml` (base, `dev`, `bench`, `train`, `pipeline` and `wake`), from `colab/m2_bench.sh`, `colab/m3_train.sh` and `colab/m4_run.sh`, and from `BACKEND_FILES` of `bench.stt` and `bench.tts` plus `BACKENDS`, `VOICES` and `BACKBONES`. Every model, voice, dataset, runtime and library they name has a row with its licence and its pinned version or revision. The `PyAV` row was already in, from F-04.
   - **`THIRD_PARTY.md`.** The openWakeWord and TFLite Runtime rows moved to *Runtimes and phonemizers*. The ONNX Runtime "Used for" cell now names sherpa-onnx (`parakeet-v3-int8`, `whisper-small-int8`), kokoro-onnx, Piper, Silero VAD and the openWakeWord ONNX path of the `wake` extra. The four GPL rows (`piper-tts`, `espeak-ng`, `phonemizer`, `espeakng-loader`) say they serve only the measurement runs (the T09 benchmark and the T23 measurement), never shipped. The audit also added the `huggingface_hub` row: `colab/m4_run.sh` imports it for `snapshot_download`; its licence is Apache-2.0, 1.33.0, read from the PyPI JSON on 2026-11-29 without downloading a model. No owner decision was added.
   - **Red, then green.** With the new `tests/test_third_party.py` and the table before the audit, `.venv/bin/python -m pytest -q tests/test_third_party.py` gave 3 failed, 2 passed: the reds were `test_openwakeword_and_tflite_are_runtimes`, `test_onnx_runtime_names_every_user` and `test_gpl_rows_serve_the_measurement_only`. The dependency and backend-id tests were green before and after, because those rows already existed. After the `THIRD_PARTY.md` change, the same command gave 5 passed.
@@ -1736,6 +1750,12 @@ The T23b row counts one CLI process per turn and repetition: 3 turns × 1 repeti
     - Finding 8 (`646fbe8`): the routed share is the fraction of the 179 test rows that the rule evaluated on Colab routed locally (102 of 179), and the mobile app is written `not run`.
   - **Checks per revision.** The review measured 865 tests at `737aa65` and at `57e98b4`; the five tests of `tests/test_third_party.py` arrive in `d123d51`, and `d123d51` and `3d6d0f9` hold 870. Each Round 2 commit held 870 on its own tree (`7fa206f`, `1af9e55`, `b642ed9`, `55bd30a`, `8f4713a`, `646fbe8`), with `.venv/bin/ruff check .` clean and `bash -n colab/m4_run.sh` at 0. This commit ran the same three checks first: 870 passed, ruff clean, `bash -n` 0.
   - **`not run`:** the phone measurements, the real wake word stage, the mobile app and M5, as the README says.
+  - **Round 3.** The four commits are `54d9e0b` (the manifest and the licence table), `d8fe7eb` (the boundary tests), `7b6bf42` (the README) and this commit (the M1 record, the M5 scope and this record), on 2026-11-30 on the local machine (Linux x86_64, 8 CPUs, Python 3.12.3).
+    - Red, then green: the new `tests/test_third_party.py` on the tree of `a91521e` plus the manifest gives 2 failed, 9 passed (`test_every_installed_distribution_has_its_row_version_and_licence` and `test_every_ci_action_has_a_row`); on the tree of `d8fe7eb` it gives 11 passed, and the whole suite gives 876 passed.
+    - Each mutation of R3-6, on the tree of `d8fe7eb`: M1 1 failed, 10 passed; M2 1 failed, 10 passed; M3 1 failed, 10 passed; M4 1 failed, 10 passed; M5 1 failed, 10 passed; M6 1 failed, 10 passed; M7 2 failed, 9 passed; M8 1 failed, 10 passed; M9 1 failed, 10 passed; M10 1 failed, 10 passed; M11 3 failed, 8 passed; M12 1 failed, 10 passed.
+    - `.venv/bin/python -m pytest -q` gave 876 passed, `.venv/bin/ruff check .` was clean and `bash -n colab/m4_run.sh` gave 0 before each commit; the first commit gave 870.
+    - The new Quick start block, run once on the local machine with a 1 s synthetic tone and the loopback fake, gave rc 0, `INFO route=local total_ms=1.174` and a reply of 26,924 B; with `out/quickstart/missing.wav` it gave rc 2 and no reply; no fake process was left, and `git status --porcelain` listed `README.md` only.
+    - `not run`: every model, the CI versions (O6) and the phone runs.
 - **Goal:** the README claims only what ran, and every source is listed with its licence (B5).
 - **Files:**
   - `README.md`:
@@ -1751,8 +1771,8 @@ The T23b row counts one CLI process per turn and repetition: 3 turns × 1 repeti
   - `tests/test_third_party.py` (new): every requirement in `pyproject.toml` (the `[build-system]` ones and the `wake` extra included) and every backend id in the registries has a row in `THIRD_PARTY.md`, compared by the exact first column.
 - **Acceptance:**
   - [x] Every milestone has a state, and every "done" or "partial" links to a doc or a result JSON. M0 links to `docs/PLAN.md`, M2 to `docs/BENCHMARKS.md`, M3 to `docs/DECISION_MODEL.md` and `decision_v0.json`, and M4 to `docs/BENCHMARKS.md` §6 and `m4-run.json`. M1 is done in its own repository, outside this one, so its evidence is the M1 scope in `docs/PLAN.md`; M5, not started, links the M5 scope there too.
-  - [x] Every measured metric in the README is also in a committed JSON of its run; everything else that did not run says `not run`, the real wake word stage and the phone runs included. The measured table of the README copies the values of `docs/BENCHMARKS.md` §2, §3 and §6 and `docs/DECISION_MODEL.md` §5, each from the JSON of its run. The only other numbers are the Python version of `pyproject.toml`, the wav format and the `--seconds` timeout of the Quick start, none of them a measurement.
-  - [x] Every model, voice, dataset, runtime and library named in the code or in the docs has a row in `THIRD_PARTY.md`. The audit added the `huggingface_hub` row; round 2 added `setuptools`, `tokenizers`, `safetensors`, `protobuf`, `pathvalidate` and `dlinfo`; `tests/test_third_party.py` pins the exact first-column keys of the `pyproject.toml` requirements (the `[build-system]` ones included) and the backend ids.
+  - [x] Every measured metric in the README is also in a committed JSON of its run; everything else that did not run says `not run`, the real wake word stage and the phone runs included. The measured table of the README copies the values of `docs/BENCHMARKS.md` §2, §3 and §6 and `docs/DECISION_MODEL.md` §5, each from the JSON of its run.
+  - [x] Every model, voice, dataset, runtime and library named in the code or in the docs has a row in `THIRD_PARTY.md`. The audit added the `huggingface_hub` row; round 2 added `setuptools`, `tokenizers`, `safetensors`, `protobuf`, `pathvalidate` and `dlinfo` . Round 3 replaces this boundary with R3-1 of "Round 3 of T24".
   - [x] The `THIRD_PARTY.md` changes above are in: the two rows moved to the runtimes table, the ONNX Runtime cell names every user, and the four GPL rows say measurement only, with `T09`, `T23` and `never shipped`; eSpeak NG 1.52.0 is `GPL-3.0-or-later`, and the `espeakng-loader` row names the 1.52.0 library its wheel bundles.
   - [x] `.venv/bin/python -m pytest -q` is green. 870 passed; `tests/test_third_party.py` alone passed 5.
   - [x] The Quick start removes a stale `out/server-url` and waits, with a timeout, for the new file to have content before it reads it. Run once on the local machine with a 1 s synthetic wav and the loopback fake: rc 0, `route=local`, a reply wav written; no model ran.
@@ -3179,13 +3199,13 @@ The Piper revision changed in one Piper row only stays green, by design: the oth
 
 #### R3-7. Acceptance of round 3
 
-- [ ] The manifest is file 1, byte for byte, and every distribution in it has a row with each observed version and its declared licence (I2). `THIRD_PARTY.md` has the sha256 of file 2.
-- [ ] I1, I3, I4 and I5 hold, and the new `tests/test_third_party.py` passes 11. On the tree of `a91521e` plus file 1, it gives 2 failed, 9 passed.
-- [ ] Each mutation of R3-6 gives its count.
-- [ ] `README.md` has the sha256 of file 3. Every proper name in it is in N1–N7, and every changed line of R3-3 states only what its source in R3-3 says.
-- [ ] The Quick start block gives rc 0 and a reply wav, and rc 2 with a missing input. No fake process is left, and `git status --porcelain` lists no file the block wrote.
-- [ ] `docs/PLAN.md` has the M1 record and the M5 scope, and the README links reach them (`#m1-record`, `#m5-scope`).
-- [ ] `.venv/bin/python -m pytest -q` gives 876 passed, `.venv/bin/ruff check .` is clean and `bash -n colab/m4_run.sh` gives 0, before each of the four commits; the first commit gives 870.
+- [x] The manifest is file 1, byte for byte, and every distribution in it has a row with each observed version and its declared licence (I2). `THIRD_PARTY.md` has the sha256 of file 2.
+- [x] I1, I3, I4 and I5 hold, and the new `tests/test_third_party.py` passes 11. On the tree of `a91521e` plus file 1, it gives 2 failed, 9 passed.
+- [x] Each mutation of R3-6 gives its count.
+- [x] `README.md` has the sha256 of file 3. Every proper name in it is in N1–N7, and every changed line of R3-3 states only what its source in R3-3 says.
+- [x] The Quick start block gives rc 0 and a reply wav, and rc 2 with a missing input. No fake process is left, and `git status --porcelain` lists no file the block wrote.
+- [x] `docs/PLAN.md` has the M1 record and the M5 scope, and the README links reach them (`#m1-record`, `#m5-scope`).
+- [x] `.venv/bin/python -m pytest -q` gives 876 passed, `.venv/bin/ruff check .` is clean and `bash -n colab/m4_run.sh` gives 0, before each of the four commits; the first commit gives 870.
 
 #### R3-8. Re-check rule of the round 3 plan
 
