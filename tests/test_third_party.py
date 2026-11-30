@@ -91,6 +91,8 @@ DOWNLOAD_CALL = re.compile(
     r"""download_hf\(\) \{$|download_hf "\$(\w+)_REPO" "\$\1_REV"|(?<=import )snapshot_download"""
     r"""|snapshot_download\(repo_id='\$(\w+)_REPO', revision='\$\2_REV'\)"""
 )
+PIP_WORDS = re.compile(r"\bpip3?\b.*\binstall\b")
+PIP_INSTALL = re.compile(r"\bpip install\s+(?:-e\s+'\.\[[\w,-]+\]'|--upgrade\s+pip)\s*$")
 USES_WORD = re.compile(r"(?<![\w-])uses(?![\w-])", re.IGNORECASE)
 USES_STEP = re.compile(
     r"""\s*-\s+uses:\s+(?:"([^"\s]+)"|'([^'\s]+)'|([^\s"'#]\S*))(?:\s+#.*)?"""
@@ -203,12 +205,36 @@ def _pin(requirement):
     return match.group(1)
 
 
+def _check_installs():
+    """Fail on a ``pip install`` of a Colab script or a workflow that is not of this project.
+
+    Outside a comment line, every line with the word ``pip`` and then the word
+    ``install`` must install this project with its extras (``-e '.[...]'``) or
+    upgrade ``pip``: any other install brings a distribution that
+    ``pyproject.toml`` does not name.
+    """
+    for path in [*sorted(COLAB.glob("*.sh")), *_workflows()]:
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if not line.lstrip().startswith("#") and PIP_WORDS.search(line):
+                assert PIP_INSTALL.search(line), f"{path.name}: unread {line!r}"
+
+
 def _requirements(*, recorded_only=False):
-    """Return every requirement of ``pyproject.toml``, the build ones included."""
+    """Return every requirement of ``pyproject.toml``, the build ones included.
+
+    A top-level table other than ``[build-system]``, ``[project]`` and ``[tool]``
+    (``[dependency-groups]``, say), a requirement list that is not a list of
+    strings, and an install that ``_check_installs`` does not read fail.
+    """
+    _check_installs()
     data = tomllib.loads(PYPROJECT.read_text(encoding="utf-8"))
-    names = list(data["build-system"]["requires"])
-    names.extend(data["project"]["dependencies"])
-    for extra, requirements in data["project"]["optional-dependencies"].items():
+    assert set(data) <= {"build-system", "project", "tool"}, sorted(data)
+    groups = [(None, data["build-system"]["requires"]), (None, data["project"]["dependencies"])]
+    groups.extend(data["project"]["optional-dependencies"].items())
+    names = []
+    for extra, requirements in groups:
+        assert isinstance(requirements, list), extra
+        assert all(isinstance(requirement, str) for requirement in requirements), extra
         if not (recorded_only and extra in UNRECORDED_EXTRAS):
             names.extend(requirements)
     return names
