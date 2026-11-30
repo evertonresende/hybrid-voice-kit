@@ -8,8 +8,8 @@ compares is "Round 4 of T24" there. The table is the one committed in
 Two rules hold for every test:
 
 - An input is read whole, or the test fails. A table row outside its table, a
-  second row for one key, a ``uses:`` line, a pin or a shell assignment that
-  the reader cannot parse is an error, never skipped.
+  second row for one key, a repeated JSON key, a ``uses:`` line, a pin or a
+  shell assignment that the reader cannot parse is an error, never skipped.
 - A value is compared whole, with ``==``: a cell against its approved text, a
   version against the first token of a statement, a licence against the whole
   cell or a whole backticked span, a link against its host and repository.
@@ -142,15 +142,26 @@ def _by_key(rows, key=_key):
 
 
 def _distribution_rows():
-    """Return ``{PEP 503 key: row}`` over the sections whose rows are distributions."""
+    """Return ``{key: row}`` over the sections whose rows are distributions.
+
+    Two rows with one PEP 503 form of their key fail too.
+    """
     sections = _sections()
     rows = [row for heading in DISTRIBUTION_SECTIONS for row in _rows(sections, heading)]
-    return _by_key(rows, key=lambda row: _distribution(_key(row)))
+    _by_key(rows, key=lambda row: _distribution(_key(row)))
+    return _by_key(rows)
 
 
 def _row_for(name, rows):
-    """Return the row of a distribution, or ``None`` when it has none."""
-    return rows.get(_distribution(ALIASES.get(_distribution(name), name)))
+    """Return the row of a distribution, or ``None`` when it has none.
+
+    An alias is looked up by its exact key; any other name by the PEP 503 form of the key.
+    """
+    alias = ALIASES.get(_distribution(name))
+    if alias is not None:
+        return rows.get(alias)
+    matches = [row for key, row in rows.items() if _distribution(key) == _distribution(name)]
+    return matches[0] if matches else None
 
 
 def _spans(cell):
@@ -183,9 +194,20 @@ def _requirements(*, recorded_only=False):
     return names
 
 
+def _json(path):
+    """Return the JSON of ``path``; a key that appears twice in one object fails."""
+
+    def pairs(items):
+        keys = [key for key, _value in items]
+        assert len(keys) == len(set(keys)), f"{path.name}: a repeated key in {keys}"
+        return dict(items)
+
+    return json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=pairs)
+
+
 def _manifest():
     """Return the distributions of the committed manifest."""
-    return json.loads(MANIFEST.read_text(encoding="utf-8"))["distributions"]
+    return _json(MANIFEST)["distributions"]
 
 
 def _states(cell, version, record):
@@ -325,7 +347,7 @@ def test_gpl_rows_serve_the_measurement_only():
 
 
 def test_the_manifest_is_well_formed():
-    data = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    data = _json(MANIFEST)
     assert set(data) == {"records", "rule", "distributions"}
     assert set(data["records"]) == set(RECORDS)
     entries = data["distributions"]
@@ -381,7 +403,7 @@ def test_every_run_record_package_is_in_the_manifest():
     for path in sorted(RESULTS.glob("*.json")):
         if path == MANIFEST:
             continue
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = _json(path)
         for record in (data.get("run"), data.get("score_run")):
             for name, version in ((record or {}).get("packages") or {}).items():
                 if (_distribution(name), version) not in recorded:
