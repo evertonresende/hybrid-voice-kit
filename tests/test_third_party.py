@@ -80,24 +80,28 @@ ONNX_RUNTIME_USERS = (
 """The whole *Used for* cell of the ONNX Runtime row."""
 
 TABLE_ROW = re.compile(r"\|(.*)\|")
-ASSIGNMENT = re.compile(r'([A-Z0-9_]+_(?:REPO|REV|RELEASE))="([^"\s$`\\]+)"')
-PIN_NAME = re.compile(r"\b[A-Z0-9_]+_(REPO|REV|RELEASE)\b")
+ASSIGNMENT = re.compile(r'(\w+_(?:REPO|REV|RELEASE))="([^"\s$`\\]+)"')
+PIN_NAME = re.compile(r"\b\w+_(REPO|REV|RELEASE)\b")
 PIN_VALUE = {"REPO": r"[\w.-]+/[\w.-]+", "REV": r"[0-9a-f]{40}", "RELEASE": r"[\w.-]+"}
 URL = re.compile(r"""[^\s"']*(?:://|(?i:github\.com|huggingface\.co))[^\s"']*""")
 HF_URL = "https://huggingface.co/$repo/resolve/$revision/$path"
+"""The URL of ``download_hf``, accepted only inside that function and once per script."""
+FUNCTION = re.compile(r"([\w-]+)\(\) \{")
 RELEASE_URL = re.compile(
-    r"https://github\.com/([\w.-]+/[\w.-]+)/releases/download/\$([A-Z0-9_]+_RELEASE)/[\w.-]+"
+    r"https://github\.com/([\w.-]+/[\w.-]+)/releases/download/\$(\w+_RELEASE)/[\w.-]+"
 )
 DOWNLOADER = re.compile(
     r"\b(?:download_hf|snapshot_download|hf_hub_download|from_pretrained|huggingface-cli)\b"
     r"|\bhf\s+download\b"
 )
 DOWNLOAD_CALL = re.compile(
-    r"""download_hf\(\) \{$|download_hf "\$(\w+)_REPO" "\$\1_REV"|(?<=import )snapshot_download"""
+    r"""download_hf\(\) \{$|download_hf "\$(\w+)_REPO" "\$\1_REV"(?=\s|$)"""
+    r"""|(?<=import )snapshot_download(?=;)"""
     r"""|snapshot_download\(repo_id='\$(\w+)_REPO', revision='\$\2_REV'\)"""
 )
 PIP_WORDS = re.compile(r"\bpip3?\b.*\binstall\b")
-PIP_INSTALL = re.compile(r"\bpip install\s+(?:-e\s+'\.\[[\w,-]+\]'|--upgrade\s+pip)\s*$")
+PIP_INSTALL = re.compile(r"pip3? install\s+(?:-e\s+'\.\[[\w,-]+\]'|--upgrade\s+pip)\s*")
+"""The one install, matched from the first ``pip`` word of the line to its end."""
 USES_WORD = re.compile(r"(?<![\w-])uses(?![\w-])", re.IGNORECASE)
 USES_STEP = re.compile(
     r"""\s*-\s+uses:\s+(?:"([^"\s]+)"|'([^'\s]+)'|([^\s"'#]\S*))(?:\s+#.*)?"""
@@ -225,10 +229,11 @@ def _check_installs():
     upgrade ``pip``: any other install brings a distribution that
     ``pyproject.toml`` does not name.
     """
-    for path in [*sorted(COLAB.glob("*.sh")), *_workflows()]:
+    for path in [*_scripts(), *_workflows()]:
         for line in path.read_text(encoding="utf-8").splitlines():
             if not line.lstrip().startswith("#") and PIP_WORDS.search(line):
-                assert PIP_INSTALL.search(line), f"{path.name}: unread {line!r}"
+                first = re.search(r"\bpip3?\b", line).start()
+                assert PIP_INSTALL.fullmatch(line, first), f"{path.name}: unread {line!r}"
 
 
 def _requirements(*, recorded_only=False):
@@ -300,16 +305,22 @@ def _script_pins(script):
     ``_RELEASE`` is either its one ``NAME="value"`` assignment, at the start of
     the line and with a value of its kind, or a plain ``$NAME`` or ``${NAME}``.
     Every URL, and every word with ``github.com`` or ``huggingface.co`` in any
-    case, is the ``download_hf`` URL or a GitHub release URL of a ``*_RELEASE``
-    tag. Every download call passes a ``*_REPO`` and its ``*_REV``. Anything
-    else fails: a reassignment, a ``+=``, an ``export``, an expansion that
-    changes the value, a literal repository or an unknown host spelling.
+    case, is the ``download_hf`` URL, inside ``download_hf`` and once, or a
+    GitHub release URL of a ``*_RELEASE`` tag. Every download call passes a
+    ``*_REPO`` and its ``*_REV``, each a whole argument. Anything else fails: a
+    reassignment, a ``+=``, an ``export``, an expansion that changes the value,
+    a literal repository, a copy of the ``download_hf`` URL or an unknown host
+    spelling.
     """
     values = {}
     releases = []
+    hf_urls = 0
+    function = None
     for line in script.read_text(encoding="utf-8").splitlines():
         if line.lstrip().startswith("#"):
             continue
+        definition = FUNCTION.fullmatch(line)
+        function = definition[1] if definition else None if line == "}" else function
         assignment = ASSIGNMENT.fullmatch(line)
         for name in PIN_NAME.finditer(line):
             start, end = name.span()
@@ -326,9 +337,12 @@ def _script_pins(script):
             assert DOWNLOAD_CALL.match(line, call.start()), f"{script.name}: unread {line!r}"
         for url in URL.findall(line):
             release = RELEASE_URL.fullmatch(url)
-            assert url == HF_URL or release, f"{script.name}: unread URL {url!r}"
+            hf_url = url == HF_URL and function == "download_hf"
+            assert hf_url or release, f"{script.name}: unread URL {url!r}"
+            hf_urls += hf_url
             if release:
                 releases.append(release)
+    assert hf_urls <= 1, f"{script.name}: {hf_urls} copies of the download_hf URL"
     repos = {name[: -len("_REPO")]: v for name, v in values.items() if name.endswith("_REPO")}
     revisions = {name[: -len("_REV")]: v for name, v in values.items() if name.endswith("_REV")}
     assert repos.keys() == revisions.keys(), script.name
@@ -345,7 +359,7 @@ def _pinned_downloads():
     hub = "https://huggingface.co"
     pins = {(f"{hub}/datasets/{fleurs.DATASET_REPO}", f"`{fleurs.DATASET_REVISION}`")}
     pins.update((f"{hub}/{b['model_id']}", f"`{b['revision']}`") for b in train.BACKBONES.values())
-    for script in sorted(COLAB.glob("*.sh")):
+    for script in _scripts():
         pins.update(_script_pins(script))
     return sorted(pins)
 
@@ -371,10 +385,19 @@ def _repository(link):
     return f"{prefix}/{parts[0]}/{parts[1]}"
 
 
+def _scripts():
+    """Return the Colab scripts; a file in that folder without ``.sh`` fails."""
+    paths = sorted(COLAB.iterdir())
+    names = [path.name for path in paths]
+    assert all(path.is_file() and path.suffix == ".sh" for path in paths), names
+    return paths
+
+
 def _workflows():
     """Return the workflow files; a file in that folder without ``.yml`` or ``.yaml`` fails."""
     paths = sorted(WORKFLOWS.iterdir())
-    assert all(path.is_file() and path.suffix in (".yml", ".yaml") for path in paths), paths
+    names = [path.name for path in paths]
+    assert all(path.is_file() and path.suffix in (".yml", ".yaml") for path in paths), names
     return paths
 
 
