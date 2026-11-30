@@ -76,8 +76,20 @@ ONNX_RUNTIME_USERS = (
 
 TABLE_ROW = re.compile(r"\|(.*)\|")
 ASSIGNMENT = re.compile(r'([A-Z0-9_]+_(?:REPO|REV|RELEASE))="([^"\s$`\\]+)"')
+PIN_NAME = re.compile(r"\b[A-Z0-9_]+_(REPO|REV|RELEASE)\b")
+PIN_VALUE = {"REPO": r"[\w.-]+/[\w.-]+", "REV": r"[0-9a-f]{40}", "RELEASE": r"[\w.-]+"}
+URL = re.compile(r"""[^\s"']*(?:://|(?i:github\.com|huggingface\.co))[^\s"']*""")
+HF_URL = "https://huggingface.co/$repo/resolve/$revision/$path"
 RELEASE_URL = re.compile(
-    r"https://github\.com/([\w.-]+/[\w.-]+)/releases/download/\$([A-Z0-9_]+_RELEASE)/"
+    r"https://github\.com/([\w.-]+/[\w.-]+)/releases/download/\$([A-Z0-9_]+_RELEASE)/[\w.-]+"
+)
+DOWNLOADER = re.compile(
+    r"\b(?:download_hf|snapshot_download|hf_hub_download|from_pretrained|huggingface-cli)\b"
+    r"|\bhf\s+download\b"
+)
+DOWNLOAD_CALL = re.compile(
+    r"""download_hf\(\) \{$|download_hf "\$(\w+)_REPO" "\$\1_REV"|(?<=import )snapshot_download"""
+    r"""|snapshot_download\(repo_id='\$(\w+)_REPO', revision='\$\2_REV'\)"""
 )
 USES_WORD = re.compile(r"(?<![\w-])uses(?![\w-])", re.IGNORECASE)
 USES_STEP = re.compile(
@@ -246,27 +258,47 @@ def _backend_ids():
 def _script_pins(script):
     """Return the ``(repository URL, version cell)`` pairs that one Colab script pins.
 
-    Every ``*_REPO``, ``*_REV`` or ``*_RELEASE`` assignment and every GitHub release
-    URL must have the one form read here, or the test fails.
+    Outside a comment line, every word that ends in ``_REPO``, ``_REV`` or
+    ``_RELEASE`` is either its one ``NAME="value"`` assignment, at the start of
+    the line and with a value of its kind, or a plain ``$NAME`` or ``${NAME}``.
+    Every URL, and every word with ``github.com`` or ``huggingface.co`` in any
+    case, is the ``download_hf`` URL or a GitHub release URL of a ``*_RELEASE``
+    tag. Every download call passes a ``*_REPO`` and its ``*_REV``. Anything
+    else fails: a reassignment, a ``+=``, an ``export``, an expansion that
+    changes the value, a literal repository or an unknown host spelling.
     """
-    text = script.read_text(encoding="utf-8")
     values = {}
-    for line in text.splitlines():
-        if re.search(r"[A-Z0-9_]+_(?:REPO|REV|RELEASE)\s*=", line):
-            match = ASSIGNMENT.fullmatch(line)
-            assert match, f"{script.name}: unread assignment {line!r}"
-            values[match[1]] = match[2]
+    releases = []
+    for line in script.read_text(encoding="utf-8").splitlines():
+        if line.lstrip().startswith("#"):
+            continue
+        assignment = ASSIGNMENT.fullmatch(line)
+        for name in PIN_NAME.finditer(line):
+            start, end = name.span()
+            if assignment and start == 0:
+                assert name[0] not in values, f"{script.name}: {name[0]} assigned twice"
+                assert re.fullmatch(PIN_VALUE[name[1]], assignment[2]), f"{script.name}: {line!r}"
+                values[name[0]] = assignment[2]
+            else:
+                plain = line[start - 1 : start] == "$" or (
+                    line[start - 2 : start] == "${" and line[end : end + 1] == "}"
+                )
+                assert plain, f"{script.name}: unread {name[0]} in {line!r}"
+        for call in DOWNLOADER.finditer(line):
+            assert DOWNLOAD_CALL.match(line, call.start()), f"{script.name}: unread {line!r}"
+        for url in URL.findall(line):
+            release = RELEASE_URL.fullmatch(url)
+            assert url == HF_URL or release, f"{script.name}: unread URL {url!r}"
+            if release:
+                releases.append(release)
     repos = {name[: -len("_REPO")]: v for name, v in values.items() if name.endswith("_REPO")}
     revisions = {name[: -len("_REV")]: v for name, v in values.items() if name.endswith("_REV")}
     assert repos.keys() == revisions.keys(), script.name
-    pins = set()
-    for name, repo in repos.items():
-        assert re.fullmatch(r"[0-9a-f]{40}", revisions[name]), f"{script.name}: {name}_REV"
-        pins.add((f"https://huggingface.co/{repo}", f"`{revisions[name]}`"))
-    for url in re.findall(r"\w+://[^\s\"']*github\.com/[^\s\"']*/releases/[^\s\"']*", text):
-        match = RELEASE_URL.match(url)
-        assert match, f"{script.name}: unread release URL {url!r}"
-        pins.add((f"https://github.com/{match[1]}", f"tag `{values[match[2]]}`"))
+    hub = "https://huggingface.co"
+    pins = {(f"{hub}/{repo}", f"`{revisions[name]}`") for name, repo in repos.items()}
+    for release in releases:
+        assert release[2] in values, f"{script.name}: {release[2]} not assigned"
+        pins.add((f"https://github.com/{release[1]}", f"tag `{values[release[2]]}`"))
     return pins
 
 
