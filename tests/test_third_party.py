@@ -74,6 +74,7 @@ ONNX_RUNTIME_USERS = (
 )
 """The whole *Used for* cell of the ONNX Runtime row."""
 
+TABLE_ROW = re.compile(r"\|(.*)\|")
 ASSIGNMENT = re.compile(r'([A-Z0-9_]+_(?:REPO|REV|RELEASE))="([^"\s$`\\]+)"')
 RELEASE_URL = re.compile(
     r"https://github\.com/([\w.-]+/[\w.-]+)/releases/download/\$([A-Z0-9_]+_RELEASE)/"
@@ -94,24 +95,31 @@ def _distribution(name):
 def _sections():
     """Return the one table of each ``## `` section of ``THIRD_PARTY.md``, as rows of cells.
 
-    A table is the run of ``|`` lines under its heading. A ``|`` line after that run
-    has ended, a row whose cell count is not the header's, a missing delimiter row,
-    an HTML comment or a code fence fails: the rendered page would not show such a
-    row in its table.
+    A table is a run of lines that start and end with ``|``, with a blank line
+    before and after it. Its cells are split as GFM splits them: one outer
+    ``|`` off each end, then at every ``|``, empty cells kept. Any other line
+    with a ``|``, a ``|`` line after the run has ended, an escaped ``\\|``, a
+    row whose cell count is not the header's, a missing delimiter row, an HTML
+    tag or a code fence fails: the rendered page would not show such a row as
+    the reader reads it.
     """
     text = THIRD_PARTY.read_text(encoding="utf-8")
-    assert "<!--" not in text and "```" not in text and "~~~" not in text
+    assert not re.search(r"<[A-Za-z!/?]|```|~~~|\\\|", text)
+    lines = text.splitlines()
     sections = {}
     heading = None
     ended = False
-    for line in text.splitlines():
+    for number, line in enumerate(lines):
         if line.startswith("## "):
             heading, ended = line[3:].strip(), False
             assert heading not in sections, f"two sections {heading!r}"
             sections[heading] = []
-        elif line.strip().startswith("|"):
-            assert heading is not None and not ended, f"a row outside a table: {line!r}"
-            sections[heading].append([cell.strip() for cell in line.strip().strip("|").split("|")])
+        elif "|" in line:
+            row = TABLE_ROW.fullmatch(line)
+            assert row and heading is not None and not ended, f"an unread row: {line!r}"
+            around = [lines[number - 1], lines[number + 1] if number + 1 < len(lines) else ""]
+            assert all(other == "" or "|" in other for other in around), f"no blank line: {line!r}"
+            sections[heading].append([cell.strip() for cell in row[1].split("|")])
         elif heading is not None and sections[heading]:
             ended = True
     for heading, rows in sections.items():
