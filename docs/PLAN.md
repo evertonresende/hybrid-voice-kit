@@ -1756,10 +1756,10 @@ The T23b row counts one CLI process per turn and repetition: 3 turns × 1 repeti
     - `.venv/bin/python -m pytest -q` gave 876 passed, `.venv/bin/ruff check .` was clean and `bash -n colab/m4_run.sh` gave 0 before each commit; the first commit gave 870.
     - The new Quick start block, run once on the local machine with a 1 s synthetic tone and the loopback fake, gave rc 0, `INFO route=local total_ms=1.174` and a reply of 26,924 B; with `out/quickstart/missing.wav` it gave rc 2 and no reply; no fake process was left, and `git status --porcelain` listed `README.md` only.
     - `not run`: every model, the CI versions (O6) and the phone runs.
-  - **Round 4.** The planner fixed the round-3 review directly ("Round 4 of T24"), on 2026-11-30 on the local machine (Linux x86_64, 8 CPUs, Python 3.12.3), on top of `850a8c3`, in five commits: `f822404` (the PyAV cell), `c2f514a` (the tests), `2796aea` (the README), `6094e9d` (the SHAs of this Status and the R3-3 count) and the commit `docs(plan): record T24 round 4 and its re-check rule` (this record and "Round 4 of T24").
-    - Red, then green: the `tests/test_third_party.py` of `c2f514a` on the tree of `850a8c3` gives 1 failed, 10 passed (`test_every_installed_distribution_has_its_row_version_and_licence`, on `av`: `'BSD-3-Clause' not quoted`); on the tree of `c2f514a` it gives 11 passed.
-    - The 34 mutations of R4-3: with the test of `850a8c3`, the 12 of R3-6 and the 2 extras of the review are red and the 20 of round 4 are green; with the test of `c2f514a`, all 34 are red, each on its named test. M11 now gives 4 failed, 7 passed.
-    - `.venv/bin/python -m pytest -q` gave 876 passed, `.venv/bin/ruff check .` was clean and `bash -n colab/m4_run.sh` gave 0 before each of the five commits. Round 4 adds no test function, so each of the five commits holds 876 tests.
+  - **Round 4.** The planner fixed the round-3 review directly ("Round 4 of T24"), on 2026-11-30 on the local machine (Linux x86_64, 8 CPUs, Python 3.12.3), on top of `850a8c3`, in seven commits: `f822404` (the PyAV cell), `c2f514a` (the tests), `2796aea` (the README), `6094e9d` (the SHAs of this Status and the R3-3 count), `c9d9c5b` (this record and "Round 4 of T24"), `b7c8332` (the alias lookup and the repeated JSON keys, R4-2) and the commit `docs(plan): record the T24 round-4 alias and JSON-key fix` (this record, updated).
+    - Red, then green: the `tests/test_third_party.py` of `b7c8332` on the tree of `850a8c3` gives 1 failed, 10 passed (`test_every_installed_distribution_has_its_row_version_and_licence`, on `av`: `'BSD-3-Clause' not quoted`); on the tree of `b7c8332` it gives 11 passed.
+    - The 37 mutations of R4-3: with the test of `850a8c3`, the 12 of R3-6, the 2 extras of the review and C1 are red, and the other 22 of round 4 are green; with the test of `b7c8332`, all 37 are red, each on its named test. M11 now gives 4 failed, 7 passed.
+    - `.venv/bin/python -m pytest -q` gave 876 passed, `.venv/bin/ruff check .` was clean and `bash -n colab/m4_run.sh` gave 0 before each of the seven commits. Round 4 adds no test function, so each of the seven commits holds 876 tests.
     - `benchmarks/results/installed.json` is byte for byte the file of `850a8c3`.
     - `not run`: every model, the CI versions (O6), the phone runs, and CI on these commits, which are not pushed.
 - **Goal:** the README claims only what ran, and every source is listed with its licence (B5).
@@ -3205,7 +3205,7 @@ The Piper revision changed in one Piper row only stays green, by design: the oth
 
 #### R3-7. Acceptance of round 3
 
-These boxes hold at `850a8c3`. At the round-4 HEAD, boxes 1, 3 and 4 are superseded as "What round 4 supersedes" in "Round 4 of T24" says.
+These boxes hold at `850a8c3`. At the round-4 HEAD, boxes 1, 2, 3 and 4 are superseded as "What round 4 supersedes" in "Round 4 of T24" says.
 
 - [x] The manifest is file 1, byte for byte, and every distribution in it has a row with each observed version and its declared licence (I2). `THIRD_PARTY.md` has the sha256 of file 2.
 - [x] I1, I3, I4 and I5 hold, and the new `tests/test_third_party.py` passes 11. On the tree of `a91521e` plus file 1, it gives 2 failed, 9 passed.
@@ -3245,25 +3245,25 @@ Fixed on 2026-11-30 (UTC) on the local machine (Linux x86_64, 8 CPUs, Python 3.1
 - **What round 4 supersedes.** The boxes of R3-7 hold at `850a8c3`. At the round-4 HEAD:
   - R3-4 file 2 and R3-7 box 1: `THIRD_PARTY.md` differs from file 2 in the PyAV Licence cell only. Its sha256 is `25ef2f8c920e637cf4333ad4140be603c409a08203f447ed706e6c20675e53d8`.
   - R3-4 file 3 and R3-7 box 4: `README.md` differs from file 3 in line 58 only. Its sha256 is `b30cdfb10b69a4f223e2d8ef78e7ed658bc46d30bc1ea160be24262e47638f7f`.
-  - R3-4 file 4: `tests/test_third_party.py` is the file of `c2f514a`, sha256 `35bd4d4eede50bca851ba5cbff0d6695f4f59215e50d0dcb1cd76a303e2f0a18`.
+  - R3-4 file 4 and R3-7 box 2: `tests/test_third_party.py` is the file of `b7c8332`, sha256 `407d1d7f19de0fb22177ead63e0fc99a69087b66d7dd42f85b902be473e24934`. Its red, then green, is in the `Round 4` bullet of the T24 Status.
   - How a value matches, in the "row it needs" cells of R3-1 I2, I4 and I5 and in R3-5 item 6: the comparisons are those of R4-1.
   - R3-6 M11 and R3-7 box 3: M11 now gives 4 failed, 7 passed (R4-3).
   - File 1, the manifest, is unchanged: sha256 `2d054abc6793399eb7d1efc914e6308b82220e55dd09fb9c958c2e0266e09ff6`.
 
 #### R4-1. What each test reads and compares
 
-Every test reads `THIRD_PARTY.md` the same way, and fails when it cannot. The file holds no HTML comment and no code fence. Each `## ` section has at most one table: the run of lines that start with `|` under its heading. A `|` line after that run fails, the second line of the run is the delimiter row, and every row has the header's cell count. A section has one row per first cell without backticks, and the three distribution sections together have one row per PEP 503 form of it.
+Every test reads `THIRD_PARTY.md` the same way, and fails when it cannot. The file holds no HTML comment and no code fence. Each `## ` section has at most one table: the run of lines that start with `|` under its heading. A `|` line after that run fails, the second line of the run is the delimiter row, and every row has the header's cell count. Each section that a test looks up by first cell (every table but *Host tools for the phone measurement*, which no test reads) has one row per first cell without backticks, and the three distribution sections together have one row per PEP 503 form of it. Every JSON is read with `json`, and a key repeated in one object fails.
 
 | Test | Reads, and fails on what it cannot read | Compares with `==` |
 |---|---|---|
-| `test_every_pyproject_requirement_has_a_row` | `pyproject.toml` with `tomllib`: `[build-system].requires`, `dependencies` and every extra | the PEP 503 name of each requirement, or the key that `ALIASES` gives it, against the PEP 503 first cell of one distribution row |
+| `test_every_pyproject_requirement_has_a_row` | `pyproject.toml` with `tomllib`: `[build-system].requires`, `dependencies` and every extra | the name of each requirement against the first cell of one distribution row: for the four `ALIASES`, the exact cell they give; for any other name, both in PEP 503 form |
 | `test_every_backend_id_has_a_row` | `stt.BACKENDS`, `tts.VOICES` and `train.BACKBONES` | each id against a whole first cell of *Backend ids*, without backticks |
 | `test_openwakeword_and_tflite_are_runtimes` | the tables | `openWakeWord` and `TFLite Runtime` against whole first cells of *Runtimes and phonemizers*, and against none of *Models, voices and datasets* |
 | `test_onnx_runtime_names_every_user` | the tables | the whole *Used for* cell of `ONNX Runtime` against `ONNX_RUNTIME_USERS` |
 | `test_gpl_rows_serve_the_measurement_only` | the tables | the whole *Commercial use* cell of `piper-tts`, `espeak-ng`, `phonemizer` and `espeakng-loader` against `GPL_CELLS`, where `espeakng-loader` has its own text |
 | `test_the_manifest_is_well_formed` | the manifest, with `json` | the top keys against `records`, `rule` and `distributions`; the record names against `RECORDS`; the keys of each entry against `FIELDS`; `wheel` is `null` for `local-dev`, and for `t23b` a wheel file name whose PEP 503 distribution and version equal the entry's |
 | `test_the_manifest_holds_every_recorded_requirement` | `pyproject.toml`; a requirement with `==` must be `name==version` | `(name, the whole version after ==)` against a `(name, version)` of the manifest |
-| `test_every_installed_distribution_has_its_row_version_and_licence` | the manifest and the tables | the version against the first token, up to its first space, of a `"; "` statement of the version cell, where the rest of that statement is exactly ``(local `.venv`)`` for `local-dev` and anything else for `t23b`; and `declared` against the whole Licence cell or a whole backticked span of it |
+| `test_every_installed_distribution_has_its_row_version_and_licence` | the manifest and the tables | the row as in the first test; the version against the first token, up to its first space, of a `"; "` statement of the version cell, where the rest of that statement is exactly ``(local `.venv`)`` for `local-dev` and anything else for `t23b`; and `declared` against the whole Licence cell or a whole backticked span of it |
 | `test_every_run_record_package_is_in_the_manifest` | the `packages` of `run` and `score_run` in each result JSON | `(PEP 503 name, version)` against a pair of the manifest |
 | `test_every_pinned_download_has_a_model_row` | `colab/*.sh`: every `*_REPO`, `*_REV` or `*_RELEASE` assignment is `NAME="value"`, every `*_REV` is 40 hex digits, and every GitHub release URL is `https://github.com/<owner>/<repo>/releases/download/$<NAME>_RELEASE/`; `fleurs`; `train.BACKBONES` | `(repository, version cell)` of a *Models, voices and datasets* row. The Source link is one `https` URL with no query or fragment, on `huggingface.co` (with `datasets/` for a dataset) or `github.com`, and its repository is that prefix and the next two path segments. The version cell is whole: `` `<revision>` `` or `` tag `<tag>` `` |
 | `test_every_ci_action_has_a_row` | `.github/workflows/*.yml` and `*.yaml`: every line with a `uses` key, outside a comment line, is `- uses: <owner>/<repo>@<ref>`, with optional quotes and an optional ` #` comment | `<owner>/<repo>` against a whole first cell of *CI actions*, and `<ref>` against the first backticked span of its version cell |
@@ -3276,7 +3276,7 @@ Outside the promise, by design:
 - a `null` `declared`: R3-1 has the row name the licence file in prose, which is read by hand;
 - the label of a `t23b` version, other than that it is not the `local-dev` one;
 - the *Commercial use* cells other than the four GPL rows: the marks of R3-D3 are read by hand;
-- the spelling of a first cell within its PEP 503 form: `hf_xet` and `hf-xet` are one key, as I1 says.
+- the spelling of a first cell within its PEP 503 form, except the four `ALIASES` keys, which are exact: `hf_xet` and `hf-xet` are one key, as I1 says.
 
 #### R4-2. The findings, as edits
 
@@ -3290,10 +3290,11 @@ Outside the promise, by design:
 | 7 | `2796aea` | Line 58 of `README.md` says `Every measured number comes from`. |
 | 8 | `6094e9d` | The four `this commit` of the T24 Status name `a91521e` (three of them) and `850a8c3` (one). |
 | 9 | `6094e9d` | R3-3 says 23 entries change or delete. |
+| — | `b7c8332` | Found by the planner's own check, after `c9d9c5b`. `c2f514a` looked the four `ALIASES` rows up by the PEP 503 form of their first cell, so C1 of R4-3 passed, which the test of `850a8c3` caught; the alias lookup is by exact key again. `json.loads` kept the last of two equal keys (C2, C3); every JSON the tests read now fails on a repeated key. |
 
 #### R4-3. Mutations
 
-Each mutation was applied to a scratch copy of `git archive` of the tree named, then `.venv/bin/python -m pytest -q -p no:cacheprovider -rf tests/test_third_party.py` ran in that copy, on 2026-11-30 on the local machine. Each edit had to match exactly once, or exactly as many times as the row says, and a mutation counts as red only when its named test fails. The old test is the one of `850a8c3`, run on the tree of `850a8c3`. The new test is the one of `c2f514a`, run on the tree of `c2f514a`. A row of `THIRD_PARTY.md` is found by its first cell. Without a mutation, both trees give 11 passed.
+Each mutation was applied to a scratch copy of `git archive` of the tree named, then `.venv/bin/python -m pytest -q -p no:cacheprovider -rf tests/test_third_party.py` ran in that copy, on 2026-11-30 on the local machine. Each edit had to match exactly once, or exactly as many times as the row says, and a mutation counts as red only when its named test fails. The old test is the one of `850a8c3`, run on the tree of `850a8c3`. The new test is the one of `b7c8332`, run on the tree of `b7c8332`. A row of `THIRD_PARTY.md` is found by its first cell. Without a mutation, both trees give 11 passed.
 
 The named tests: `installed` is `test_every_installed_distribution_has_its_row_version_and_licence`, `backend` is `test_every_backend_id_has_a_row`, `gpl` is `test_gpl_rows_serve_the_measurement_only`, `onnx` is `test_onnx_runtime_names_every_user`, `format` is `test_the_manifest_is_well_formed`, `holds` is `test_the_manifest_holds_every_recorded_requirement`, `records` is `test_every_run_record_package_is_in_the_manifest`, `pinned` is `test_every_pinned_download_has_a_model_row` and `ci` is `test_every_ci_action_has_a_row`.
 
@@ -3333,8 +3334,11 @@ The named tests: `installed` is `test_every_installed_distribution_has_its_row_v
 | B2 | reader | a second `hf-xet` row, `9.9.9 (T23b)`, before the right one | `installed` | 11 passed | 2 failed, 9 passed: every test that reads the distribution rows |
 | B3 | reader | the `hf-xet` row between a `<!--` line and a `-->` line | `installed` | 11 passed | 8 failed, 3 passed: every test that reads the table |
 | B4 | reader | the `hf-xet` row moved below the *Installed dependencies* table, after a blank line | `installed` | 11 passed | 8 failed, 3 passed: every test that reads the table |
+| C1 | reader | the `PyTorch` first cell written `pytorch` | `installed` | 2 failed, 9 passed | 2 failed, 9 passed (at `c2f514a`: 11 passed, fixed in `b7c8332`) |
+| C2 | reader | in the `torch` entry of the manifest, `"version": "9.9.9",` before its `"version": "2.15.0",` | `format` | 11 passed | 4 failed, 7 passed: every test that reads the manifest |
+| C3 | reader | in `run.packages` of `m4-run.json`, `"torch": "9.9.9",` before its `"torch": "2.15.0",` | `records` | 11 passed | 1 failed, 10 passed |
 
-So the old test passes every one of the 20 mutations of round 4, and the new test fails all 34, each on its named test.
+So the old test passes 22 of the 23 mutations of round 4, and fails only C1. The new test fails all 37, each on its named test.
 
 #### Re-check rule of the plan fix (round 4)
 
