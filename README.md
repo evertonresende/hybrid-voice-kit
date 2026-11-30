@@ -55,7 +55,7 @@ The decision model is a small model with a decision head that returns calibrated
 - **Python first.** Training, the reference pipeline, its text-server client and every benchmark are Python. A phone layer is meant to stay thin: run exported models and match the Python reference in tests. Round 1 has no phone layer.
 - **Portuguese first.** Speech to text and the voices are measured in Brazilian Portuguese, on FLEURS `pt_br`; the decision dataset and the M1 wake word trainer are Brazilian Portuguese too.
 - **Cost by design.** The design keeps the audio on the device and sends only text to the server. A turn the decision model keeps never reaches the server: in the M4 run, the known-intent turn took the `local` route in 5 of 5 repetitions ([BENCHMARKS.md §6](docs/BENCHMARKS.md#6-pipeline-m4)).
-- **Honest numbers.** Every number comes from the committed result JSON of its run, with its command, date and machine, and each results page states its limits ([BENCHMARKS.md §7](docs/BENCHMARKS.md#7-limits), [DECISION_MODEL.md §7](docs/DECISION_MODEL.md#7-limits)).
+- **Honest numbers.** Every measured number comes from the committed result JSON of its run, with its command, date and machine, and each results page states its limits ([BENCHMARKS.md §7](docs/BENCHMARKS.md#7-limits), [DECISION_MODEL.md §7](docs/DECISION_MODEL.md#7-limits)).
 
 ## Building blocks
 
