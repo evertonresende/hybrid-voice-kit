@@ -1,0 +1,569 @@
+{
+  "records": {
+    "t23b": "The T23b cell log (sha256 619acda81e8fd54caeb7e7395b056a76cb14a067724b4c0afab9f41ca442eadf, kept outside the repo): every distribution named by a `Collecting` or `Requirement already satisfied:` line of `bash colab/m4_run.sh setup` (log lines 51-279), plus `pip`, with the version of `python -m pip list --format=freeze` (log lines 327-1059); Colab, Tesla T4, CPython 3.13.16, Linux x86_64, git 5df8b37b752fd1e15b5a9256b9e221edd2c88089, 2026-11-29.",
+    "local-dev": "`.venv/bin/python -m pip list --format=freeze` of the local `.venv`, installed with `pip install -e '.[dev]'`; local machine, CPython 3.12.3, Linux x86_64, 2026-11-29."
+  },
+  "rule": "declared = License-Expression of the wheel metadata; else License when it is one line of at most 80 characters; else the License :: classifiers, last segment, joined by \"; \"; else null. The metadata is the PEP 658 file of `wheel` on PyPI, or the installed METADATA for `local-dev`.",
+  "distributions": [
+    {
+      "name": "annotated-doc",
+      "version": "0.0.5",
+      "record": "t23b",
+      "wheel": "annotated_doc-0.0.5-py3-none-any.whl",
+      "declared": "MIT"
+    },
+    {
+      "name": "anyio",
+      "version": "4.16.0",
+      "record": "t23b",
+      "wheel": "anyio-4.16.0-py3-none-any.whl",
+      "declared": "MIT"
+    },
+    {
+      "name": "attrs",
+      "version": "26.1.0",
+      "record": "t23b",
+      "wheel": "attrs-26.1.0-py3-none-any.whl",
+      "declared": "MIT"
+    },
+    {
+      "name": "av",
+      "version": "19.0.2",
+      "record": "t23b",
+      "wheel": "av-19.0.2-cp312-abi3-manylinux_2_28_x86_64.whl",
+      "declared": "BSD-3-Clause"
+    },
+    {
+      "name": "certifi",
+      "version": "2026.10.23",
+      "record": "t23b",
+      "wheel": "certifi-2026.10.23-py3-none-any.whl",
+      "declared": "MPL-2.0"
+    },
+    {
+      "name": "click",
+      "version": "8.5.0",
+      "record": "t23b",
+      "wheel": "click-8.5.0-py3-none-any.whl",
+      "declared": "BSD-3-Clause"
+    },
+    {
+      "name": "cloudpickle",
+      "version": "3.1.2",
+      "record": "t23b",
+      "wheel": "cloudpickle-3.1.2-py3-none-any.whl",
+      "declared": "BSD-3-Clause"
+    },
+    {
+      "name": "ctranslate2",
+      "version": "4.9.1",
+      "record": "t23b",
+      "wheel": "ctranslate2-4.9.1-cp313-cp313-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+      "declared": "MIT"
+    },
+    {
+      "name": "cuda-bindings",
+      "version": "13.0.3",
+      "record": "t23b",
+      "wheel": "cuda_bindings-13.0.3-cp313-cp313-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl",
+      "declared": "LicenseRef-NVIDIA-SOFTWARE-LICENSE"
+    },
+    {
+      "name": "cuda-pathfinder",
+      "version": "1.8.5",
+      "record": "t23b",
+      "wheel": "cuda_pathfinder-1.8.5-py3-none-any.whl",
+      "declared": "Apache-2.0"
+    },
+    {
+      "name": "cuda-toolkit",
+      "version": "13.2.2",
+      "record": "t23b",
+      "wheel": "cuda_toolkit-13.2.2-py2.py3-none-any.whl",
+      "declared": null
+    },
+    {
+      "name": "dlinfo",
+      "version": "2.0.0",
+      "record": "t23b",
+      "wheel": "dlinfo-2.0.0-py3-none-any.whl",
+      "declared": "MIT"
+    },
+    {
+      "name": "espeakng-loader",
+      "version": "0.2.4",
+      "record": "t23b",
+      "wheel": "espeakng_loader-0.2.4-py3-none-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+      "declared": null
+    },
+    {
+      "name": "faster-whisper",
+      "version": "1.2.1",
+      "record": "t23b",
+      "wheel": "faster_whisper-1.2.1-py3-none-any.whl",
+      "declared": "MIT"
+    },
+    {
+      "name": "filelock",
+      "version": "4.2.7",
+      "record": "t23b",
+      "wheel": "filelock-4.2.7-py3-none-any.whl",
+      "declared": "MIT"
+    },
+    {
+      "name": "flatbuffers",
+      "version": "25.12.19",
+      "record": "t23b",
+      "wheel": "flatbuffers-25.12.19-py2.py3-none-any.whl",
+      "declared": "Apache 2.0"
+    },
+    {
+      "name": "fsspec",
+      "version": "2025.12.0",
+      "record": "t23b",
+      "wheel": "fsspec-2025.12.0-py3-none-any.whl",
+      "declared": "BSD-3-Clause"
+    },
+    {
+      "name": "h11",
+      "version": "0.16.0",
+      "record": "t23b",
+      "wheel": "h11-0.16.0-py3-none-any.whl",
+      "declared": "MIT"
+    },
+    {
+      "name": "hf-xet",
+      "version": "1.8.0",
+      "record": "t23b",
+      "wheel": "hf_xet-1.8.0-cp38-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+      "declared": "Apache-2.0"
+    },
+    {
+      "name": "httpcore",
+      "version": "1.0.9",
+      "record": "t23b",
+      "wheel": "httpcore-1.0.9-py3-none-any.whl",
+      "declared": "BSD-3-Clause"
+    },
+    {
+      "name": "httpx",
+      "version": "0.28.1",
+      "record": "t23b",
+      "wheel": "httpx-0.28.1-py3-none-any.whl",
+      "declared": "BSD-3-Clause"
+    },
+    {
+      "name": "huggingface-hub",
+      "version": "1.33.0",
+      "record": "t23b",
+      "wheel": "huggingface_hub-1.33.0-py3-none-any.whl",
+      "declared": "Apache-2.0"
+    },
+    {
+      "name": "idna",
+      "version": "3.20",
+      "record": "t23b",
+      "wheel": "idna-3.20-py3-none-any.whl",
+      "declared": "BSD-3-Clause"
+    },
+    {
+      "name": "iniconfig",
+      "version": "2.3.1",
+      "record": "local-dev",
+      "wheel": null,
+      "declared": "MIT"
+    },
+    {
+      "name": "jinja2",
+      "version": "3.1.6",
+      "record": "t23b",
+      "wheel": "jinja2-3.1.6-py3-none-any.whl",
+      "declared": "BSD License"
+    },
+    {
+      "name": "joblib",
+      "version": "1.6.0",
+      "record": "t23b",
+      "wheel": "joblib-1.6.0-py3-none-any.whl",
+      "declared": "BSD-3-Clause"
+    },
+    {
+      "name": "kokoro-onnx",
+      "version": "0.6.1",
+      "record": "t23b",
+      "wheel": "kokoro_onnx-0.6.1-py3-none-any.whl",
+      "declared": null
+    },
+    {
+      "name": "markdown-it-py",
+      "version": "4.2.0",
+      "record": "t23b",
+      "wheel": "markdown_it_py-4.2.0-py3-none-any.whl",
+      "declared": "MIT License"
+    },
+    {
+      "name": "markupsafe",
+      "version": "3.0.4",
+      "record": "t23b",
+      "wheel": "markupsafe-3.0.4-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+      "declared": "BSD-3-Clause"
+    },
+    {
+      "name": "mdurl",
+      "version": "0.1.2",
+      "record": "t23b",
+      "wheel": "mdurl-0.1.2-py3-none-any.whl",
+      "declared": "MIT License"
+    },
+    {
+      "name": "mpmath",
+      "version": "1.3.0",
+      "record": "t23b",
+      "wheel": "mpmath-1.3.0-py3-none-any.whl",
+      "declared": "BSD"
+    },
+    {
+      "name": "networkx",
+      "version": "3.7",
+      "record": "t23b",
+      "wheel": "networkx-3.7-py3-none-any.whl",
+      "declared": "BSD-3-Clause"
+    },
+    {
+      "name": "numpy",
+      "version": "2.5.5",
+      "record": "local-dev",
+      "wheel": null,
+      "declared": "BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0"
+    },
+    {
+      "name": "numpy",
+      "version": "2.4.6",
+      "record": "t23b",
+      "wheel": "numpy-2.4.6-cp313-cp313-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+      "declared": "BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0"
+    },
+    {
+      "name": "nvidia-cublas",
+      "version": "13.4.1.3",
+      "record": "t23b",
+      "wheel": "nvidia_cublas-13.4.1.3-py3-none-manylinux_2_27_x86_64.whl",
+      "declared": "LicenseRef-NVIDIA-Proprietary"
+    },
+    {
+      "name": "nvidia-cuda-cccl",
+      "version": "13.0.85",
+      "record": "t23b",
+      "wheel": "nvidia_cuda_cccl-13.0.85-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+      "declared": "LicenseRef-NVIDIA-Proprietary"
+    },
+    {
+      "name": "nvidia-cuda-cupti",
+      "version": "13.2.86",
+      "record": "t23b",
+      "wheel": "nvidia_cuda_cupti-13.2.86-py3-none-manylinux_2_25_x86_64.whl",
+      "declared": "LicenseRef-NVIDIA-Proprietary"
+    },
+    {
+      "name": "nvidia-cuda-nvrtc",
+      "version": "13.2.86",
+      "record": "t23b",
+      "wheel": "nvidia_cuda_nvrtc-13.2.86-py3-none-manylinux2010_x86_64.manylinux_2_12_x86_64.whl",
+      "declared": "LicenseRef-NVIDIA-Proprietary"
+    },
+    {
+      "name": "nvidia-cuda-runtime",
+      "version": "13.2.86",
+      "record": "t23b",
+      "wheel": "nvidia_cuda_runtime-13.2.86-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+      "declared": "LicenseRef-NVIDIA-Proprietary"
+    },
+    {
+      "name": "nvidia-cudnn-cu13",
+      "version": "9.26.0.51",
+      "record": "t23b",
+      "wheel": "nvidia_cudnn_cu13-9.26.0.51-py3-none-manylinux_2_27_x86_64.whl",
+      "declared": "LicenseRef-NVIDIA-Proprietary"
+    },
+    {
+      "name": "nvidia-cufft",
+      "version": "12.2.0.57",
+      "record": "t23b",
+      "wheel": "nvidia_cufft-12.2.0.57-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+      "declared": "LicenseRef-NVIDIA-Proprietary"
+    },
+    {
+      "name": "nvidia-cufile",
+      "version": "1.17.1.22",
+      "record": "t23b",
+      "wheel": "nvidia_cufile-1.17.1.22-py3-none-manylinux_2_27_x86_64.whl",
+      "declared": "LicenseRef-NVIDIA-Proprietary"
+    },
+    {
+      "name": "nvidia-cusolver",
+      "version": "12.2.0.11",
+      "record": "t23b",
+      "wheel": "nvidia_cusolver-12.2.0.11-py3-none-manylinux_2_27_x86_64.whl",
+      "declared": "LicenseRef-NVIDIA-Proprietary"
+    },
+    {
+      "name": "nvidia-cusparse",
+      "version": "12.7.10.12",
+      "record": "t23b",
+      "wheel": "nvidia_cusparse-12.7.10.12-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+      "declared": "LicenseRef-NVIDIA-Proprietary"
+    },
+    {
+      "name": "nvidia-cusparselt-cu13",
+      "version": "0.8.1",
+      "record": "t23b",
+      "wheel": "nvidia_cusparselt_cu13-0.8.1-py3-none-manylinux2014_x86_64.whl",
+      "declared": "NVIDIA Proprietary Software"
+    },
+    {
+      "name": "nvidia-nccl-cu13",
+      "version": "2.30.7",
+      "record": "t23b",
+      "wheel": "nvidia_nccl_cu13-2.30.7-py3-none-manylinux_2_18_x86_64.whl",
+      "declared": "LicenseRef-NVIDIA-Proprietary"
+    },
+    {
+      "name": "nvidia-nvjitlink",
+      "version": "13.4.92",
+      "record": "t23b",
+      "wheel": "nvidia_nvjitlink-13.4.92-py3-none-manylinux2010_x86_64.manylinux_2_12_x86_64.whl",
+      "declared": "LicenseRef-NVIDIA-Proprietary"
+    },
+    {
+      "name": "nvidia-nvshmem-cu13",
+      "version": "3.7.2",
+      "record": "t23b",
+      "wheel": "nvidia_nvshmem_cu13-3.7.2-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+      "declared": "LicenseRef-NVIDIA-Proprietary"
+    },
+    {
+      "name": "nvidia-nvtx",
+      "version": "13.2.86",
+      "record": "t23b",
+      "wheel": "nvidia_nvtx-13.2.86-py3-none-manylinux1_x86_64.manylinux_2_5_x86_64.whl",
+      "declared": "LicenseRef-NVIDIA-Proprietary"
+    },
+    {
+      "name": "onnxruntime",
+      "version": "1.32.0",
+      "record": "t23b",
+      "wheel": "onnxruntime-1.32.0-cp313-cp313-manylinux_2_28_x86_64.whl",
+      "declared": "MIT License"
+    },
+    {
+      "name": "packaging",
+      "version": "26.4",
+      "record": "local-dev",
+      "wheel": null,
+      "declared": "Apache-2.0 OR BSD-2-Clause"
+    },
+    {
+      "name": "packaging",
+      "version": "26.3",
+      "record": "t23b",
+      "wheel": "packaging-26.3-py3-none-any.whl",
+      "declared": "Apache-2.0 OR BSD-2-Clause"
+    },
+    {
+      "name": "pathvalidate",
+      "version": "3.3.1",
+      "record": "t23b",
+      "wheel": "pathvalidate-3.3.1-py3-none-any.whl",
+      "declared": "MIT License"
+    },
+    {
+      "name": "phonemizer",
+      "version": "3.6.0",
+      "record": "t23b",
+      "wheel": "phonemizer-3.6.0-py3-none-any.whl",
+      "declared": "GNU General Public License v3 or later (GPLv3+)"
+    },
+    {
+      "name": "pip",
+      "version": "24.0",
+      "record": "local-dev",
+      "wheel": null,
+      "declared": "MIT"
+    },
+    {
+      "name": "pip",
+      "version": "26.2.2",
+      "record": "t23b",
+      "wheel": "pip-26.2.2-py3-none-any.whl",
+      "declared": "MIT"
+    },
+    {
+      "name": "piper-tts",
+      "version": "1.8.0",
+      "record": "t23b",
+      "wheel": "piper_tts-1.8.0-cp39-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.manylinux_2_28_x86_64.whl",
+      "declared": "GPL-3.0-or-later"
+    },
+    {
+      "name": "pluggy",
+      "version": "1.7.0",
+      "record": "local-dev",
+      "wheel": null,
+      "declared": "MIT"
+    },
+    {
+      "name": "protobuf",
+      "version": "6.33.6",
+      "record": "t23b",
+      "wheel": "protobuf-6.33.6-cp39-abi3-manylinux2014_x86_64.whl",
+      "declared": "3-Clause BSD License"
+    },
+    {
+      "name": "pygments",
+      "version": "2.21.0",
+      "record": "local-dev",
+      "wheel": null,
+      "declared": "BSD-2-Clause"
+    },
+    {
+      "name": "pygments",
+      "version": "2.21.0",
+      "record": "t23b",
+      "wheel": "pygments-2.21.0-py3-none-any.whl",
+      "declared": "BSD-2-Clause"
+    },
+    {
+      "name": "pytest",
+      "version": "9.2.0",
+      "record": "local-dev",
+      "wheel": null,
+      "declared": "MIT"
+    },
+    {
+      "name": "pyyaml",
+      "version": "6.0.3",
+      "record": "t23b",
+      "wheel": "pyyaml-6.0.3-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+      "declared": "MIT"
+    },
+    {
+      "name": "regex",
+      "version": "2025.11.3",
+      "record": "t23b",
+      "wheel": "regex-2025.11.3-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+      "declared": "Apache-2.0 AND CNRI-Python"
+    },
+    {
+      "name": "rich",
+      "version": "13.9.4",
+      "record": "t23b",
+      "wheel": "rich-13.9.4-py3-none-any.whl",
+      "declared": "MIT"
+    },
+    {
+      "name": "ruff",
+      "version": "0.17.6",
+      "record": "local-dev",
+      "wheel": null,
+      "declared": "MIT"
+    },
+    {
+      "name": "safetensors",
+      "version": "0.8.0",
+      "record": "t23b",
+      "wheel": "safetensors-0.8.0-cp310-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+      "declared": "Apache Software License"
+    },
+    {
+      "name": "setuptools",
+      "version": "80.10.2",
+      "record": "t23b",
+      "wheel": "setuptools-80.10.2-py3-none-any.whl",
+      "declared": "MIT"
+    },
+    {
+      "name": "shellingham",
+      "version": "1.5.4",
+      "record": "t23b",
+      "wheel": "shellingham-1.5.4-py2.py3-none-any.whl",
+      "declared": "ISC License"
+    },
+    {
+      "name": "sherpa-onnx",
+      "version": "2.0.3",
+      "record": "t23b",
+      "wheel": "sherpa_onnx-2.0.3-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+      "declared": "Apache licensed, as found in the LICENSE file"
+    },
+    {
+      "name": "sherpa-onnx-core",
+      "version": "2.0.3",
+      "record": "t23b",
+      "wheel": "sherpa_onnx_core-2.0.3-py3-none-manylinux2014_x86_64.whl",
+      "declared": "Apache-2.0"
+    },
+    {
+      "name": "silero-vad",
+      "version": "6.3",
+      "record": "t23b",
+      "wheel": "silero_vad-6.3-py3-none-any.whl",
+      "declared": "MIT License"
+    },
+    {
+      "name": "sympy",
+      "version": "1.14.0",
+      "record": "t23b",
+      "wheel": "sympy-1.14.0-py3-none-any.whl",
+      "declared": "BSD"
+    },
+    {
+      "name": "tokenizers",
+      "version": "0.23.3",
+      "record": "t23b",
+      "wheel": "tokenizers-0.23.3-cp310-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+      "declared": "Apache Software License"
+    },
+    {
+      "name": "torch",
+      "version": "2.15.0",
+      "record": "t23b",
+      "wheel": "torch-2.15.0-cp313-cp313-manylinux_2_28_x86_64.whl",
+      "declared": "Apache-2.0 AND Apache-2.0 WITH LLVM-exception AND BSD-2-Clause AND BSD-3-Clause AND BSL-1.0 AND ISC AND MIT AND Zlib"
+    },
+    {
+      "name": "tqdm",
+      "version": "4.67.3",
+      "record": "t23b",
+      "wheel": "tqdm-4.67.3-py3-none-any.whl",
+      "declared": "MPL-2.0 AND MIT"
+    },
+    {
+      "name": "transformers",
+      "version": "5.24.1",
+      "record": "t23b",
+      "wheel": "transformers-5.24.1-py3-none-any.whl",
+      "declared": "Apache 2.0 License"
+    },
+    {
+      "name": "triton",
+      "version": "3.9.0",
+      "record": "t23b",
+      "wheel": "triton-3.9.0-cp312-abi3-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+      "declared": "MIT"
+    },
+    {
+      "name": "typer",
+      "version": "0.27.3",
+      "record": "t23b",
+      "wheel": "typer-0.27.3-py3-none-any.whl",
+      "declared": "MIT"
+    },
+    {
+      "name": "typing-extensions",
+      "version": "4.16.0",
+      "record": "t23b",
+      "wheel": "typing_extensions-4.16.0-py3-none-any.whl",
+      "declared": "PSF-2.0"
+    }
+  ]
+}
