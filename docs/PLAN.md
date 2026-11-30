@@ -1734,7 +1734,7 @@ The T23b row counts one CLI process per turn and repetition: 3 turns × 1 repeti
 
 ## T24. README state and `THIRD_PARTY.md` audit
 
-- **Status:** reopened for round 3 ("Round 3 of T24"). Rounds 1 and 2 were done, in commits `57e98b4` (the `THIRD_PARTY.md` audit), `d123d51` (the new test) and `3d6d0f9` (the `README.md`), on 2026-11-29 on the local machine (Linux x86_64, 8 CPUs, Python 3.12.3), on top of `231c20d`. They are local commits: this child does not push. Round 2 of the review is in `7fa206f` (the licence table), `1af9e55` (the test), `b642ed9` (the trainer link), `55bd30a` (the generic table and prior art), `8f4713a` (the readiness wait), `646fbe8` (the routed share and the app) and `a91521e` (the M5 link and this record).
+- **Status:** reopened for rounds 3 and 4 ("Round 3 of T24" and "Round 4 of T24"). Rounds 1 and 2 were done, in commits `57e98b4` (the `THIRD_PARTY.md` audit), `d123d51` (the new test) and `3d6d0f9` (the `README.md`), on 2026-11-29 on the local machine (Linux x86_64, 8 CPUs, Python 3.12.3), on top of `231c20d`. They are local commits: this child does not push. Round 2 of the review is in `7fa206f` (the licence table), `1af9e55` (the test), `b642ed9` (the trainer link), `55bd30a` (the generic table and prior art), `8f4713a` (the readiness wait), `646fbe8` (the routed share and the app) and `a91521e` (the M5 link and this record).
   - **The audit.** The sources were read from the extras of `pyproject.toml` (base, `dev`, `bench`, `train`, `pipeline` and `wake`), from `colab/m2_bench.sh`, `colab/m3_train.sh` and `colab/m4_run.sh`, and from `BACKEND_FILES` of `bench.stt` and `bench.tts` plus `BACKENDS`, `VOICES` and `BACKBONES`. Every model, voice, dataset, runtime and library they name has a row with its licence and its pinned version or revision. The `PyAV` row was already in, from F-04.
   - **`THIRD_PARTY.md`.** The openWakeWord and TFLite Runtime rows moved to *Runtimes and phonemizers*. The ONNX Runtime "Used for" cell now names sherpa-onnx (`parakeet-v3-int8`, `whisper-small-int8`), kokoro-onnx, Piper, Silero VAD and the openWakeWord ONNX path of the `wake` extra. The four GPL rows (`piper-tts`, `espeak-ng`, `phonemizer`, `espeakng-loader`) say they serve only the measurement runs (the T09 benchmark and the T23 measurement), never shipped. The audit also added the `huggingface_hub` row: `colab/m4_run.sh` imports it for `snapshot_download`; its licence is Apache-2.0, 1.33.0, read from the PyPI JSON on 2026-11-29 without downloading a model. No owner decision was added.
   - **Red, then green.** With the new `tests/test_third_party.py` and the table before the audit, `.venv/bin/python -m pytest -q tests/test_third_party.py` gave 3 failed, 2 passed: the reds were `test_openwakeword_and_tflite_are_runtimes`, `test_onnx_runtime_names_every_user` and `test_gpl_rows_serve_the_measurement_only`. The dependency and backend-id tests were green before and after, because those rows already existed. After the `THIRD_PARTY.md` change, the same command gave 5 passed.
@@ -1756,6 +1756,12 @@ The T23b row counts one CLI process per turn and repetition: 3 turns × 1 repeti
     - `.venv/bin/python -m pytest -q` gave 876 passed, `.venv/bin/ruff check .` was clean and `bash -n colab/m4_run.sh` gave 0 before each commit; the first commit gave 870.
     - The new Quick start block, run once on the local machine with a 1 s synthetic tone and the loopback fake, gave rc 0, `INFO route=local total_ms=1.174` and a reply of 26,924 B; with `out/quickstart/missing.wav` it gave rc 2 and no reply; no fake process was left, and `git status --porcelain` listed `README.md` only.
     - `not run`: every model, the CI versions (O6) and the phone runs.
+  - **Round 4.** The planner fixed the round-3 review directly ("Round 4 of T24"), on 2026-11-30 on the local machine (Linux x86_64, 8 CPUs, Python 3.12.3), on top of `850a8c3`, in five commits: `f822404` (the PyAV cell), `c2f514a` (the tests), `2796aea` (the README), `6094e9d` (the SHAs of this Status and the R3-3 count) and the commit `docs(plan): record T24 round 4 and its re-check rule` (this record and "Round 4 of T24").
+    - Red, then green: the `tests/test_third_party.py` of `c2f514a` on the tree of `850a8c3` gives 1 failed, 10 passed (`test_every_installed_distribution_has_its_row_version_and_licence`, on `av`: `'BSD-3-Clause' not quoted`); on the tree of `c2f514a` it gives 11 passed.
+    - The 34 mutations of R4-3: with the test of `850a8c3`, the 12 of R3-6 and the 2 extras of the review are red and the 20 of round 4 are green; with the test of `c2f514a`, all 34 are red, each on its named test. M11 now gives 4 failed, 7 passed.
+    - `.venv/bin/python -m pytest -q` gave 876 passed, `.venv/bin/ruff check .` was clean and `bash -n colab/m4_run.sh` gave 0 before each of the five commits. Round 4 adds no test function, so each of the five commits holds 876 tests.
+    - `benchmarks/results/installed.json` is byte for byte the file of `850a8c3`.
+    - `not run`: every model, the CI versions (O6), the phone runs, and CI on these commits, which are not pushed.
 - **Goal:** the README claims only what ran, and every source is listed with its licence (B5).
 - **Files:**
   - `README.md`:
@@ -3199,6 +3205,8 @@ The Piper revision changed in one Piper row only stays green, by design: the oth
 
 #### R3-7. Acceptance of round 3
 
+These boxes hold at `850a8c3`. At the round-4 HEAD, boxes 1, 3 and 4 are superseded as "What round 4 supersedes" in "Round 4 of T24" says.
+
 - [x] The manifest is file 1, byte for byte, and every distribution in it has a row with each observed version and its declared licence (I2). `THIRD_PARTY.md` has the sha256 of file 2.
 - [x] I1, I3, I4 and I5 hold, and the new `tests/test_third_party.py` passes 11. On the tree of `a91521e` plus file 1, it gives 2 failed, 9 passed.
 - [x] Each mutation of R3-6 gives its count.
@@ -3223,6 +3231,124 @@ Outside the re-check, and not a CHANGES of round 3:
 - the history of `231c20d` and earlier, and of `3d6d0f9` (T25);
 - everything O1–O6 puts out of the boundary;
 - a new kind of source that I1–I6 do not list. That one goes to the orchestrator as a proposal for a new `F-xx` task, with the boundary unchanged until the orchestrator decides.
+
+### Round 4 of T24
+
+Fixed on 2026-11-30 (UTC) on the local machine (Linux x86_64, 8 CPUs, Python 3.12.3), on top of `850a8c3`. The review of round 3 returned CHANGES on `850a8c3`, with nine blocking findings. By the rule of the flow, round 4 is the planner's: the planner fixed it directly, with no implementer.
+
+- **Finding 1 is not a CHANGES.** It blocked the `Author` header of the round-3 commits. That header is the noreply identity that AGENTS.md keeps ("Não mexa no `git config`: o e-mail noreply já está configurado"), the one of every commit of this repo. It matched a term that the orchestrator had put in the leak search by mistake. The orchestrator made the `Author` header an exception, so round 4 changes no identity, no `git config` and no existing commit for it.
+- **Why each review found more.** Each review found new strings that a test let through, for two causes:
+  - **Containment instead of equality.** The GPL test took a prefix and a suffix of the cell. The version check took the numeric part of a version. The download test took a substring of the Source link and of the version cell. The licence check took the declared string anywhere outside a longer token, the ONNX Runtime test took substrings of its cell, and `_pin` read only a numeric version. Findings 2, 3 and 4 have this cause.
+  - **Readers that skip what they cannot parse.** The `uses:` regex skipped a line with a comment, so that action was never compared (finding 5), and the format test never read `wheel` (finding 6). In the same way, the shell regex skipped an assignment in another form, a `dict` kept one of two rows with the same key, and a `|` line outside its table, or inside an HTML comment, was read as a row.
+
+  So round 4 fixes the class, not the strings: every test reads its input whole or fails, and compares the value that its name promises with `==`. R4-1 writes that promise for each test.
+- **What round 4 supersedes.** The boxes of R3-7 hold at `850a8c3`. At the round-4 HEAD:
+  - R3-4 file 2 and R3-7 box 1: `THIRD_PARTY.md` differs from file 2 in the PyAV Licence cell only. Its sha256 is `25ef2f8c920e637cf4333ad4140be603c409a08203f447ed706e6c20675e53d8`.
+  - R3-4 file 3 and R3-7 box 4: `README.md` differs from file 3 in line 58 only. Its sha256 is `b30cdfb10b69a4f223e2d8ef78e7ed658bc46d30bc1ea160be24262e47638f7f`.
+  - R3-4 file 4: `tests/test_third_party.py` is the file of `c2f514a`, sha256 `35bd4d4eede50bca851ba5cbff0d6695f4f59215e50d0dcb1cd76a303e2f0a18`.
+  - How a value matches, in the "row it needs" cells of R3-1 I2, I4 and I5 and in R3-5 item 6: the comparisons are those of R4-1.
+  - R3-6 M11 and R3-7 box 3: M11 now gives 4 failed, 7 passed (R4-3).
+  - File 1, the manifest, is unchanged: sha256 `2d054abc6793399eb7d1efc914e6308b82220e55dd09fb9c958c2e0266e09ff6`.
+
+#### R4-1. What each test reads and compares
+
+Every test reads `THIRD_PARTY.md` the same way, and fails when it cannot. The file holds no HTML comment and no code fence. Each `## ` section has at most one table: the run of lines that start with `|` under its heading. A `|` line after that run fails, the second line of the run is the delimiter row, and every row has the header's cell count. A section has one row per first cell without backticks, and the three distribution sections together have one row per PEP 503 form of it.
+
+| Test | Reads, and fails on what it cannot read | Compares with `==` |
+|---|---|---|
+| `test_every_pyproject_requirement_has_a_row` | `pyproject.toml` with `tomllib`: `[build-system].requires`, `dependencies` and every extra | the PEP 503 name of each requirement, or the key that `ALIASES` gives it, against the PEP 503 first cell of one distribution row |
+| `test_every_backend_id_has_a_row` | `stt.BACKENDS`, `tts.VOICES` and `train.BACKBONES` | each id against a whole first cell of *Backend ids*, without backticks |
+| `test_openwakeword_and_tflite_are_runtimes` | the tables | `openWakeWord` and `TFLite Runtime` against whole first cells of *Runtimes and phonemizers*, and against none of *Models, voices and datasets* |
+| `test_onnx_runtime_names_every_user` | the tables | the whole *Used for* cell of `ONNX Runtime` against `ONNX_RUNTIME_USERS` |
+| `test_gpl_rows_serve_the_measurement_only` | the tables | the whole *Commercial use* cell of `piper-tts`, `espeak-ng`, `phonemizer` and `espeakng-loader` against `GPL_CELLS`, where `espeakng-loader` has its own text |
+| `test_the_manifest_is_well_formed` | the manifest, with `json` | the top keys against `records`, `rule` and `distributions`; the record names against `RECORDS`; the keys of each entry against `FIELDS`; `wheel` is `null` for `local-dev`, and for `t23b` a wheel file name whose PEP 503 distribution and version equal the entry's |
+| `test_the_manifest_holds_every_recorded_requirement` | `pyproject.toml`; a requirement with `==` must be `name==version` | `(name, the whole version after ==)` against a `(name, version)` of the manifest |
+| `test_every_installed_distribution_has_its_row_version_and_licence` | the manifest and the tables | the version against the first token, up to its first space, of a `"; "` statement of the version cell, where the rest of that statement is exactly ``(local `.venv`)`` for `local-dev` and anything else for `t23b`; and `declared` against the whole Licence cell or a whole backticked span of it |
+| `test_every_run_record_package_is_in_the_manifest` | the `packages` of `run` and `score_run` in each result JSON | `(PEP 503 name, version)` against a pair of the manifest |
+| `test_every_pinned_download_has_a_model_row` | `colab/*.sh`: every `*_REPO`, `*_REV` or `*_RELEASE` assignment is `NAME="value"`, every `*_REV` is 40 hex digits, and every GitHub release URL is `https://github.com/<owner>/<repo>/releases/download/$<NAME>_RELEASE/`; `fleurs`; `train.BACKBONES` | `(repository, version cell)` of a *Models, voices and datasets* row. The Source link is one `https` URL with no query or fragment, on `huggingface.co` (with `datasets/` for a dataset) or `github.com`, and its repository is that prefix and the next two path segments. The version cell is whole: `` `<revision>` `` or `` tag `<tag>` `` |
+| `test_every_ci_action_has_a_row` | `.github/workflows/*.yml` and `*.yaml`: every line with a `uses` key, outside a comment line, is `- uses: <owner>/<repo>@<ref>`, with optional quotes and an optional ` #` comment | `<owner>/<repo>` against a whole first cell of *CI actions*, and `<ref>` against the first backticked span of its version cell |
+
+The workflow reader takes `*.yaml` too, because the CI host runs both extensions; R3-1 I5 named `*.yml` only.
+
+Outside the promise, by design:
+
+- text around the compared value: prose before or after a quoted licence, after a version token, or past the repository in the path of a Source link;
+- a `null` `declared`: R3-1 has the row name the licence file in prose, which is read by hand;
+- the label of a `t23b` version, other than that it is not the `local-dev` one;
+- the *Commercial use* cells other than the four GPL rows: the marks of R3-D3 are read by hand;
+- the spelling of a first cell within its PEP 503 form: `hf_xet` and `hf-xet` are one key, as I1 says.
+
+#### R4-2. The findings, as edits
+
+| Finding | Commit | What changed |
+|---|---|---|
+| 2 | `c2f514a` | `GPL_CELLS` holds the whole cell of each GPL row, the `espeakng-loader` one with `via the bundled espeak-ng`, and the test compares the four cells with `==`. |
+| 3 | `c2f514a` | `_states` compares the whole first token of a statement, so `1.8.0rc1` is not `1.8.0`, and ties the `local-dev` version to its label. In the same test, `_quotes` replaces `_holds`; `f822404` quotes the PyAV licence as its wheel declares it, since that cell was the only one with neither form. `_pin` reads the whole version after `==`. |
+| 4 | `c2f514a` | `_repository` parses the Source link with `urllib.parse.urlsplit` and returns its host and repository, and the version cell is compared whole. |
+| 5 | `c2f514a` | `_ci_actions` reads every `uses` key, quotes and comments included, or fails, and the ref is compared with the first backticked span. The shell reader of the downloads fails the same way on an assignment or a release URL it cannot read. |
+| 6 | `c2f514a` | The format test compares the keys of each entry with `FIELDS`, checks `wheel` per record, and compares the wheel file name with the entry. |
+| 7 | `2796aea` | Line 58 of `README.md` says `Every measured number comes from`. |
+| 8 | `6094e9d` | The four `this commit` of the T24 Status name `a91521e` (three of them) and `850a8c3` (one). |
+| 9 | `6094e9d` | R3-3 says 23 entries change or delete. |
+
+#### R4-3. Mutations
+
+Each mutation was applied to a scratch copy of `git archive` of the tree named, then `.venv/bin/python -m pytest -q -p no:cacheprovider -rf tests/test_third_party.py` ran in that copy, on 2026-11-30 on the local machine. Each edit had to match exactly once, or exactly as many times as the row says, and a mutation counts as red only when its named test fails. The old test is the one of `850a8c3`, run on the tree of `850a8c3`. The new test is the one of `c2f514a`, run on the tree of `c2f514a`. A row of `THIRD_PARTY.md` is found by its first cell. Without a mutation, both trees give 11 passed.
+
+The named tests: `installed` is `test_every_installed_distribution_has_its_row_version_and_licence`, `backend` is `test_every_backend_id_has_a_row`, `gpl` is `test_gpl_rows_serve_the_measurement_only`, `onnx` is `test_onnx_runtime_names_every_user`, `format` is `test_the_manifest_is_well_formed`, `holds` is `test_the_manifest_holds_every_recorded_requirement`, `records` is `test_every_run_record_package_is_in_the_manifest`, `pinned` is `test_every_pinned_download_has_a_model_row` and `ci` is `test_every_ci_action_has_a_row`.
+
+| # | Class | Mutation | Named test | Old test | New test |
+|---|---|---|---|---|---|
+| M1 | R3-6 | delete the `sherpa-onnx-core` row | `installed` | 1 failed, 10 passed | 1 failed, 10 passed |
+| M2 | R3-6 | the `whisper-small-ct2` backend id written `whispersmallct2` | `backend` | 1 failed, 10 passed | 1 failed, 10 passed |
+| M3 | R3-6 | `measurement runs only` → `used outside measurement runs` in the `piper-tts` row | `gpl` | 1 failed, 10 passed | 1 failed, 10 passed |
+| M4 | R3-6 | the `PyTorch` Licence cell back to `BSD-3-Clause` | `installed` | 1 failed, 10 passed | 1 failed, 10 passed |
+| M5 | R3-6 | `2.4.6 (T23b); ` removed from the `numpy` row | `installed` | 1 failed, 10 passed | 1 failed, 10 passed |
+| M6 | R3-6 | the `nvidia-cusparselt-cu13` version cell `10.8.1 (T23b)` | `installed` | 1 failed, 10 passed | 1 failed, 10 passed |
+| M7 | R3-6 | the `sherpa-onnx` entry removed from the manifest | `holds`, `records` | 2 failed, 9 passed | 2 failed, 9 passed |
+| M8 | R3-6 | the Piper revision set to 40 zeros in both Piper voice rows (2 matches) | `pinned` | 1 failed, 10 passed | 1 failed, 10 passed |
+| M9 | R3-6 | delete the `actions/setup-python` row | `ci` | 1 failed, 10 passed | 1 failed, 10 passed |
+| M10 | R3-6 | the `mpmath` Licence cell `` `BSD-3-Clause` `` instead of `` `BSD` `` | `installed` | 1 failed, 10 passed | 1 failed, 10 passed |
+| M11 | R3-6 | the `torch` version of the manifest `2.14.1` | `holds`, `installed`, `records` | 3 failed, 8 passed | 4 failed, 7 passed: `format` fails too, since the `torch` wheel names 2.15.0 |
+| M12 | R3-6 | delete the `Qwen2.5-0.5B-Instruct weights` row | `pinned` | 1 failed, 10 passed | 1 failed, 10 passed |
+| X1 | extra of the review | `hf-xet` `1.8.0 (T23b)` → `1.8.1 (T23b)` | `installed` | 1 failed, 10 passed | 1 failed, 10 passed |
+| X2 | extra of the review | the `pygments` Licence cell `` `MIT` `` | `installed` | 1 failed, 10 passed | 1 failed, 10 passed |
+| R2 | finding 2 | the `piper-tts` cell `⚠️ copyleft; shipping is permitted; measurement runs only (…), never shipped` | `gpl` | 11 passed | 1 failed, 10 passed |
+| R3 | finding 3 | `hf-xet` `1.8.0 (T23b)` → `1.8.0rc1 (T23b)` | `installed` | 11 passed | 1 failed, 10 passed |
+| R4 | finding 4 | the Qwen Source link `https://example.org/?repo=Qwen/Qwen2.5-0.5B-Instruct` | `pinned` | 11 passed | 1 failed, 10 passed |
+| R5 | finding 5 | delete the `actions/setup-python` row, and `uses: actions/setup-python@v7 # Python` in the workflow | `ci` | 11 passed | 1 failed, 10 passed |
+| R6 | finding 6 | `wheel` removed from the `torch` entry | `format` | 11 passed | 1 failed, 10 passed |
+| A2 | class of 2 | the `espeakng-loader` cell without `via the bundled espeak-ng` | `gpl` | 11 passed | 1 failed, 10 passed |
+| B5 | class of 2 | the ONNX Runtime users `Piper, not Silero VAD,` | `onnx` | 11 passed | 1 failed, 10 passed |
+| A3 | class of 3 | `numpy` ``2.5.5 (T23b); 2.4.6 (local `.venv`)``: the two versions swapped | `installed` | 11 passed | 1 failed, 10 passed |
+| A3L | class of 3 | the `filelock` Licence cell `` `MIT AND GPL-3.0-only` `` | `installed` | 11 passed | 1 failed, 10 passed |
+| A3P | class of 3 | `torch==2.15.0rc1` in the three extras of `pyproject.toml` (3 matches) | `holds` | 11 passed | 1 failed, 10 passed |
+| A4 | class of 4 | the Qwen Source link `https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-copy` | `pinned` | 11 passed | 1 failed, 10 passed |
+| A4R | class of 4 | the FLEURS revision with a `0` appended, 41 hex digits | `pinned` | 11 passed | 1 failed, 10 passed |
+| A5 | class of 5 | delete the `actions/setup-python` row, and `uses: "actions/setup-python@v7"` in the workflow | `ci` | 11 passed | 1 failed, 10 passed |
+| A5R | class of 5 | the `actions/setup-python` version cell starts `` `v6`, then `v7`, `` | `ci` | 11 passed | 1 failed, 10 passed |
+| B1 | class of 5 | `PIPER_REPO` and `PIPER_REV` in single quotes in both scripts, and both Piper voice rows deleted | `pinned` | 11 passed | 1 failed, 10 passed |
+| A6 | class of 6 | the `torch` `wheel` `null` | `format` | 11 passed | 1 failed, 10 passed |
+| A6W | class of 6 | the `torch` `wheel` `torch-2.14.1-cp313-cp313-manylinux_2_28_x86_64.whl` | `format` | 11 passed | 1 failed, 10 passed |
+| B2 | reader | a second `hf-xet` row, `9.9.9 (T23b)`, before the right one | `installed` | 11 passed | 2 failed, 9 passed: every test that reads the distribution rows |
+| B3 | reader | the `hf-xet` row between a `<!--` line and a `-->` line | `installed` | 11 passed | 8 failed, 3 passed: every test that reads the table |
+| B4 | reader | the `hf-xet` row moved below the *Installed dependencies* table, after a blank line | `installed` | 11 passed | 8 failed, 3 passed: every test that reads the table |
+
+So the old test passes every one of the 20 mutations of round 4, and the new test fails all 34, each on its named test.
+
+#### Re-check rule of the plan fix (round 4)
+
+The next review checks:
+
+1. **Findings 2 to 9** of the round-3 review, as R4-2 writes them, at their commits.
+2. **The class of each test.** Each test of `tests/test_third_party.py` reads what its row of R4-1 says and fails on what it cannot read, and it compares the value that row names with `==`. Each mutation of R4-3 stays red, on its named test, with the counts there.
+3. **Regressions** in the lines that round 4 changed: the PyAV Licence cell of `THIRD_PARTY.md`, line 58 of `README.md`, `tests/test_third_party.py`, the five lines of `6094e9d`, the first line and the `Round 4` bullet of the T24 Status, the note under R3-7, and this section.
+
+Outside the re-check, and not a CHANGES of round 4:
+
+- **A new mutation is a finding only if it breaks the exact comparison that its test promises** in R4-1: a value that the "Compares" column names, compared with something other than `==`, or an input that the "Reads" column names, skipped instead of failing. A mutation outside both columns, or one that "Outside the promise" lists, is not a finding; it can go to the orchestrator as a proposal.
+- **The `Author` header** of the commits, by the exception of finding 1.
+- everything that R3-8 already puts outside.
 
 ## T25. Leak sweep
 
