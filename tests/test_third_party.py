@@ -79,9 +79,9 @@ ASSIGNMENT = re.compile(r'([A-Z0-9_]+_(?:REPO|REV|RELEASE))="([^"\s$`\\]+)"')
 RELEASE_URL = re.compile(
     r"https://github\.com/([\w.-]+/[\w.-]+)/releases/download/\$([A-Z0-9_]+_RELEASE)/"
 )
-USES_KEY = re.compile(r"""(?<![\w-])["']?uses["']?\s*:""")
-USES_LINE = re.compile(
-    r"""\s*(?:-\s+)?uses:\s+(?:"([^"\s]+)"|'([^'\s]+)'|([^\s"'#]\S*))(?:\s+#.*)?"""
+USES_WORD = re.compile(r"(?<![\w-])uses(?![\w-])", re.IGNORECASE)
+USES_STEP = re.compile(
+    r"""\s*-\s+uses:\s+(?:"([^"\s]+)"|'([^'\s]+)'|([^\s"'#]\S*))(?:\s+#.*)?"""
 )
 ACTION = re.compile(r"([\w.-]+/[\w.-]+)@([\w.-]+)")
 WHEEL = re.compile(r"([A-Za-z0-9_.]+)-([^-]+)(?:-\d[^-]*)?-[^-]+-[^-]+-[^-]+\.whl")
@@ -301,18 +301,27 @@ def _repository(link):
     return f"{prefix}/{parts[0]}/{parts[1]}"
 
 
-def _ci_actions():
-    """Return the ``(action, ref)`` of every ``uses:`` key of the workflows.
+def _workflows():
+    """Return the workflow files; a file in that folder without ``.yml`` or ``.yaml`` fails."""
+    paths = sorted(WORKFLOWS.iterdir())
+    assert all(path.is_file() and path.suffix in (".yml", ".yaml") for path in paths), paths
+    return paths
 
-    A ``uses`` key that is not one ``- uses: owner/repo@ref`` line, with optional
-    quotes and an optional ``#`` comment, fails.
+
+def _ci_actions():
+    """Return the ``(action, ref)`` of every ``uses`` key of the workflows.
+
+    Every line that holds the word ``uses``, in any case, outside a comment line,
+    must be one ``- uses: owner/repo@ref`` step line, with optional quotes and an
+    optional ``#`` comment, or the test fails: an explicit ``? uses`` key, a flow
+    mapping or a step with another key before ``uses`` is not read.
     """
     actions = []
-    for workflow in sorted([*WORKFLOWS.glob("*.yml"), *WORKFLOWS.glob("*.yaml")]):
+    for workflow in _workflows():
         for line in workflow.read_text(encoding="utf-8").splitlines():
-            if line.lstrip().startswith("#") or not USES_KEY.search(line):
+            if line.lstrip().startswith("#") or not USES_WORD.search(line):
                 continue
-            match = USES_LINE.fullmatch(line)
+            match = USES_STEP.fullmatch(line)
             action = match and ACTION.fullmatch(match[1] or match[2] or match[3])
             assert action, f"{workflow.name}: unread {line!r}"
             actions.append((action[1], action[2]))
