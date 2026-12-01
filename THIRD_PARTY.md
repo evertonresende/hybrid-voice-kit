@@ -173,6 +173,37 @@ carries.
 | `typer` | Required by `transformers` (Colab only) | `MIT` | ✅ | https://pypi.org/project/typer/ | 0.27.3 (T23b) | 2026-11-29 |
 | `typing-extensions` | Required by `torch` (Colab only) | `PSF-2.0` | ✅ | https://pypi.org/project/typing-extensions/ | 4.16.0 (T23b) | 2026-11-29 |
 
+## Packages the code and the setup must name
+
+Two places in the tree must state a distribution name exactly, because the name is
+an argument of a command or a key of a dictionary:
+
+- The `setup` step of `colab/m2_bench.sh`, `colab/m3_train.sh` and
+  `colab/m4_run.sh` names three in a `pip uninstall -y` line, right after the extra
+  replaces the image's `torch` (F-01). The comment above the line explains why: each
+  is built against the image's own `torch`, `transformers` imports it when it is
+  present, and no extra requires it (T24 R11-0, and this sweep). They are not
+  dependencies and are not in the manifest, since `setup` removes them before any
+  import.
+- The import guard of `tests/test_bench_stt.py`, `tests/test_bench_tts.py`,
+  `tests/test_fleurs.py`, `tests/test_pipeline_core.py`, `tests/test_pipeline_real.py`,
+  `tests/test_train.py` and `tests/test_wake_vad.py` checks that importing the module
+  loads none of a fixed tuple of module names. The last five rows below are the
+  members of that tuple that have no other row; the guard must spell them as the
+  import system does, so no generic description can replace them. None of the eight
+  is a dependency of this package, and none is installed by any extra.
+
+| What | Used for | Licence | Commercial use | Source link | Exact version or revision | Date checked |
+|---|---|---|---|---|---|---|
+| `torchaudio` | Not used: the image's build is compiled against the image's own `torch`, and `setup` uninstalls it after the extra replaces that `torch` (F-01) | `BSD-3-Clause`; the wheel metadata declares no licence text, and its `License :: OSI Approved :: BSD License` classifier is what names it | ✅ (not used, and removed before any import) | https://pypi.org/project/torchaudio/2.11.0/ | 2.11.0 (the Colab image of the first T08b attempt, 2026-11-28); not pinned by `pyproject.toml` | 2026-12-01 |
+| `torchvision` | Not used: the image's build is compiled against the image's own `torch`, and `setup` uninstalls it after the extra replaces that `torch` (F-01) | `BSD` (the wheel metadata declares it) | ✅ (not used, and removed before any import) | https://pypi.org/project/torchvision/0.29.1/ | 0.29.1 (the Colab image of the first T08b attempt, 2026-11-28); not pinned by `pyproject.toml` | 2026-12-01 |
+| `torchao` | Not used: the image's build is compiled against the image's own `torch`, and `setup` uninstalls it after the extra replaces that `torch` (F-01) | none declared in the wheel metadata; its project `LICENSE` is the BSD-3-Clause one of the upstream repository | ✅ (not used, and removed before any import) | https://pypi.org/project/torchao/0.10.0/ | 0.10.0 (the Colab image of the first T08b attempt, 2026-11-28); not pinned by `pyproject.toml` | 2026-12-01 |
+| `datasets` | Import guard only: a name the tuple of the seven test files asserts is not imported; no extra installs it | `Apache-2.0` (`Apache 2.0` in the wheel metadata) | ✅ (not used) | https://pypi.org/project/datasets/ | 5.2.0 (the newest release on PyPI on 2026-12-01); not pinned by `pyproject.toml` | 2026-12-01 |
+| `librosa` | Import guard only: a name the tuple of the seven test files asserts is not imported; no extra installs it | `ISC` (the wheel metadata declares it) | ✅ (not used) | https://pypi.org/project/librosa/ | 1.0.1 (the newest release on PyPI on 2026-12-01); not pinned by `pyproject.toml` | 2026-12-01 |
+| `pandas` | Import guard only: a name the tuple of the seven test files asserts is not imported; no extra installs it | `BSD-3-Clause`, as the wheel metadata's `license_expression` declares it | ✅ (not used) | https://pypi.org/project/pandas/ | 3.1.2 (the newest release on PyPI on 2026-12-01); not pinned by `pyproject.toml` | 2026-12-01 |
+| `pyarrow` | Import guard only: a name the tuple of the seven test files asserts is not imported; no extra installs it | `Apache-2.0`, as the wheel metadata's `license_expression` declares it | ✅ (not used) | https://pypi.org/project/pyarrow/ | 26.0.1 (the newest release on PyPI on 2026-12-01); not pinned by `pyproject.toml` | 2026-12-01 |
+| `soundfile` | Import guard only: a name the tuple of the seven test files asserts is not imported; no extra installs it | `BSD 3-Clause License` (the wheel metadata declares it) | ✅ (not used) | https://pypi.org/project/soundfile/ | 0.14.0 (the newest release on PyPI on 2026-12-01); not pinned by `pyproject.toml` | 2026-12-01 |
+
 ## Host tools for the phone measurement
 
 These are used on the owner's machine and phone to run
