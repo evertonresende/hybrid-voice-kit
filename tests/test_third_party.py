@@ -418,13 +418,20 @@ def _ci_actions():
 def _unlisted_distributions():
     """Return the PEP 503 names of the distributions on ``ENVIRONMENT`` that have no row.
 
-    This project is left out. In CI the environment is the hosted Python with
-    what the workflow installed into it before its Test step.
+    This project is left out. A distribution that pip installed from a direct
+    URL (one with a ``direct_url.json``, PEP 610: a URL, a path or a VCS) fails:
+    its row lists it by name, not by that URL. In CI the environment is the
+    hosted Python with what the workflow installed into it before its Test step.
     """
     rows = _distribution_rows()
-    found = metadata.distributions(path=ENVIRONMENT)
-    names = {_distribution(dist.metadata["Name"]) for dist in found} - {"hybrid-voice-kit"}
-    return sorted(name for name in names if _row_for(name, rows) is None)
+    found = [
+        (_distribution(dist.metadata["Name"]), dist.read_text("direct_url.json"))
+        for dist in metadata.distributions(path=ENVIRONMENT)
+    ]
+    found = [(name, url) for name, url in found if name != "hybrid-voice-kit"]
+    direct = sorted(name for name, url in found if url is not None)
+    assert direct == [], f"installed from a URL: {direct}"
+    return sorted({name for name, _url in found if _row_for(name, rows) is None})
 
 
 def test_every_distribution_of_this_environment_has_a_row():

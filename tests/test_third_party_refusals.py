@@ -52,6 +52,7 @@ TREE = {
     "workflows/tests.yml": "jobs:\n  tests:\n    steps:\n      - uses: o/a@v1\n",
     "site/a-1.0.dist-info/METADATA": "Name: a\nVersion: 1.0\n",
     "site/hybrid_voice_kit-0.1.0.dist-info/METADATA": "Name: hybrid-voice-kit\nVersion: 0.1.0\n",
+    "site/hybrid_voice_kit-0.1.0.dist-info/direct_url.json": '{"url": "file:///p", "dir_info": {"editable": true}}',
 }
 """The valid inputs, each file at its path in the temporary folder."""
 
@@ -191,6 +192,13 @@ CASES = {
         "Name: example-package\nVersion: 1.0\n",
         "test_every_distribution_of_this_environment_has_a_row",
         "example-package",
+    ),
+    "installed from a URL": (
+        "site/a-1.0.dist-info/direct_url.json",
+        APPEND,
+        '{"url": "https://example.org/a-1.0-py3-none-any.whl", "archive_info": {}}',
+        "test_every_distribution_of_this_environment_has_a_row",
+        r"installed from a URL: \['a'\]",
     ),
 }
 """``{case: (file, old, new, reader, message)}``: ``old`` is replaced by ``new`` once."""
