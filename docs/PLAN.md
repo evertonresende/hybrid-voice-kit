@@ -280,7 +280,7 @@ Done: T01–T07, T11–T15, T18–T22, T28 and T16a. The first T16b attempt (at 
 | 14 | editing child | T23c, review, push. Pushed on 2026-11-29 at `7a1469e`; run `46319719758` on `7a1469e5ab50bbbb039f2395f668439515841dd5` is `success` for both `tests (3.11)` and `tests (3.13)` | green CI |
 | 14a | editing child | F-05, review, push. Not during order 13: the T23b executor reads the local checkout until it hands over. Not before order 14 either: if T23b fails, its fix (principle 7) comes first and may edit `measure.py` too, and T23c brings the numbers in while the hand-over is fresh; F-05 changes no number T23b measures. Before order 15, because T24 puts the CLI into the README's Quick start, and before order 16, because the T25 sweep needs this leak class closed. Pushed on 2026-11-29 at `7a1469e`; run `46319719758` on `7a1469e5ab50bbbb039f2395f668439515841dd5` is `success` for both `tests (3.11)` and `tests (3.13)` | green CI on a tip that holds F-05 |
 | 15 | editing child | T24, review, push. Pushed on 2026-12-01 at `1479522`; run `46682159796` on `1479522198ed666b1ec902c7044edaa2a49ffb49` is `success` for both `tests (3.11)` and `tests (3.13)` | green CI |
-| 16 | Reviewer | T25 | the sweep report |
+| 16 | Reviewer | T25, review, push. Pushed on 2026-12-01 at `41f50b6`; run `46725702047` on `41f50b6fb0d10c495b1794c3d82b49ed9de21fe8` is `success` for both `tests (3.11)` and `tests (3.13)` | the sweep report |
 | 17 | editing child | T26 | the final check |
 
 Order 8 takes the next free editing slot as soon as the owner answers, so it may come before order 6 or 7. If it comes before order 3, F-02 builds on it, because both touch `colab/m2_bench.sh`. F-03 and T27 touch different files. T16b left the M2 session on 2026-11-28 so that M3 does not wait for T27; this costs one more install, about 6 min (A2). A failure in a run becomes an `F-xx` task (principle 7) before the next run.
@@ -4072,6 +4072,7 @@ The explanation of the fourth stays in R11-1, row 1. These four findings go into
 - **Files:** —
 - **Acceptance:**
   - [x] The Reviewer reports the sweep clean. The re-check of round 4 gave APPROVED at `75388b4`, with the sweep printing `out 0`, the history printing the 19 `IN` lines and the six `CLASS` lines and no `SPELLING` line, and `.venv/bin/python -m pytest -q` at 1044 passed.
+  - [x] The CI run of the pushed tip is `success` for `tests (3.11)` and `tests (3.13)`. Pushed on 2026-12-01 at `41f50b6`; run `46725702047` on `41f50b6fb0d10c495b1794c3d82b49ed9de21fe8` is `success` for both.
 - **Test command:** run by the Reviewer.
 - **Note:** after T28, GitHub may still serve the old commits by their SHA (T28 step 9). The sweep reports what T28 recorded, and a purge stays an owner item. The owner decided `sem suporte GitHub` on 2026-11-28: no GitHub Support ticket is opened for now to purge them, so the sweep states the SHAs that still resolve and leaves the purge as an open owner item.
 - **Gate:** none
