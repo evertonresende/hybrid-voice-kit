@@ -151,6 +151,7 @@ def _sections():
     ended = False
     for number, line in enumerate(lines):
         if line.startswith("## "):
+            assert "|" not in line, f"a pipe in a heading: {line!r}"
             heading, ended = line[3:].strip(), False
             assert heading not in sections, f"two sections {heading!r}"
             sections[heading] = []
