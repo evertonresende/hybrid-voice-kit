@@ -29,6 +29,7 @@ Out of round 1: the mobile app, M5 (a real-time event API), and running the phon
 - **What ran**, as its public README records it, read through `gh api` on 2026-11-29 at commit `51a9cc3c9371a6b4464590b4d8e436b7f12a1869`, the last commit that changed that file: one example word ran end to end on a Colab GPU runtime on 2026-11-28 (synthetic utterances of the word, the training of a small detection head, and an evaluation on synthetic voices that the training never saw), and the export for mobile runtimes was checked against the reference models on the CPU of that runtime.
 - **Not run**, by the same README: a measurement with real people. It records no run on a phone.
 - So the README calls M1 `done` as a published trainer that ran on synthetic voices, and makes no phone claim for it.
+- **Wake word v2.** On 2026-12-01 the owner approved the start of the wake word v2 (D-W6): the trainer repo trains a second head, and T29–T33 plan how this repository runs it in the M4 loop ("Wake word v2" below, with D-W1–D-W6). The M4 run with the real wake word is `not run` until T32b.
 
 ### M5 scope
 
@@ -66,6 +67,7 @@ Out of round 1: the mobile app, M5 (a real-time event API), and running the phon
 | `benchmarks/results/` | yes | result JSON files (numbers + run record, no audio) |
 | `eval/` | yes | the hand-written decision test set (text only) |
 | `artifacts/decision_v0/` | yes | the trained decision head + its config, < 100 KB in total |
+| `artifacts/wake_v2/` | yes, from T32a | the wake word head and its `wake.json` (D-W2); the two feature models of D-W1 are never in git |
 | `data/`, `models/`, `out/`, `.venv/` | no | downloads, audio and caches (`.gitignore`) |
 
 ## Order and dependencies
@@ -73,7 +75,7 @@ Out of round 1: the mobile app, M5 (a real-time event API), and running the phon
 ```mermaid
 flowchart TD
   D1["D1 Footer of the first commit<br/>DONO: rewrite"]
-  D2["D2 Wake word model for the real pipeline run<br/>DONO: stub"]
+  D2["D2 Wake word model for the real pipeline run<br/>DONO: stub, reopened by D-W1"]
   D3["D3 Phone coverage of the M2 candidates<br/>DONO: A and B yes"]
   T01["T01 Python project skeleton<br/>none"]
   T02["T02 Light test workflow in CI<br/>none"]
@@ -116,6 +118,19 @@ flowchart TD
   F04["F-04 Whisper small CT2 audio without PyAV<br/>none"]
   F05["F-05 Refusal of the loop's parser and the whole-log redaction<br/>none"]
   F06["F-06 Portuguese words of the T25 review in the sweep list<br/>none"]
+  DW1["D-W1 Feature models of the wake word v2<br/>DONO: measuring only"]
+  DW2["D-W2 Where the wake word head lives<br/>recommended: artifacts/wake_v2"]
+  DW3["D-W3 The wake word of v2<br/>recommended: the word of v1"]
+  DW5["D-W5 Turn voice of the real-wake M4 run<br/>recommended: the voice of T23b"]
+  DW6["D-W6 Colab time of the wake word v2<br/>DONO: local + block 1"]
+  HEAD["The trainer repo's final head folder<br/>outside this repository"]
+  T29["T29 Wake manifest, warm-up and --wake-dir<br/>none"]
+  T30["T30 Real-wake path of measure and the report<br/>none"]
+  T31["T31 Feature-model fetch and their THIRD_PARTY.md rows<br/>none"]
+  T32a["T32a The wake word head into the repo<br/>none"]
+  T32b["T32b Real-wake M4 run on Colab<br/>GPU, Colab time DONO"]
+  T32c["T32c Real-wake M4 results into the repo<br/>none"]
+  T33["T33 README, BENCHMARKS and the M1 record of the wake word v2<br/>none"]
   T01 --> T02
   T01 --> T04
   T01 --> T05
@@ -202,6 +217,19 @@ flowchart TD
   F05 --> T25
   T25 --> F06
   F06 --> T26
+  D2 --> DW1
+  DW1 --> DW2
+  T29 --> T30
+  DW5 --> T30
+  DW1 --> T31
+  T30 --> T31
+  DW2 --> T32a
+  T31 --> T32a
+  HEAD --> T32a
+  T32a --> T32b
+  DW6 --> T32b
+  T32b --> T32c
+  T32c --> T33
 ```
 
 The "Depends on" column below is the source of truth; the graph is drawn from it. The order in which the open tasks run is in "Execution order" below the table.
@@ -209,8 +237,13 @@ The "Depends on" column below is the source of truth; the graph is drawn from it
 | Id | Title | Block | Gate | Depends on | Effort |
 |---|---|---|---|---|---|
 | D1 | Decide on the footer of the first commit | — | DONO | — | decided 2026-11-28: rewrite (T28) |
-| D2 | Wake word model for the real pipeline run | B4 | DONO | — | decided 2026-11-28: stub |
+| D2 | Wake word model for the real pipeline run | B4 | DONO | — | decided 2026-11-28: stub; reopened 2026-12-01 by D-W1 |
 | D3 | Phone coverage of the M2 candidates | B2 | DONO | — | decided 2026-11-28: A and B yes (T27) |
+| D-W1 | Feature models of the wake word v2 | wake v2 | DONO | D2 | decided 2026-12-01: measuring only |
+| D-W2 | Where the wake word head lives | wake v2 | none; recommended, applied with the owner's authorization | D-W1 | applied 2026-12-01: `artifacts/wake_v2/` |
+| D-W3 | The wake word of v2 | wake v2 | none; recommended, applied with the owner's authorization | — | applied 2026-12-01: the word of v1 |
+| D-W5 | Turn voice of the real-wake M4 run | wake v2 | none; recommended, applied with the owner's authorization | — | applied 2026-12-01: `kokoro-pt-pf_dora`, latency and integration only |
+| D-W6 | Colab time of the wake word v2 | wake v2 | DONO | — | decided 2026-12-01: local + block 1; T32b is outside block 1 |
 | T01 | Python project skeleton | B1 | none | — | 1 h |
 | T02 | Light test workflow in CI | B1 | none | T01 | 1 h |
 | T03 | Licence check and `THIRD_PARTY.md` | B2, B3, B5 | none | — | 2–3 h |
@@ -246,6 +279,13 @@ The "Depends on" column below is the source of truth; the graph is drawn from it
 | T24 | README state and `THIRD_PARTY.md` audit | B5 | none | T10, T11, T17, T23c, T27 | 2 h |
 | T25 | Leak sweep | B6 | none | T24, T28, F-05 | 1 h |
 | T26 | Final check of B1–B6 | all | none | T25, F-06 | 1 h |
+| T29 | Wake manifest, warm-up and `--wake-dir` | wake v2 | none | — | 4 h |
+| T30 | Real-wake path of `measure` and the report | wake v2 | none | T29, D-W5 | 4 h |
+| T31 | Feature-model fetch and their `THIRD_PARTY.md` rows | wake v2 | none | D-W1, T30 | 3 h |
+| T32a | The wake word head into the repo | wake v2 | none | D-W2, T31, the trainer repo's final head folder | 0.5 h |
+| T32b | Real-wake M4 run on Colab | wake v2 | GPU; the Colab time is DONO | T32a, D-W6 | see the estimate |
+| T32c | Real-wake M4 results into the repo | wake v2 | none | T32b | 1 h |
+| T33 | README, BENCHMARKS and the M1 record of the wake word v2 | wake v2 | none | T32c | 2 h |
 | F-01 | Colab setup without stale torch extensions | B2, B3 | none | T08a, T16a | 1 h |
 | F-02 | Tokenizer config of the reference ASR | B2 | none | T07, T08a, F-01 | 0.5 h |
 | F-03 | Reference ASR on clips over 30 s | B2 | none | T07, F-02 | 0.5 h |
@@ -287,8 +327,18 @@ Done: T01–T07, T11–T15, T18–T22, T28 and T16a. The first T16b attempt (at 
 | 16 | Reviewer | T25, review, push. Pushed on 2026-12-01 at `41f50b6`; run `46725702047` on `41f50b6fb0d10c495b1794c3d82b49ed9de21fe8` is `success` for both `tests (3.11)` and `tests (3.13)` | the sweep report |
 | 16a | planner | F-06, review, push. After order 16, because `41f50b6`, which order 16 pushed, quoted the final T25 re-check in Portuguese, and the sweep of R3-2 of T25 read 42 of its words as unknown terms. Before order 17, because T26 runs that sweep for B6. Applied directly on 2026-12-01, on top of `fd48b8b`; the review returned APPROVED at `75e02c8`. Pushed on 2026-12-01 at `75e02c8`; run `46748291404` on `75e02c8ec98865b8b7dd6fed2935e1b3b10f0734` is `success` for both `tests (3.11)` and `tests (3.13)` | green CI on a tip where the sweep of R3-2 of T25 prints `out 0` |
 | 17 | editing child | T26, review, push. Pushed on 2026-12-01 at `c4f252e`; run `46756668692` on `c4f252e95606242725f0cf35f6503fd89c636918` is `success` for both `tests (3.11)` and `tests (3.13)` | the final check |
+| 18 | planner | the wake word v2 record: "Wake word v2", D-W1–D-W6 and T29–T33 in this plan, review, push | green CI |
+| 19 | editing child | T29, review, push. It needs nothing from outside this repository | green CI on a tip that holds T29 |
+| 20 | editing child | T30, review, push. After order 19, because it reuses `read_wake_manifest` and the loop's `--wake-dir` of T29 | green CI on a tip that holds T29 and T30 |
+| 21 | editing child | T31, review, push. After order 20, because the script calls the `measure` flags of T30; D-W1 is decided | green CI on a tip that holds T30 and T31 |
+| 22 | editing child | T32a, review, push. It waits for the trainer repo's final head folder | green CI on a tip that holds T31 and T32a |
+| 23 | GPU executor | T32b, in a runtime session of its own, at the tip of order 22. It waits for the owner's approval of its Colab time (D-W6) | the hand-over files and the cell log |
+| 24 | editing child | T32c, review. It is not pushed alone: between orders 24 and 25 the JSON and §6 would say `real` while the README and the §6 prose still say stub | a reviewed commit, pushed with order 25 |
+| 25 | editing child | T33, review, then one push with order 24 | green CI on a tip that holds T32c and T33 |
 
 Order 8 takes the next free editing slot as soon as the owner answers, so it may come before order 6 or 7. If it comes before order 3, F-02 builds on it, because both touch `colab/m2_bench.sh`. F-03 and T27 touch different files. T16b left the M2 session on 2026-11-28 so that M3 does not wait for T27; this costs one more install, about 6 min (A2). A failure in a run becomes an `F-xx` task (principle 7) before the next run.
+
+Orders 18–25 are the wake word v2, added on 2026-12-01. Orders 19–21 need nothing from the trainer repo and may run while it trains. Order 22 waits for its final head folder, and order 23 for the owner's approval of the Colab time (D-W6). Orders 24 and 25 go out in one push. The runs of the trainer repo are not orders of this plan.
 
 ## Colab runtime estimate
 
@@ -331,6 +381,8 @@ The T23b row counts one CLI process per turn and repetition: 3 turns × 1 repeti
 - T08b ≈ 76 min ≈ 1.3 h: `setup` 4.1 min, the two checks 0.2 min, the smoke 5.1 min, plus 0.5 min for the 5 `whisper-small-ct2` rows at A3, then the full `stt` 2,510.4 s × (0.248 + 0.827 + 0.5) ≈ 66 min. 0.248 and 0.827 are the smoke `rtf_mean` of `parakeet-v3-int8` and `whisper-small-int8`; `whisper-small-ct2` has no measured row, so it stays at A3 (0.5).
 - T09b ≈ 62 min ≈ 1.0 h: the synthesis 1,273.1 s × 1.36 ≈ 29 min, where 1.36 = 0.612 + 0.621 + 0.060 + 0.067 is the `synth_s` of each voice over the 57.6 s of FLEURS audio of the same 5 rows; the scoring 100 rows × 19.6 s ≈ 33 min, where 19.6 s = 5.12 + 4.88 + 4.89 + 4.68 is the mean `asr_s` per row of each voice, both calls; and the 4 ASR loads, ≈ 0.6 min.
 
+**The wake word v2.** The one Colab run of this repository for the wake word v2 is T32b: ≈ 0.3 h, an estimate, not measured. T23b used ≈ 0.17 h of GPU time (T23b Status), and T32b adds the install of `openwakeword` and the two small feature files of T31. The runs of the trainer repo are counted in that repository (D-W6).
+
 ---
 
 ## Owner decisions of 2026-11-28
@@ -338,7 +390,7 @@ The T23b row counts one CLI process per turn and repetition: 3 turns × 1 repeti
 | Item | Decision | Where it lands |
 |---|---|---|
 | D1 | rewrite the history, and force-push `main` after the Reviewer's APPROVED | D1, T28 |
-| D2 | stub: no openWakeWord pre-trained weight is accepted (CC BY-NC-SA 4.0) | D2, T23 |
+| D2 | stub: no openWakeWord pre-trained weight is accepted (CC BY-NC-SA 4.0). Reopened on 2026-12-01 by `Sim, só medição` (row below): the two shared feature models are accepted for measuring only, and the six pre-trained heads stay not accepted | D2, T23, D-W1 |
 | D3-A | yes: T27, the Whisper small int8 export for sherpa-onnx, before T08 | D3, T27 |
 | D3-B | yes: text to speech on the phone stays `not run` in round 1 | D3, T27 |
 | Defaults | accepted, including the licence of the base model Qwen2.5-0.5B-Instruct (Apache-2.0, row in `THIRD_PARTY.md`) | T16, T17, T24 |
@@ -349,6 +401,8 @@ The T23b row counts one CLI process per turn and repetition: 3 turns × 1 repeti
 | `M2 ok` (2026-11-28) | the owner approved running T08b and T09b on Colab | T08b, T09b |
 | `textos FLEURS ok no repo` (2026-11-28) | the FLEURS reference texts may enter the repo inside the result JSON files, in their `reference` field, in T08c and T09c | T08c, T09c |
 | `PyAV ok no bench` (2026-11-29) | the owner answered the PyAV question of F-04 with "vc pode fazer o que for necessário ok", and the orchestrator read that as `PyAV ok no bench`: the benchmark may install and import PyAV (`av` 19.0.2, whose wheel bundles `libx264` and `libx265`, GPL-2.0-or-later) only to measure, in the Colab benchmark and in the T23 measurement, and nothing that ships bundles it | T08, T23, T24 |
+| `Sim, só medição` (2026-12-01) | D-W1: the two openWakeWord feature models, `melspectrogram.onnx` and `embedding_model.onnx` of the release tag `v0.5.1`, are accepted for measuring only: downloaded only inside a Colab run, never committed, and marked "⚠️ measuring only, not shipped" in `THIRD_PARTY.md`. It reopens D2, from option 2 to option 1 | D2, D-W1, T31, T32a, T33 |
+| `Sim, local + Colab bloco 1` (2026-12-01) | D-W6: the wake word v2 starts, with the local work and the first block of Colab runs of the trainer repo. T32b, the one Colab run of this repository, is not in that block | D-W6, T32b |
 
 ## D1. Decide on the footer of the first commit
 
@@ -377,7 +431,8 @@ The T23b row counts one CLI process per turn and repetition: 3 turns × 1 repeti
 - **Options:**
   1. The owner gives the runner the model files privately (never in git, never in docs) for a measuring-only run, and accepts the unclear status of the feature models for measuring, not for shipping.
   2. No real wake word in round 1. T23 uses the stub wake word, and the README says the real wake word stage is `not run`.
-- **Decision (owner, 2026-11-28):** option 2, the stub. No openWakeWord pre-trained weight is accepted, because they are CC BY-NC-SA 4.0. T23 runs the CLI with `--wake stub` (the real Silero VAD stays on), and the README and `docs/BENCHMARKS.md` say the real wake word stage is `not run`.
+- **Decision (owner, 2026-11-28):** option 2, the stub. No openWakeWord pre-trained weight is accepted, because they are CC BY-NC-SA 4.0 (reopened on 2026-12-01 for the two feature models, measuring only: see below). T23 runs the CLI with `--wake stub` (the real Silero VAD stays on), and the README and `docs/BENCHMARKS.md` say the real wake word stage is `not run`.
+- **Reopened (owner, 2026-12-01):** "Sim, só medição" (D-W1). From that date the two shared feature models are accepted for measuring only: option 1 above, with the two files fetched from the public release inside the Colab run instead of a private hand-over. The six pre-trained heads stay not accepted. The decision of 2026-11-28 holds for what round 1 ran: T23 ran with the stub.
 - **Files:** none.
 - **Acceptance:**
   - [x] The owner chose option 1 or 2, and the choice is written in the task report: option 2, on 2026-11-28.
@@ -403,6 +458,80 @@ The T23b row counts one CLI process per turn and repetition: 3 turns × 1 repeti
 - **Acceptance:**
   - [x] The owner chose for A and for B, and the choice is written in the task report: both yes, on 2026-11-28.
 - **Test command:** —
+- **Gate:** DONO
+- **Depends on:** —
+
+## Wake word v2
+
+- **What it is.** On 2026-12-01 the owner approved the start of this front (D-W6): the trainer repo (M1) trains a second wake word head, and T29–T33 plan how this repository runs that head in the M4 loop in place of the stub. The M4 run with the real wake word is `not run` until T32b, which waits for the final head and for the owner's approval of its own Colab time. The decisions are D-W1, D-W2, D-W3, D-W5 and D-W6 below; D-W4 is a lever of the trainer repo alone and has no task here. The tasks are T29–T33, placed after T26, and their order is orders 18–25 of "Execution order".
+- **Sources.** Planned on 2026-12-01 from a read-only survey of this repository at `38f79d4` and of the trainer repo at its commit `480d65c`. Every file and line that T29–T33 cite is at `38f79d4`.
+- **What this repository takes from the trainer repo:** one folder with the final head, `head.onnx`, and its `wake.json`, in the format of T29, and the numbers that repository measured on that head, each with its command, commit, date and machine (T33). The tasks of the trainer repo are not part of this plan.
+- **The names rule.** This plan and every file these tasks touch call the other repository "the trainer repo", and name neither that repository, nor the owner's account, nor a machine path, nor a voice this repository does not use (AGENTS.md).
+- **Checks of every commit.** Each commit of T29–T33 runs, on its staged tree, the sweep of R3-2 of T25 (`out 0`) and the accent scan of F-06 (`combining 0`, each new form read in its line), with the scripts that the staged plan holds (gaps 1 and 2 of F-06).
+
+## D-W1. Feature models of the wake word v2
+
+- **Goal:** the real wake word stage can run in the M4 loop of this repository with a head of the trainer repo.
+- **Facts:**
+  - A head in the openWakeWord format runs on top of two shared feature models, `melspectrogram.onnx` and `embedding_model.onnx`. The trainer repo trains on the files of the release tag `v0.5.1` of the openWakeWord repository, the one the openWakeWord row of `THIRD_PARTY.md` links.
+  - Neither file carries a licence of its own, and the openWakeWord README puts every pre-trained model it ships under CC BY-NC-SA 4.0 (the "Wake word" note of `THIRD_PARTY.md`).
+  - D2 chose option 2, the stub, on 2026-11-28, and no openWakeWord pre-trained weight was accepted then.
+- **Question (2026-12-01).** It was put to the owner in Portuguese and is given here in English: "Can I release it in the kit for measuring only? The files would be downloaded only inside Colab, would never go to git, and THIRD_PARTY would mark '⚠️ measuring only, not shipped'."
+- **Decision (owner, 2026-12-01):** "Sim, só medição" (yes, measuring only). This reopens D2: the owner moves from option 2, chosen on 2026-11-28, to option 1, in the form of the question.
+  - The two feature files are downloaded only inside a Colab run, from the pinned release tag, and checked against the digests of `wake.json` before any turn is made (T31). They are never committed.
+  - Their two rows in `THIRD_PARTY.md` say "⚠️ measuring only, not shipped" (T31).
+  - It differs from option 1 as D2 wrote it in one point: the files come from the public release of openWakeWord, not from a private hand-over by the owner.
+  - It covers the two feature models only. The six pre-trained heads of openWakeWord stay not accepted and not used. The head that T32b is to run is the trainer repo's (D-W2).
+  - Like the `GPL` and `PyAV ok no bench` rows of "Owner decisions of 2026-11-28", it is an owner exception for measuring to the rule of T03, under which a source that is not clearly commercial is not used. Nothing that ships bundles the two files or the head.
+- **Files:** this plan: this section, D2, the D2 rows and the T23 notes. `THIRD_PARTY.md` changes in T31 and T32a, and the README in T33.
+- **Acceptance:**
+  - [x] The owner answered, and the answer and its date are written here: "Sim, só medição", on 2026-12-01.
+  - [ ] No feature file is in `git ls-files` at the tips of T31 and T32a (each checks it).
+- **Test command:** `git ls-files '*melspectrogram.onnx' '*embedding_model.onnx'` prints nothing.
+- **Gate:** DONO
+- **Depends on:** D2
+
+## D-W2. Where the wake word head lives
+
+- **Goal:** the head that T32b runs can be read again from this repository.
+- **Options:**
+  1. Commit `head.onnx` and `wake.json` to `artifacts/wake_v2/`, as `artifacts/decision_v0/` holds the decision head.
+  2. A private copy that each run fetches.
+- **Decision:** option 1. It is recorded as "recomendado, aplicado com a autorização do dono", that is, **recommended, applied with the owner's authorization** (owner, 2026-11-29: "o que preciso decidir? só faz o recomendado aí"). The owner did not choose it.
+  - Why: a committed head makes the run reproducible, `artifacts/decision_v0/` is the precedent, this repository is private, and the head is a small file; T32a records its size.
+  - The two feature models are never committed (D-W1).
+  - The head cannot run without them, so its row in `THIRD_PARTY.md` is never stronger than theirs: "⚠️ measuring only, not shipped" (T32a).
+- **Files:** `artifacts/wake_v2/` (T32a).
+- **Gate:** none; recommended, applied with the owner's authorization
+- **Depends on:** D-W1
+
+## D-W3. The wake word of v2
+
+- **Goal:** the second head can be compared with the first.
+- **Decision:** the word stays the one of the trainer repo's first head, so that head is the baseline and each run of the trainer repo changes one variable. It is recorded as "recomendado, aplicado com a autorização do dono", that is, **recommended, applied with the owner's authorization** (owner, 2026-11-29: "o que preciso decidir? só faz o recomendado aí"). The owner did not choose it.
+- **In this repository** the word is only the `phrase` of `wake.json`. T30 reads it from there, so no file of this repository writes it by hand.
+- **Files:** none.
+- **Gate:** none; recommended, applied with the owner's authorization
+- **Depends on:** —
+
+## D-W5. Turn voice of the real-wake M4 run
+
+- **Goal:** T32b knows which voice says its turns, and what the run can show.
+- **Facts:** the four voices of the registry, `kokoro-pt-pf_dora`, `kokoro-pt-pm_alex`, `piper-pt-faber` and `piper-pt-cadu`, are training voices of the trainer repo's head, by the split of speakers that repository holds at its commit `480d65c` (read on 2026-12-01). T23b used `kokoro-pt-pf_dora`, as the `run.command` of `benchmarks/results/m4-run.json` gives it.
+- **Decision:** keep `kokoro-pt-pf_dora`, labelled "latency and integration only": a voice the head was trained on says nothing about its recall, which belongs to the trainer repo's test on voices its training never saw. No new voice row and no change to the registry. It is recorded as "recomendado, aplicado com a autorização do dono", that is, **recommended, applied with the owner's authorization** (owner, 2026-11-29: "o que preciso decidir? só faz o recomendado aí"). The owner did not choose it.
+- **The pair.** The statement that the turn voice is a training voice holds for one pair only: the head of `artifacts/wake_v2/` (T32a, by its digest) with `kokoro-pt-pf_dora`. The fact above is read at `480d65c`, before the final head, so T32a reads the split again at the commit of the head. The manifest of T29 is generic and does not say which voices trained a head, so the note of `report.py` gives the statement only when the turn voice and the full digest of the head that the run document records are the pair that the T32a Status confirmed, which T32c copies into `report.py` (T30, T32c). The §6 prose gives it too, for this pair (T33).
+- **Files:** none (T30 and T33 write the label; T30, T32c and T33 the statement for the pair).
+- **Gate:** none; recommended, applied with the owner's authorization
+- **Depends on:** —
+
+## D-W6. Colab time of the wake word v2
+
+- **Goal:** the wake word v2 starts with the Colab time the owner approved.
+- **Question (2026-12-01).** It was put to the owner in Portuguese and is given here in English: "Shall I start the wake word v2 now?"
+- **Decision (owner, 2026-12-01):** "Sim, local + Colab bloco 1" (yes, the local work plus the first block of Colab runs). The first block is the first runs of the trainer repo, as its plan splits them.
+- **In this repository.** The local tasks are T29, T30, T31, T32a, T32c and T33. The one Colab run of this repository is T32b, ≈ 0.3 h by "Colab runtime estimate". It runs after the final head, which comes after the first block, so the first block does not cover it: T32b waits for the owner's approval of its own Colab time, which the orchestrator asks for with the next block or right before T32b.
+- **The sweep.** The owner's word `bloco` joins the `pt` list of R3-2 of T25, as an owner's quoted word (gap 1 of F-06).
+- **Files:** none.
 - **Gate:** DONO
 - **Depends on:** —
 
@@ -1607,6 +1736,7 @@ The T23b row counts one CLI process per turn and repetition: 3 turns × 1 repeti
     - the predictions stay at zero for the first 400 ms after a reset, so a real input turn needs at least that much audio before the wake phrase;
     - `openwakeword==0.6.0` requires `tflite-runtime`, which has no wheel for cp312 or cp313. A Colab install then needs `--no-deps` plus a scientific-computing library, a machine-learning helper library, a progress-bar library and an HTTP client library, or direct ONNX sessions;
     - the CLI keeps the wake word `threshold` at 0.5 and `patience` at 1. Whether a real run needs other values stays an open point.
+    - From 2026-12-01 each of these notes has a task of the wake word v2: the reset, and the threshold and patience, in T29; the zeros after a reset in T29 and T30, as two separate parameters (the warm-up of `wake.json` and the lead-in of the turns); and the install in T31. The 4 s and the 400 ms are not reproduced: these notes, added in `73cbdde`, give no command, machine or run, and T21 ran no model (T21 Status).
 
 ### T23a. M4 run code and script
 
@@ -4167,7 +4297,7 @@ The `email`, `path` and `secret` kinds pass only by steps 1 and 2.
 - the sense of a row word: a capital written as in a row passes everywhere;
 - a lowercase word, hyphenated or not, at the edge of a code span of more than one word (as in a span that starts with a command name), because the `low` and `hyph` patterns stop at a backtick and `code` reads one-word spans only. With the backtick removed from both lookarounds of the `hyph` pattern only, the command prints no `OUT` line at the round-4 HEAD; removed from both patterns, it prints 12: five shell commands or command arguments, a C function, an argument of the PyAV API, a URL scheme, a piece of a flag and three Portuguese words, none a name of a banned kind.
 
-**Regression.** The script, run on the old commits, prints each term the reviews cited. The round-3 column is the script as `fd59c2f` holds it, the run the round-3 re-check reproduced; the round-4 column is the script of round 4, as `75388b4` holds it, with the `hyph` kind and the lists of round 4. The script above is that script with the 42 Portuguese words of F-06 in `pt`, and on 2026-12-01 it printed the same `OUT` lines as the round-4 script on every commit of the table (F-06). At each commit the round-4 script prints the lines of the round-3 script plus one, `cdd8368a`, the spelling of finding 2 of the round-3 re-check, until `2852b61` removes it:
+**Regression.** The script, run on the old commits, prints each term the reviews cited. The round-3 column is the script as `fd59c2f` holds it, the run the round-3 re-check reproduced; the round-4 column is the script of round 4, as `75388b4` holds it, with the `hyph` kind and the lists of round 4. The script above is that script with the 42 Portuguese words of F-06 in `pt`, and on 2026-12-01 it printed the same `OUT` lines as the round-4 script on every commit of the table (F-06). From the wake word v2 record, `pt` also holds `bloco`, a word the owner wrote in D-W6. On 2026-12-02, on the local machine (Linux x86_64, 8 CPUs, Python 3.12.3), the script with that word and the script of `38f79d4` without it printed the same `OUT` lines on 15 commits: the nine of the table, `75388b4`, `41f50b6`, `fd48b8b`, `70a5fc1`, `75fce8b` and `38f79d4`. Each script was extracted from `docs/PLAN.md` of its commit, the one of `38f79d4` to `<scratch>/old/` and the one of the wake word v2 record to `<scratch>/new/`, and this command printed one `same` line for each of the 15: `for c in 513a226 7dc6365 5b53197 7bb42b1 1d39ae7 9292691 fd59c2f 2852b61 f2a337f 75388b4 41f50b6 fd48b8b 70a5fc1 75fce8b 38f79d4; do cmp -s <(python3 -I <scratch>/old/t25-sweep.py $c | grep '^OUT') <(python3 -I <scratch>/new/t25-sweep.py $c | grep '^OUT') && echo "$c same"; done`. At each commit the round-4 script prints the lines of the round-3 script plus one, `cdd8368a`, the spelling of finding 2 of the round-3 re-check, until `2852b61` removes it:
 
 | Commit | `OUT` lines, round-3 script | `OUT` lines, round-4 script | Cited terms among them |
 |---|---|---|---|
@@ -4202,7 +4332,7 @@ from collections import defaultdict
 REV = sys.argv[1] if len(sys.argv) > 1 else "HEAD"
 LISTED = {}
 LISTED_TEXT = """
-pt: nao-existe nao-vaze aberta falsa subiu abre abrir acompanha acompanhar aconteceu acorda acrescentar acrescente acrescentei adicional afeta agora ainda ajuda alarme ambiente anda ano ao aos aparece apenas aplicado aplicativo aqui arquivo arquivos assistente assunto atendente atendimento ativadas ativos atrasou atualiza aumenta avisa avisado baixo barras bem bloqueio bom borda bossa bota brasil cada cadastro caminho categoria categorias causa cedo chama chamado chamando chega chegada chegar chegou cinco citado citava classe classifique cliente cobertas cobre codigo coloca comando comercial como compra comprei conecta conferi configurado conhecidos consegui consulta conta continuar conversa crases cria cronometro curta custa da daqui das de decidir declarar deles demorou dentro depois descreve descritas desliga despertador destas deu devido devolucao dez dia dias direta dispara disse distintas diz dois dono dorme duas ele empresa encomenda entendi entra entrega entregador errado escopo escreve escutar essa esse estabilizaria estavam estilo eu exemplos exige exigir existente explica explicitar fala falar falta faltou fatura favorita favorito faz fazer ficou fila fixada foi fonetica fontes forma funcionou futuros gato gerou gostei grava grosseiro hoje houve humano inclui individuais inicia iniciado instantes intacto inteira inten isso isto junto justificativa leitor lembra lembrete licen limite limites limpas linha longa luz mais manter mantive marca meia meio mencionar mensagem mesmo meu mexa mim minha minutos modelo mpb mudaria muito mundo musica na nao nas nenhum nome nomes nota nove novo numa numero nunca obrigado oito ol onde ontem operacional ordem ordenar ou outra outro ouvir pacote pagode palavra parou passa passar passaram passou pausou pedi pedido pedir pelas pergunta pessoa piada plano pode ponto por pra preciso presa preservar primeira primeiro privado problemas produto programa proibido protocolo prova publicado qual quando quanto quantos quarenta quatro que quebrado queria quero quinze rastreia rastreio reaproveita reclamar recomendado reescrita registra registrado registram registros regra regras repete repetir reproduzi responde responder resposta restringir restrita resumo retirar retoma reutiliza rodada sabe sai saiu se segredos seguinte segunda segundos sei seis sem senha ser sertanejo servidor sete setor seu siga sobre solicita solta suporte talvez te tem temporizador tentativa tente termo teste texto tiver toca tocando tocar tocou todo todos traduz transcricao transfere travado trecho treino tres tudo uma usados usar va vai validacao variantes vc veio ver verdade verifica vezes vinte volta voz vozes
+pt: nao-existe nao-vaze aberta falsa subiu abre abrir acompanha acompanhar aconteceu acorda acrescentar acrescente acrescentei adicional afeta agora ainda ajuda alarme ambiente anda ano ao aos aparece apenas aplicado aplicativo aqui arquivo arquivos assistente assunto atendente atendimento ativadas ativos atrasou atualiza aumenta avisa avisado baixo barras bem bloco bloqueio bom borda bossa bota brasil cada cadastro caminho categoria categorias causa cedo chama chamado chamando chega chegada chegar chegou cinco citado citava classe classifique cliente cobertas cobre codigo coloca comando comercial como compra comprei conecta conferi configurado conhecidos consegui consulta conta continuar conversa crases cria cronometro curta custa da daqui das de decidir declarar deles demorou dentro depois descreve descritas desliga despertador destas deu devido devolucao dez dia dias direta dispara disse distintas diz dois dono dorme duas ele empresa encomenda entendi entra entrega entregador errado escopo escreve escutar essa esse estabilizaria estavam estilo eu exemplos exige exigir existente explica explicitar fala falar falta faltou fatura favorita favorito faz fazer ficou fila fixada foi fonetica fontes forma funcionou futuros gato gerou gostei grava grosseiro hoje houve humano inclui individuais inicia iniciado instantes intacto inteira inten isso isto junto justificativa leitor lembra lembrete licen limite limites limpas linha longa luz mais manter mantive marca meia meio mencionar mensagem mesmo meu mexa mim minha minutos modelo mpb mudaria muito mundo musica na nao nas nenhum nome nomes nota nove novo numa numero nunca obrigado oito ol onde ontem operacional ordem ordenar ou outra outro ouvir pacote pagode palavra parou passa passar passaram passou pausou pedi pedido pedir pelas pergunta pessoa piada plano pode ponto por pra preciso presa preservar primeira primeiro privado problemas produto programa proibido protocolo prova publicado qual quando quanto quantos quarenta quatro que quebrado queria quero quinze rastreia rastreio reaproveita reclamar recomendado reescrita registra registrado registram registros regra regras repete repetir reproduzi responde responder resposta restringir restrita resumo retirar retoma reutiliza rodada sabe sai saiu se segredos seguinte segunda segundos sei seis sem senha ser sertanejo servidor sete setor seu siga sobre solicita solta suporte talvez te tem temporizador tentativa tente termo teste texto tiver toca tocando tocar tocou todo todos traduz transcricao transfere travado trecho treino tres tudo uma usados usar va vai validacao variantes vc veio ver verdade verifica vezes vinte volta voz vozes
 en: intra-op text-frontends abd jwt nul pre normalizer abi acc allowlist api apis apk apks argvs asr attr auth avx backport backreference backreferences backtick backticked backticks bolded booleans bpe brazilian bytecodes callables chinese clis cmdline codec configs cpus csv dir dns docstring docstrings dup english eof european fd func gb ghz gib gfm gz gzipped hostname hz idx imei init ip ir iterable january jsonl jsons kb keyring khz latin logit lookahead lookaround lookarounds loopback loosenings lr mb mel mib mn multinomial nfc nfd nfkc nl nll nonnumeric noqa noreply nyquist olds orchestrator parametrized parsers phonemization phonemize phonemizers portuguese posix prebuilt prepends preprocess postprocess py py3-none py3-none-any readme realtime rebase reinstalls renderer repin repl replan replanning replans reproducibility resampler rfc rms rss rtfs rulesets sdists sha shas slotless src stdlib subcommands subdirectory subfolder subgraph subshell substring substrings tls tmp translit ui unanchored unclosed underconfident underflows unencodable unflagged unicode unredacted unreferenced unscored untarred untruncated utf vcpus vcs venvs vits wav wavs wi workdir worktree yaml
 frag: ae ai edu gg ly nrtx pousr tv uk xyz apture bhf ce cie cif cn dt eyj fssl hhiihh lf lif nb ne nf ni nm oe ohe qf rb rc rlzf rnf sk ss sz td tg wa wb za
 tool: aspell reflog headsha awk cd cmd cmp cp dirname dumpsys esac fi iconv importtime lscpu noexec noheader nvidia-smi perl pipefail printf readonly sed wc xargs cacheprovider
@@ -4593,6 +4723,231 @@ F-06 adds the Portuguese words of this quote to the `pt` list of R3-2, each with
 - **Test command:** the commands above.
 - **Gate:** none
 - **Depends on:** T25, F-06
+
+## T29. Wake manifest, warm-up and `--wake-dir`
+
+- **Status:** open. It needs nothing from outside this repository and starts after order 18 of "Execution order". No download anywhere.
+- **Goal:** the real wake stage reads its three files and its operating point from one folder in a generic format, so the function defaults (threshold 0.5, patience 1) can no longer reach a real run (wake word v2).
+- **The contract.** A wake folder holds a head in the openWakeWord format, its two feature models and `wake.json`. Any producer may write one; the trainer repo is one of them, and this repository never names it. `wake.json` is one JSON object with exactly these keys:
+
+  | Key | Value | Refused |
+  |---|---|---|
+  | `format` | `"openwakeword-onnx/1"` | any other value |
+  | `sample_rate` | `16000` | any other value |
+  | `block_samples` | `1280` | any other value |
+  | `head`, `melspec`, `embedding` | a file name inside the folder | an empty name, a name with a path separator or `..`, a file that is not there |
+  | `threshold` | a number in [0, 1], from the head's validation | a bool, NaN, a value outside [0, 1] |
+  | `patience` | an integer of 1 or more, in 80 ms blocks | a bool, a fraction, a value below 1 |
+  | `warmup_blocks` | an integer of 0 or more: blocks that are scored, to fill the model's buffers, and never counted | a bool, a fraction, a negative value |
+  | `phrase` | the text a synthetic turn says before its request (T30) | an empty value or one that is not a string |
+  | `sha256` | one 64-digit hex digest for each of the three file names | a missing, extra or wrong digest |
+
+  A missing key and an unknown key are refused too. Each error names its key or its file.
+- **The notes of T23.** Two of the four notes for a run with a real wake word land here: the operating point comes from `wake.json`, and `model.reset` runs only when the model was fed since the last reset. The reset of about 4 s inside the `stage=wake` timer and the 400 ms of zeros after a reset are not reproduced: the notes, added in `73cbdde` on 2026-11-28, give no command, machine or run, and T21 ran no model (T21 Status). The install note is T31's.
+- **Two parameters, not one.** The warm-up is `warmup_blocks` of `wake.json`: its producer sets it, and `wake_stage` scores that many blocks of a turn without counting them (here). The lead-in is the silence that `make_turns` writes before the phrase of a synthetic turn, at least `warmup_blocks × 80 ms + 0.5 s` (T30): it lives in the turn audio, not in the stage, and the manifest holds no value for it.
+- **Files:**
+  - `src/hybrid_voice_kit/pipeline/wake_vad.py`:
+    - a new `read_wake_manifest(folder)`, which returns a frozen dataclass with the three paths, the threshold, the patience, the warm-up, the phrase and the three digests, and checks each file against its digest; standard library only, so the import guard of `tests/test_wake_vad.py:526` stays green;
+    - `wake_stage` (`:85-124`) takes `warmup_blocks=0`: the first `warmup_blocks` blocks of a turn are scored and never counted;
+    - `openwakeword_scorer` (`:156-197`): `score.reset` calls `model.reset` only when `score` ran since the last reset;
+    - `--wake-dir` replaces the three flag names (`:46-49`); the error of `_require_file` (`:144-153`) names the key and the folder;
+    - the two docstrings that point at D2 (`:25-27` and `:171-172`) point at D-W1.
+  - `src/hybrid_voice_kit/pipeline/real.py`: `wake_stages` (`:281-312`) and `build_stages` (`:316-364`) take `wake_dir` in place of the three paths, read the manifest and give its threshold, patience and warm-up to `wake_stage`; with `wake="real"` and no folder, the error names `--wake-dir`; the docstrings at `:21-24`, `:54-58` and `:296-299` point at D-W1.
+  - `src/hybrid_voice_kit/pipeline/__main__.py`: `--wake-dir` replaces `--wake-head`, `--wake-melspec-model` and `--wake-embedding-model` (`:137-143`), with its path through `:162-190`, `:216-262` and `:317-321`.
+  - `tests/test_wake_vad.py` and `tests/test_pipeline_real.py`.
+- **Tests that change:**
+  - `tests/test_wake_vad.py:253-271` (`test_a_missing_wake_model_file_names_the_flag_to_set`): rewritten for the manifest; a missing file names its key and the folder.
+  - `tests/test_wake_vad.py:273` (`test_every_wake_flag_is_named_in_the_module`): one flag, `--wake-dir`.
+  - `tests/test_wake_vad.py:377-396` (`test_a_wake_model_flag_left_unset_names_itself`): an unset `--wake-dir` names itself, on the path of `real.wake_stages`.
+  - `tests/test_wake_vad.py:437` (`test_the_scorer_exposes_the_model_reset`): extended with the reset rule above.
+  - `tests/test_wake_vad.py:519` (`test_the_wake_defaults_are_one_block_at_a_threshold_of_one_half`): rewritten to pin that the real path never uses the defaults. The defaults of `wake_stage` stay, for the rule tests.
+  - `tests/test_pipeline_real.py:49`, `:77-100` (`_record_wake`), `:158-184` (`_wake_files` and `_real_flags`), `:302-335` (`test_the_real_wake_pair_shares_one_signal`) and `:654-747` (`_cli_run` and `test_the_cli_maps_every_real_flag_to_the_loader_it_names`): the three paths become one folder with a synthetic `wake.json`; `:846` (`test_the_parser_defaults_the_wake_backend_to_real_and_the_threads_to_one`) also checks that `wake_dir` defaults to `None`.
+  - `tests/test_wake_vad.py:346` (`test_the_scorer_builds_the_model_from_the_three_paths_and_the_threads`) does not change: the scorer still takes three paths.
+- **Acceptance:**
+  - [ ] `read_wake_manifest` accepts a valid synthetic folder (three small files that the test writes, with their digests) and returns its values.
+  - [ ] Each refusal of the contract table, a missing key and an unknown key fail with an error that names the key or the file, one test case each.
+  - [ ] With a score of 1.0 from block 0, `wake_stage` with patience `p` and warm-up `w` fires on the block of index `w + p - 1`, and `signal.offset` is `(w + p) × 1280`, capped at the length of the audio. With `w = 0` every existing test of `wake_stage` passes unchanged.
+  - [ ] With a fake `openwakeword`, the first `reset` of a new scorer does not call `model.reset`, and after one `score` call the next `reset` calls it once.
+  - [ ] With a fake `openwakeword`, `real.wake_stages(wake="real", wake_dir=...)` builds `wake_stage` with the manifest's threshold, patience and warm-up, set in the test to values other than 0.5, 1 and 0.
+  - [ ] The CLI with `--backends real --wake real` and no `--wake-dir` fails before any model load, with an error that names `--wake-dir`; `build_parser()` has no `--wake-head`, `--wake-melspec-model` or `--wake-embedding-model`.
+  - [ ] Importing `pipeline.wake_vad` and `pipeline.real` loads no heavy library.
+  - [ ] `.venv/bin/python -m pytest -q` is green and `.venv/bin/ruff check .` is clean.
+- **Not in scope:** a streaming false-alarm counter; any download; `measure.py` and the report (T30); int8 or TFLite.
+- **Test command:** `.venv/bin/python -m pytest -q tests/test_wake_vad.py tests/test_pipeline_real.py`
+- **Gate:** none
+- **Depends on:** —
+
+## T30. Real-wake path of `measure` and the report
+
+- **Status:** open. It starts after T29, because it reuses `read_wake_manifest` and the loop's `--wake-dir`; it needs nothing from outside this repository.
+- **Goal:** `measure` can drive the loop with the real wake word, and its document says which head ran and at which operating point (wake word v2).
+- **Files:**
+  - `src/hybrid_voice_kit/pipeline/measure.py`:
+    - `turns` and `run` (the parser at `:533-556`, `main` at `:512-531`) take `--wake real|stub`, default `stub`, and `--wake-dir`;
+    - `make_turns` (`:327-367`) with a real wake reads the manifest through `read_wake_manifest` before it loads the voice, so a wrong digest stops it before any turn; it writes each turn as a lead-in of silence of at least `warmup_blocks × 80 ms + 0.5 s`, the manifest's `phrase`, 0.3 s of silence, the request, then the 0.5 s of silence of today; each turn of `turns.json` holds `"wake": "real"`, the phrase and `"voice"`, the voice id that said the turn (the `--tts` of `turns`);
+    - `run` (`:390-495`) with a real wake gives each child `--backends real --wake real --wake-dir <folder>`, and refuses a turn written for the other wake mode (a turn without `wake` reads as `stub`), a real turn without `voice`, and real turns of more than one voice;
+    - `--wake-dir` joins `_RESERVED_FLAGS` (`:124`);
+    - the document of a real run holds `"wake": "real"`, `"wake_model"`: the three digests, each with its 64 hex digits, the threshold, the patience and the warm-up, read from the manifest, and `"turn_voice"`: the one `voice` of its turns, not the `--tts` of `run`, which is the reply voice;
+    - `run_packages` (`:382-387`) adds `openwakeword` when the wake is real;
+    - the docstrings at `:13-16` and `:63-64` point at D-W1.
+  - `src/hybrid_voice_kit/bench/report.py`: `m4_note` (`:240-256`) for a real run names the first 12 hex digits of the head's digest, the threshold, the patience and the warm-up, and says that the run is latency and integration evidence, not accuracy. A new constant, `TRAINING_VOICE_PAIRS`, holds each pair of a head digest of 64 hex digits and a voice id that a T32a Status confirmed: T30 leaves it empty, and T32c fills it (D-W5). The note adds `the turn voice is a training voice of this head, so this run gives no recall` only when the document's `turn_voice` and the digest of its head in `wake_model` are one of these pairs. The manifest does not say which voices trained the head, so a document cannot confirm the pair by itself. For a stub run it gives the text of today. `load_m4` refuses a real document without `wake_model` (`M4_REQUIRED`, `:65`).
+  - `tests/test_pipeline_measure.py` and `tests/test_bench_report.py`.
+- **Tests that change:**
+  - `tests/test_pipeline_measure.py:262` (the argv pins `--wake stub`) stays for the stub path; a new test pins `--wake real --wake-dir <folder>`.
+  - `tests/test_pipeline_measure.py:268-273` (`test_run_refuses_to_override_the_backends_or_the_wake_flag`) adds `--wake-dir`, and `:275-293` (`test_run_refuses_every_spelling_of_the_reserved_flags`) adds `--wake-dir=x` and the unique prefix `--wake-d=x`.
+  - `tests/test_pipeline_measure.py:296-302` (`test_run_refuses_an_ambiguous_reserved_prefix`): after T29, `--wak` matches two options, `--wake` and `--wake-dir`; the docstring says so, and the cases stay.
+  - `tests/test_pipeline_measure.py:305-314` (`test_run_accepts_a_flag_that_is_not_reserved`): the `--wake-head` cases go, because T29 removes that option and T30 reserves `--wake-dir`; `--stt=x` stays, and the docstring changes.
+  - `tests/test_pipeline_measure.py:480` (the document keys): a stub document keeps its five keys, and a real one adds `wake_model` and `turn_voice`.
+  - `tests/test_bench_report.py:591` (the stub fixture), `:645` (`test_the_m4_note_names_the_stub_wake_word`) and `:657` stay; new cases cover the real note, the refusal and the three cases of the voice sentence.
+  - New: `make_turns` with a real wake and a stub voice gives the lead-in, the phrase, the pause and the `voice` of each turn.
+- **Acceptance:**
+  - [ ] Each item of "Files" has a test, and each new test was red before its change.
+  - [ ] For a synthetic real document, `m4_note` names the first 12 hex digits of the head's digest, the threshold, the patience and the warm-up, and says `latency and integration evidence, not accuracy`.
+  - [ ] With `TRAINING_VOICE_PAIRS` set in the test to one pair, the note says `the turn voice is a training voice of this head` for a real document whose head digest and `turn_voice` are that pair. It does not say it for another pair (the same digest with another voice, and another digest with the same voice), nor for a real document without `turn_voice`. With the empty constant of T30, no note says it.
+  - [ ] With a wrong digest in `wake.json`, `make_turns` with a real wake raises an error that names the file, and writes no turn.
+  - [ ] Without `--wake`, `measure turns` writes the same files as today, byte for byte, and every stub-path test passes unchanged.
+  - [ ] The committed `benchmarks/results/m4-run.json` renders §6 of `docs/BENCHMARKS.md` as today (`tests/test_bench_report.py` green with no change to the page).
+  - [ ] `.venv/bin/python -m pytest -q` is green and `.venv/bin/ruff check .` is clean.
+- **Not in scope:** a new voice (D-W5); a change to the turn texts; a recall or false-alarm number; the script (T31).
+- **Test command:** `.venv/bin/python -m pytest -q tests/test_pipeline_measure.py tests/test_bench_report.py`
+- **Gate:** none
+- **Depends on:** T29, D-W5
+
+## T31. Feature-model fetch and their `THIRD_PARTY.md` rows
+
+- **Status:** open. D-W1 is decided, so it starts after T30.
+- **Goal:** the M4 script can run the real wake word on Colab: it installs the runtime, fetches the two feature models of D-W1 and assembles the wake folder outside git (wake word v2).
+- **Files:**
+  - `colab/m4_run.sh`:
+    - `setup`, `smoke` and `full` take `--wake real|stub`, default `stub` (the argument loop at `:301-327`); another value exits 2. With `stub` the script does exactly what it does today;
+    - beside the pins (`:35-52`): `WAKE_FEATURES_RELEASE="v0.5.1"`, in the `*_RELEASE` form that `tests/test_third_party.py:297-371` reads. The digests of the two files are the `sha256` entries of `wake.json`: no digest is pinned in the script, and nobody downloads the two files outside a Colab run to read one (D-W1);
+    - `setup` (`:168-196`) with `--wake real`, after the extras: installs `openwakeword==0.6.0` with `--no-deps`, plus the packages of its ONNX path, read from the `Requires-Dist` of the `openwakeword` 0.6.0 wheel (T21 Status); adds `openwakeword.model` to the import check; downloads the two feature files of the release into `models/wake_v2/` with `download_url` (`:85-89`) and copies `head.onnx` and `wake.json` of `artifacts/wake_v2/` beside them; then runs `measure turns --wake real --wake-dir models/wake_v2`, which checks the three digests of `wake.json` before it makes any turn (T29, T30), so a mismatch stops `setup`;
+    - `run_measure` (`:241-267`) passes `--wake real --wake-dir models/wake_v2` with `--wake real`;
+    - the header (`:4-5`) points at D-W1.
+  - `THIRD_PARTY.md`:
+    - two rows in *Models, voices and datasets*, one per feature file: the openWakeWord repository as Source, the tag `v0.5.1` as version, in the form that `tests/test_third_party.py:628` and `:634` read, the file name in backticks in *Used for*, followed there by its SHA-256 as a pointer to the one source of the pins, the entry of that file in `sha256` of `artifacts/wake_v2/wake.json` (T32a writes the value), the licence facts as found (no licence per file; the CC BY-NC-SA 4.0 sentence of the upstream README), and "⚠️ measuring only, not shipped (owner, 2026-12-01, D-W1)";
+    - the openWakeWord row (`:84`) and the "Wake word" note (`:276-285`) give the D-W1 outcome: the six pre-trained heads are not used, and the two feature models are for measuring only.
+  - `tests/test_colab_scripts.py`.
+- **Tests that change:** the existing `m4_run` tests of `tests/test_colab_scripts.py:995-1582` pass unchanged; the bad-argument list at `:1044-1053` gains a `--wake nope` case, and new tests join them.
+- **Acceptance:**
+  - [ ] `tests/test_third_party.py:628` (`test_every_pinned_download_has_a_model_row`) and `:634` (`test_every_downloaded_file_has_a_row_of_its_own`) are green in the commit that adds the downloads.
+  - [ ] With stubbed tools, `setup --wake real` installs `openwakeword==0.6.0` with `--no-deps`, downloads the two files of the pinned tag, and runs `measure turns --wake real --wake-dir models/wake_v2`.
+  - [ ] With stubbed tools, a failing `measure turns` (the digest check of T30) stops `setup` with a non-zero exit, and nothing runs after it.
+  - [ ] With stubbed tools, `smoke` and `full` with `--wake real` pass `--wake real --wake-dir models/wake_v2`, and an unknown `--wake` value exits 2.
+  - [ ] Every existing `m4_run` test passes unchanged.
+  - [ ] `git check-ignore -q models/wake_v2/melspectrogram.onnx` exits 0 in this repository, so the clone on Colab stays clean, and no feature file is in `git ls-files`.
+  - [ ] A grep of the diff for the trainer repo's name, the owner's account and machine paths prints nothing.
+  - [ ] `bash -n colab/m4_run.sh` exits 0, `.venv/bin/python -m pytest -q` is green and `.venv/bin/ruff check .` is clean.
+- **Not in scope:** the head (T32a); any Colab run; a change to the stub path.
+- **Test command:** `.venv/bin/python -m pytest -q tests/test_colab_scripts.py tests/test_third_party.py`
+- **Gate:** none
+- **Depends on:** D-W1, T30
+
+## T32. Real-wake M4 run on Colab
+
+- **Goal:** the latency of the real wake word stage in the M4 loop, with the trainer repo's head, measured (wake word v2).
+- **D-W5.** The turn voice is `kokoro-pt-pf_dora`, and the run is evidence of latency and integration only: no recall and no false-alarm rate comes from it. Whether that voice trained this head is read by T32a at the commit of the head.
+- **Parts:** T31 is the script; T32a brings the head in, T32b runs it, and T32c brings the results in (principle 1).
+
+### T32a. The wake word head into the repo
+
+- **Status:** open. It waits for the trainer repo's final head folder: `head.onnx` and `wake.json` of its final run, with the commit, command, date and machine of that run.
+- **Files:** `artifacts/wake_v2/head.onnx` and `artifacts/wake_v2/wake.json`, copied unchanged; a row for the head in *Models, voices and datasets* of `THIRD_PARTY.md`; in the two feature rows of T31, the SHA-256 of each file, copied from `wake.json`; this Status.
+- **Acceptance:**
+  - [ ] `sha256sum artifacts/wake_v2/head.onnx` equals the `head.onnx` digest of `wake.json`.
+  - [ ] `wake.json` names `melspectrogram.onnx` and `embedding_model.onnx` as `melspec` and `embedding`, the two files T31 fetches. Their digests in `wake.json` are the pins: the `setup` of T32b checks them on Colab and stops if the files of the release tag differ. No feature file is downloaded outside a Colab run to check them here (D-W1).
+  - [ ] The *Used for* cell of each feature row of T31 gives the 64 hex digits of its file's entry in `sha256` of `wake.json`, equal to it, and the version cell of each row stays the one of T31. The digests are the manifest's: the `setup` of T32b is the first to check them against the files of the release tag.
+  - [ ] `git check-ignore artifacts/wake_v2/head.onnx` prints nothing (on 2026-12-01 at `38f79d4` it exited 1: not ignored), and `git ls-files artifacts/wake_v2/` lists exactly the two files.
+  - [ ] The head's row lists the sources of its training as the trainer repo's licence table gives them at the commit of the head, each with its licence, so the row does not depend on another repository. Its *Commercial use* cell is "⚠️ measuring only, not shipped (D-W1)", never stronger than the rows of the two feature models. A source without a commercial licence is a BLOQUEIO.
+  - [ ] This Status gives the head's digest, all 64 hex digits of `sha256sum artifacts/wake_v2/head.onnx`, and says whether `kokoro-pt-pf_dora` is a training voice of that head, read from the split of speakers of the trainer repo at the commit of the head, as D-W5 read it at `480d65c`. That digest and that answer are the confirmation that T32c copies into `TRAINING_VOICE_PAIRS` of `report.py` (T30). If it is not a training voice, the statement of D-W5 does not hold for this head, and neither T32c nor T33 writes it.
+  - [ ] This Status gives the head's size in bytes (`stat -c %s`) and the commit, command, date and machine of the trainer repo's final run, with neither the name nor a link of that repository, as the M1 record does.
+  - [ ] A grep of the diff for the trainer repo's name, the owner's account and machine paths prints nothing.
+  - [ ] `.venv/bin/python -m pytest -q` is green and `.venv/bin/ruff check .` is clean.
+- **Not in scope:** the head's numbers (T33); a head of an earlier run.
+- **Test command:** `sha256sum artifacts/wake_v2/head.onnx`, and the checks above.
+- **Gate:** none
+- **Depends on:** D-W2, T31, the trainer repo's final head folder
+
+### T32b. Real-wake M4 run on Colab
+
+- **Status:** open.
+- **Who:** a GPU executor, in a new runtime session. It edits nothing in the repo (principle 1).
+- **Before:** CI is `success` on `<SHA>`, the pushed tip that holds T31 and T32a, and the owner approved this Colab time (D-W6).
+- **Colab, GPU runtime, from the root of a clone made as in T08b**, with the STT backend of T23b, so the stages compare:
+
+  ```bash
+  git checkout --detach <SHA> && git rev-parse HEAD
+  git status --porcelain
+  bash colab/m4_run.sh setup --stt parakeet-v3-int8 --tts kokoro-pt-pf_dora --wake real
+  python -m pip list --format=freeze
+  bash colab/m4_run.sh smoke --stt parakeet-v3-int8 --tts kokoro-pt-pf_dora --wake real
+  bash colab/m4_run.sh full --stt parakeet-v3-int8 --tts kokoro-pt-pf_dora --wake real
+  ```
+
+- **Acceptance:**
+  - [ ] `setup`, `smoke` and `full` each exit 0, and `git status --porcelain` prints nothing before and after the run.
+  - [ ] The full run's `m4-run.json` holds `"wake": "real"` and `wake_model`, and its run record carries `<SHA>` with `git_dirty` false.
+  - [ ] Each repetition's route is recorded as it came out, in the smoke and the full JSON.
+  - [ ] No repetition stopped at the wake word. Such a repetition is a `stopped` route whose log has the `wake` stage alone, the first sequence of `ROUTE_STAGES` for that route (`src/hybrid_voice_kit/pipeline/measure.py:103-108`), so in each JSON their count is `stages.wake.n` minus `stages.vad.n` (`_stage_summary`, `:586-598`), with `stages.vad.n` read as 0 when `vad` is absent. If the count is above 0 in either JSON, or if `smoke` or `full` exits non-zero for any reason, the executor hands over the log, with only the JSONs that were written, for a fix task (principle 7) or returns a BLOQUEIO, and T32c does not start. A non-zero exit can leave no JSON to count: a child that exits non-zero, or a log that `check_measurement` refuses, stops `run` before it writes the document (`:451-460`), even after earlier turns reached the TTS stage, and so does a run in which no turn reached it (`:481-485`); `run_measure` returns that exit status (`colab/m4_run.sh:241-267`). Nobody changes the threshold in this repository.
+  - [ ] The log and the two JSONs have no match for `.wav`, `https?://`, `127.0.0.1`, `colab.dev` or `eyJ`, and no `token` or `secret` match beyond the kinds T23b lists.
+  - [ ] The hand-over holds the log, the smoke and full JSONs and the `pip list` lines, in the directory the orchestrator names.
+- **Estimate:** ≈ 0.3 h, not measured: T23b used ≈ 0.17 h of GPU time (T23b Status), plus the install of `openwakeword` and two small downloads.
+- **Gate:** GPU; the Colab time is DONO (D-W6)
+- **Depends on:** T32a, D-W6
+
+### T32c. Real-wake M4 results into the repo
+
+- **Status:** open.
+- **Files:**
+  - `benchmarks/results/m4-run.json`: the full run's file of T32b, unchanged, in place of the stub run's;
+  - `src/hybrid_voice_kit/bench/report.py`: `TRAINING_VOICE_PAIRS` (T30) gains the pair of the T32a Status, the head's 64-hex digest with `kokoro-pt-pf_dora`, only when that Status says the voice is a training voice of the head; otherwise it stays empty;
+  - `docs/BENCHMARKS.md` §6: the block between the pipeline markers, rendered again with `python -m hybrid_voice_kit.bench.report` from the new file, because `tests/test_bench_report.py` compares the page with that render;
+  - `benchmarks/results/installed.json`: a record `t32b` in `records`, beside `t23b`, built as "The manifest" of T24 built `t23b`:
+    - its entries are the distributions that the `Collecting` and `Requirement already satisfied:` lines of the T32b log name, from its `+ bash colab/m4_run.sh setup` line to the last `Successfully installed` line of that `setup`, minus `hybrid-voice-kit`, plus `pip`, so `openwakeword` and each package of its ONNX path are in it;
+    - each `version` is the one that the `python -m pip list --format=freeze` lines of T32b give;
+    - `wheel` and `declared` follow the `wheel` and `declared` rules of T24. `wheel` is the `.whl` file of a `Downloading` line of the `setup` range whose name and version are the entry's (`tests/test_third_party.py:563-568` requires a wheel for every entry outside `local-dev` and compares them). An entry with no such line, `pip` and each `Requirement already satisfied:` distribution included, takes a wheel of its freeze version that PyPI lists. The order is the one of T24 with its tags spelled out and one step added before the last, for the CPython `<X>.<Y>` that `run.python` of the full JSON gives (`src/hybrid_voice_kit/runinfo.py:33`): python and abi tags both `cp<X><Y>`, on a manylinux x86_64 platform; else abi `abi3` with a `cp` python tag no newer than `cp<X><Y>`, on a manylinux x86_64 platform; else python `py3` and abi `none`, on a manylinux x86_64 platform; else `py3-none-any`, or a tag set that holds it, such as `py2.py3-none-any`. A step that matches more than one file takes the first by file name. `declared` comes from the PEP 658 metadata of that wheel on PyPI, read by the manifest's `rule`. If PyPI lists no wheel of that version at any step, or no PEP 658 metadata for the chosen wheel, nothing is guessed: T32c returns a BLOQUEIO that names the distribution and its version, and stays open;
+    - its text in `records` gives, as the `t23b` text does, the sha256 of the cell log, the line ranges of the `setup` and of the freeze, the machine, the CPython, the git SHA and the date;
+    - the entries stay sorted by name and record (`tests/test_third_party.py:550-551`);
+  - `THIRD_PARTY.md`, for each `t32b` entry, by I2 of T24, and the intro of *Installed dependencies* (`:112-114`), which names the installs of T23b and of the local `.venv`, names the one of T32b too:
+    - a distribution with no row gains one in *Installed dependencies*, with its version, its `declared` licence and the mark of "The marks (R3-D3)" of T24;
+    - a row whose version cell does not state the `t32b` version gains the statement `<version> (T32b)` after `; `, and keeps each statement that another record still needs (`_states`, `tests/test_third_party.py:272-284`);
+    - a row whose Licence cell does not quote the entry's `declared` value gains it (`:597`);
+  - `tests/test_third_party.py`:
+    - `UNRECORDED_EXTRAS` (`:60`) becomes empty, because T32b installed the one requirement of `wake`, and its docstring (`:61-65`) says so;
+    - `RECORDS` (`:67`) gains `t32b`, which `test_the_manifest_is_well_formed` needs at `:545` (the keys of `records`) and `:558` (the record of each entry);
+    - the docstring of `_states` (`:277-278`), which names `t23b`, names any record other than `local-dev`;
+  - the T32b Status: machine, times, routes, GPU time and the leak checks.
+- **Acceptance:**
+  - [ ] `sha256sum benchmarks/results/m4-run.json` equals the hand-over's full JSON.
+  - [ ] `tests/test_third_party.py:541` (`test_the_manifest_is_well_formed`), `:571` (`test_the_manifest_holds_every_recorded_requirement`), `:587` (`test_every_installed_distribution_has_its_row_version_and_licence`) and `:602` (`test_every_run_record_package_is_in_the_manifest`) are green with the new files, `openwakeword` 0.6.0 included.
+  - [ ] The snippet of "The manifest" of T24, with the line ranges of the T32b log, prints the `t32b` entries without `pip`, in their order and with their versions.
+  - [ ] `tests/test_bench_report.py` is green with §6 rendered again, and its note says the run is latency and integration evidence, not accuracy.
+  - [ ] The note of §6 says `the turn voice is a training voice of this head` if and only if the T32a Status confirmed the pair. Then `TRAINING_VOICE_PAIRS` holds that one pair, with the 64 hex digits of `sha256sum artifacts/wake_v2/head.onnx`, and the `turn_voice` of the new `m4-run.json` is `kokoro-pt-pf_dora`; otherwise the constant is empty.
+  - [ ] `.venv/bin/python -m pytest -q` is green and `.venv/bin/ruff check .` is clean.
+- **Not in scope:** the README and the "Wake word head" subsection (T33); any accuracy claim.
+- **Test command:** `.venv/bin/python -m pytest -q tests/test_third_party.py tests/test_bench_report.py`
+- **Gate:** none
+- **Depends on:** T32b
+
+## T33. README, BENCHMARKS and the M1 record of the wake word v2
+
+- **Status:** open.
+- **Goal:** the README and the docs give the real state of the wake word: the stage that ran in the loop, and the numbers of its head with their runs (B5 for the wake word v2).
+- **Files:**
+  - `README.md`: the building-blocks row (`:67`) becomes an Apache-2.0 runtime plus a head trained for this project (M1), with the status of D-W1; the three M4 rows of the measured table, `stt` and `tts` (`:104-105`) and a new `wake` row, give the p50 / p95 of the `stages` of the `benchmarks/results/m4-run.json` of T32c, all three from that one file, with the Colab date of T32b in the first of them and the link to §6; the bullet of "Not run in round 1" at `:178-180` drops the real wake stage and keeps "the wake word on real people"; the sentences at `:109-110` and `:189-191` give the D-W1 outcome; the M1 and M4 rows (`:82` and `:85`) say what ran;
+  - `docs/BENCHMARKS.md`: the §6 prose outside the rendered block (`:200-205`) names the real wake word and, for the pair of D-W5 as T32a confirmed it, says that the turn voice is a training voice of the head, so the M4 run gives no recall; a new subsection, "Wake word head", gives recall with its interval, false alarms per hour with their interval and listening hours, the worst single voice, the size and the latency per block. Each number is copied from the trainer repo's results at the commit of the head and quoted with its command, commit, date and machine as that repository records them, with no name and no link, together with the tier it reached of the targets that repository froze before its runs, a missed tier included;
+  - `docs/PLAN.md`: the M1 record gains the run of the second head, by its commit; this Status;
+  - the `pt` list of R3-2 of T25: each Portuguese word of the new text, the wake word included, with its reason (gap 1 of F-06).
+- **Acceptance:**
+  - [ ] Each M4 row of the README's measured table equals `p50_ms` / `p95_ms` of its stage in `benchmarks/results/m4-run.json`, and no number of the stub run is left in `README.md`.
+  - [ ] Each new number cites its run: command, commit, date and machine. Everything else is `not run`, the wake word on real people included, unless the trainer repo ran it (then counts only).
+  - [ ] A grep for the trainer repo's name, the owner's account and machine paths over `README.md`, `docs/BENCHMARKS.md`, `docs/PLAN.md` and `THIRD_PARTY.md` prints nothing.
+  - [ ] The sweep of R3-2 of T25 prints `out 0`, and the accent scan of F-06 prints `combining 0`, each new form read in its line.
+  - [ ] `.venv/bin/python -m pytest -q` is green and `.venv/bin/ruff check .` is clean; the CI run of the pushed tip is `success` for `tests (3.11)` and `tests (3.13)`.
+- **Not in scope:** a phone claim; a recall claim from the M4 run (D-W5).
+- **Test command:** `python3 -I <scratch>/t25-sweep.py HEAD; echo "exit $?"`, and the checks above.
+- **Gate:** none
+- **Depends on:** T32c
 
 ## F-01. Colab setup without stale torch extensions
 
