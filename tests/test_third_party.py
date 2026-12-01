@@ -422,8 +422,9 @@ def _repository(link):
 def _location(link):
     """Return the folder of its repository that a source link points into, or ``None``.
 
-    It is ``""`` for the repository itself and the folder of the file for a
-    ``blob/<ref>/<path>`` link; any other link has no folder.
+    It is ``""`` for the repository itself and for a ``blob/<ref>/<file>`` link to
+    a file at its root, the folder of the file for a ``blob/<ref>/<folder>/<file>``
+    link, and ``None`` for any other link.
     """
     repository = _repository(link)
     if repository == link:
@@ -634,8 +635,9 @@ def test_every_downloaded_file_has_a_row_of_its_own():
     """Each file of ``_downloaded_files`` matches one *Models, voices and datasets* row, not two.
 
     The row has the file's repository and version cell, and a Source link into
-    the file's folder (the repository itself for a file at its root), or, for a
-    release file, the file name as a whole backticked span of its *Used for* cell.
+    the file's folder (for a file at its root, the repository itself or a
+    ``blob/<ref>/<file>`` link), or, for a release file, the file name as a whole
+    backticked span of its *Used for* cell.
     """
     rows = _rows(_sections(), MODELS)
     problems = []
