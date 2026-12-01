@@ -14,9 +14,9 @@ Out of round 1: the mobile app, M5 (the Realtime-style event API), and running t
   - `docs/PHONE_PROTOCOL.md` says how the owner measures the same models on 2 phones.
 - **B3. M3 v0, decision model.**
   - A dataset of pt-BR phrases for a CLOSED list of generic intents.
-  - A small decision model (a backbone of at most 1.5B parameters + a decision head, Jev-style) trained on Colab.
+  - A small decision model (a backbone of at most 1.5B parameters + a decision head) trained on Colab.
   - `docs/DECISION_MODEL.md` has accuracy, calibration (ECE) and the share of turns sent to the server at the chosen threshold.
-- **B4. M4, reference pipeline in Python.** One command line: wav → wake word → VAD → STT → decision → OpenAI-compatible text server → TTS → wav. It has an end-to-end test with a fake server, and the log shows the latency of each stage.
+- **B4. M4, reference pipeline in Python.** One command line: wav → wake word → VAD → STT → decision → chat-completions text server → TTS → wav. It has an end-to-end test with a fake server, and the log shows the latency of each stage.
 - **B5. Honest docs.** The README shows the real state of each milestone. `THIRD_PARTY.md` lists every new source with its licence.
 - **B6. Leak sweep.** Leak sweep done by the Reviewer.
 
@@ -100,7 +100,7 @@ flowchart TD
   T16c["T16c M3 results into the repo<br/>none"]
   T17["T17 docs/DECISION_MODEL.md from the results<br/>none"]
   T18["T18 Pipeline core with stub stages<br/>none"]
-  T19["T19 OpenAI-compatible text client and fake server<br/>none"]
+  T19["T19 Chat-completions text client and fake server<br/>none"]
   T20["T20 Pipeline CLI and end-to-end test<br/>none"]
   T21["T21 Real wake word and VAD backends<br/>none"]
   T22["T22 Real STT, decision and TTS backends in the CLI<br/>none"]
@@ -233,7 +233,7 @@ The "Depends on" column below is the source of truth; the graph is drawn from it
 | T16c | M3 results into the repo | B3 | none | T16b | 0.5 h |
 | T17 | `docs/DECISION_MODEL.md` from the results | B3 | none | T16c | 2 h |
 | T18 | Pipeline core with stub stages | B4 | none | T01, T12 | 3 h |
-| T19 | OpenAI-compatible text client and fake server | B4 | none | T18 | 2 h |
+| T19 | Chat-completions text client and fake server | B4 | none | T18 | 2 h |
 | T20 | Pipeline CLI and end-to-end test | B4 | none | T18, T19 | 2–3 h |
 | T21 | Real wake word and VAD backends | B4 | none | T03, T20 | 2 h |
 | T22 | Real STT, decision and TTS backends in the CLI | B4 | none | T06, T07, T15, T21 | 2 h |
@@ -1308,7 +1308,7 @@ The T23b row counts one CLI process per turn and repetition: 3 turns × 1 repeti
   - `.venv/bin/python -c 'import sys; sys.path.insert(0,"tests"); import numpy as np, test_train as t; from hybrid_voice_kit.decision.train import train_head, predict_proba, save_head, load_head; import tempfile, pathlib; f,l=t._separable_toy(); h=train_head(f,l); p=pathlib.Path(tempfile.mkdtemp())/"head.npz"; save_head(p,h); print("max_prob_diff", max(abs(predict_proba(f,load_head(p)).ravel()-predict_proba(f,h).ravel())))'` printed `max_prob_diff 0.0`.
   - `.venv/bin/python -c 'import sys, tempfile; sys.path.insert(0,"tests"); from pathlib import Path; import test_train as t; from hybrid_voice_kit.decision import train; d=Path(tempfile.mkdtemp()); tr,va,te=t._dataset(); doc=train.run(tr,va,te,backbone_id="qwen2.5-0.5b-instruct",embedder=t._stub_embedder,out_dir=d/"artifacts",result_path=d/"results/decision_v0.json"); print("splits", doc["splits"], "head_bytes", (d/"artifacts"/"head.npz").stat().st_size, "test_keys", sorted(doc["test"]), "head_path", doc["head"]["path"], "worst", len(doc["test"]["worst_errors"]))'` printed `splits {'train': 60, 'valid': 30, 'test': 30} head_bytes 748 test_keys ['accuracy', 'confusion', 'ece_after', 'ece_before', 'macro_f1', 'n', 'reliability_bins', 'reliability_bins_before', 'worst_errors'] head_path head.npz worst 0`. That stub `run` wrote into a temporary directory of the command, not into `artifacts/decision_v0/`, and its perfect test set leaves `worst_errors` empty.
   - The real backbone was not loaded and no model was downloaded: `embed` and `load_backbone` run only through stubs of `torch` and `transformers` in `tests/test_train.py`, so the real embedding path is `not run` (T16, Colab). The `train` extra was not installed or resolved.
-- **Goal:** a Jev-style decision model: a frozen backbone, a pooled hidden state, a linear decision head with calibrated probabilities over the closed list (B3).
+- **Goal:** a frozen-backbone decision model: a frozen backbone, a pooled hidden state, a linear decision head with calibrated probabilities over the closed list (B3).
 - **Files:**
   - `src/hybrid_voice_kit/decision/train.py` (new):
     - `embed(texts, backbone)`: mean-pooled last hidden state with the attention mask, a fixed prompt format, and torch and transformers imported inside the function;
@@ -1508,10 +1508,10 @@ The T23b row counts one CLI process per turn and repetition: 3 turns × 1 repeti
 - **Gate:** none
 - **Depends on:** T01, T12
 
-## T19. OpenAI-compatible text client and fake server
+## T19. Chat-completions text client and fake server
 
 - **Status:** done, in commit `733f14a`, with the review fixes of `d30ff25` and `f9da101`. Re-checked on 2026-11-28 on the local machine (Linux x86_64, 8 CPUs): `.venv/bin/python -m pytest -q` gave 321 passed, `.venv/bin/ruff check .` was clean, `.venv/bin/python -m pytest -q tests/test_llm.py` gave 32 passed in 0.58 s, and the same command with `-W always` gave 32 passed in 0.58 s and no warning. The client now rejects a key with a line break or a non-ASCII character without echoing it, follows no redirect, turns a malformed HTTP response into `LlmError`, closes the `HTTPError`, rejects a `base_url` that is not http/https or carries user information, and reads the proxy variables per call; the tests echo the key back in the error body, check `str`, `repr`, the traceback and the `core.run_turn` log, and keep every request on loopback. The fake server polls at 10 ms and interrupts a waiting handler on `stop()`. No real text server was called: every test request went to the loopback fake of `tests/fake_llm.py` on `127.0.0.1`, and no external endpoint was reached, so the client against a real server is `not run`.
-- **Goal:** the server stage speaks the OpenAI chat completions format, and the tests have a fake server (B4).
+- **Goal:** the server stage speaks the chat completions format, and the tests have a fake server (B4).
 - **Files:**
   - `src/hybrid_voice_kit/pipeline/llm.py` (new, stdlib `urllib`):
     - `POST {base_url}/chat/completions` with `model`, `messages` (a short pt-BR system prompt + the transcript) and `max_tokens`;
