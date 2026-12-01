@@ -4554,13 +4554,34 @@ F-06 adds the Portuguese words of this quote to the `pt` list of R3-2, each with
 
 ## T26. Final check of B1–B6
 
+- **Status:** done on 2026-12-01 (UTC) on the local machine (Linux x86_64, 8 CPUs, Python 3.12.3), on top of `478084ceb8ed535ec0ca78aee7fda68c1f10c70d`, which `git rev-parse origin/main` gives too, with a clean tree before the check. All four boxes pass, each B1–B6 item has its evidence, and no `F-xx` task is opened: the check found nothing to fix. The first attempt of T26 stopped with a BLOQUEIO, because the sweep of R3-2 of T25 printed `out 42` at that HEAD, the Portuguese words of "Known limits of T25"; F-06 fixed the sweep and was pushed at `75e02c8` with a green CI, and this run repeats every box against the tip that holds it.
+  - **Box 1.** A new venv outside the repo, made with `python3 -m venv` and `pip install -e '.[dev]'`, holds `hybrid-voice-kit 0.1.0`, `numpy 2.5.5`, `pytest 9.2.0`, `ruff 0.17.6` and their four transitive packages. `pip config list` printed nothing, because the old `pip.conf` that forced a requirements file is renamed to `.bak` on this machine, so the venv needed no workaround.
+    - `<scratch>/t26-venv/bin/python -m pytest -q -p no:cacheprovider`, with `HOME=<scratch>/fakehome` and `PYTHONDONTWRITEBYTECODE=1`, printed `1044 passed in 29.61s` and exited 0.
+    - `<scratch>/t26-venv/bin/ruff check .` printed `All checks passed!` and exited 0.
+    - `bash -n` exited 0 on `colab/m2_bench.sh`, `colab/m3_train.sh` and `colab/m4_run.sh`.
+  - **Box 2.** `gh run list --workflow tests.yml --branch main -L 1 --json headSha,conclusion` printed one run, with `conclusion` `success` and `headSha` `478084ceb8ed535ec0ca78aee7fda68c1f10c70d`. That `headSha` equals the `git rev-parse origin/main` above. The run id of that entry is in the table of Box 3.
+  - **Box 3.** Each item of the definition of done, with its file or report:
+
+    | Criterion | Evidence | Result |
+    |---|---|---|
+    | B1, Python project | `pyproject.toml`, `src/` and `tests/` are tracked; 1044 passed in the fresh venv; run `46749164081` is `success` on `origin/main` | PASS |
+    | B2, M2 benchmark | `docs/BENCHMARKS.md` §1 gives the Colab Tesla T4 session at `8e0b223`, and §2–§3 give WER, CER, RTF, latency, load and peak RSS for the three STT ids and the four voices; `docs/PHONE_PROTOCOL.md` gives the two-phone procedure on the same models | PASS |
+    | B3, M3 v0 decision model | `docs/DECISION_MODEL.md` gives the Colab T4 run of 2026-11-28 with accuracy 0.8101, ECE 0.1383 before and 0.1641 after scaling, and 77 of 179 turns to the server (43.0%) | PASS |
+    | B4, M4 reference pipeline | `tests/test_pipeline_e2e.py` holds 32 test functions, 64 cases, all green, among them `test_an_open_question_goes_to_the_server_once_and_writes_a_wav` with the fake server and `test_the_log_has_a_stage_line_per_stage_and_the_total` | PASS |
+    | B5, honest docs | `README.md` states M2 `partial`, M3 `done` and M4 `partial`, with the phone and wake-word stages `not run`; `THIRD_PARTY.md` holds 135 table rows | PASS |
+    | B6, leak sweep | `python3 -I <scratch>/t25-sweep.py HEAD` printed `out 0` and exited 0; `python3 -I <scratch>/t25-history.py` printed 19 `IN` lines, 6 `CLASS` lines and 0 `SPELLING` lines; the T25 Status records the Reviewer's re-check of round 4 as APPROVED at `75388b4` | PASS |
+
+    - Both scripts were extracted from this file at HEAD, in the blocks of R3-2 and R3-3 of T25, and run with `-I`. The sweep printed `HEAD 72 files; api 52; en 163; frag 42; host 8; ident 1927; licence 6; own 73; part 9; parts 320; pt 374; py 31; row 520; stub 4; synthetic 37; tool 26; word 2176 ; out 0`; run as `python3 -I <scratch>/t25-sweep.py 478084ceb8ed535ec0ca78aee7fda68c1f10c70d` it printed the same line and exited 0.
+    - The history classes are V 5 terms, B 3, P 12, I 2, K 24 and D 1, as R3-3 records them.
+  - **Box 4.** Before the commit, `git status --porcelain` printed nothing and `git rev-parse HEAD` and `git rev-parse origin/main` both printed `478084ceb8ed535ec0ca78aee7fda68c1f10c70d`.
+  - **The record.** This Status and the four boxes are the only change. No other file is edited, no `F-xx` task is opened, and the commit is `docs(plan): record the T26 final check`.
 - **Goal:** each item of the definition of done has its evidence (all).
 - **Files:** — (fixes go to their own `F-xx` tasks)
 - **Acceptance:**
-  - [ ] `.venv/bin/python -m pytest -q` and `.venv/bin/ruff check .` are green on a fresh venv.
-  - [ ] `gh run list --workflow tests.yml --branch main -L 1 --json headSha,conclusion` shows `success`, and `headSha` equals `git rev-parse origin/main`.
-  - [ ] B2–B6 each point to their file or report: `BENCHMARKS.md`, `PHONE_PROTOCOL.md`, `DECISION_MODEL.md`, the e2e test, the README, `THIRD_PARTY.md`, the Reviewer's report.
-  - [ ] `git status` is clean, and `main` equals `origin/main`.
+  - [x] `.venv/bin/python -m pytest -q` and `.venv/bin/ruff check .` are green on a fresh venv. Run in `<scratch>/t26-venv`: 1044 passed, and `All checks passed!`.
+  - [x] `gh run list --workflow tests.yml --branch main -L 1 --json headSha,conclusion` shows `success`, and `headSha` equals `git rev-parse origin/main`. Run `46749164081`, `success`, `headSha` `478084c`.
+  - [x] B2–B6 each point to their file or report: `BENCHMARKS.md`, `PHONE_PROTOCOL.md`, `DECISION_MODEL.md`, the e2e test, the README, `THIRD_PARTY.md`, the Reviewer's report. See the table of Box 3.
+  - [x] `git status` is clean, and `main` equals `origin/main`. Both were `478084c` before the commit, with an empty `git status --porcelain`.
 - **Test command:** the commands above.
 - **Gate:** none
 - **Depends on:** T25, F-06
