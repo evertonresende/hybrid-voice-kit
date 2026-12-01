@@ -12,9 +12,9 @@ Two rules hold for every test:
   a token, and a token in a form that the reader does not accept fails, never
   skipped: a ``|`` in ``THIRD_PARTY.md``; the word ``uses`` in a workflow; a
   ``*_REPO``, ``*_REV`` or ``*_RELEASE`` word, a URL or a download call in a
-  Colab script; the word ``pip`` in either. JSON and TOML
-  are parsed whole, a repeated JSON key fails, and every value that a test
-  iterates must have the type it expects.
+  Colab script; the word ``pip``, or a word that starts with ``PIP_``, in
+  either. JSON and TOML are parsed whole, a repeated JSON key fails, and every
+  value that a test iterates must have the type it expects.
 - A value is compared whole, with ``==``: a cell against its approved text, a
   version against the first token of a statement, a licence against the whole
   cell or a whole backticked span, a link against its host and repository.
@@ -103,7 +103,7 @@ DOWNLOAD_CALL = re.compile(
     r"""|(?<=import )snapshot_download(?=;)"""
     r"""|snapshot_download\(repo_id='\$(\w+)_REPO', revision='\$\2_REV'\)"""
 )
-PIP_WORD = re.compile(r"\bpip3?\b")
+PIP_WORD = re.compile(r"\bpip3?\b|\bPIP_")
 PIP_LINE = re.compile(
     r"\s*(?:python\s+-m\s+)?pip3?\s+"
     r"(?:install\s+(?:-e\s+'\.\[[\w,-]+\]'|--upgrade\s+pip)|uninstall\s+-y(?:\s+[\w.-]+)+)\s*"
@@ -251,12 +251,14 @@ def _run_blocks(lines):
 def _check_installs():
     """Fail on a line of a Colab script or a workflow with the word ``pip`` in another form.
 
-    Outside a comment line, every line with the word ``pip`` or ``pip3`` must
-    be, whole, ``pip install -e '.[<extras>]'`` (this project with its extras),
+    Outside a comment line, every line with the word ``pip`` or ``pip3``, or a
+    word that starts with ``PIP_``, must be, whole,
+    ``pip install -e '.[<extras>]'`` (this project with its extras),
     ``pip install --upgrade pip`` or ``pip uninstall -y <names>``, with an
     optional ``python -m`` before it; in a workflow, that line must also be
     inside a ``run: |`` block. A ``pip`` line continued by a ``\\`` is not one
-    of these forms.
+    of these forms, and neither is a line with a ``PIP_`` word, the prefix of
+    the environment variables that pip reads as options.
     """
     for path in [*_scripts(), *_workflows()]:
         lines = path.read_text(encoding="utf-8").splitlines()
