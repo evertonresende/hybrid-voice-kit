@@ -4329,7 +4329,7 @@ recomendado, aplicado com a autorização do dono: the boundary below is the rec
 
 **Not findings.** The `Author` and `Committer` headers (the noreply identity AGENTS.md keeps), and the synthetic placeholders.
 
-**The command.** Write `<scratch>/t25-history.py` (below) and run `python3 -I <scratch>/t25-history.py` from the repo root. It prints one `IN <commit> <site> <category> <hash>` line per occurrence inside the boundary, then one `CLASS` line per class.
+**The command.** Write `<scratch>/t25-history.py` (below) and run `python3 -I <scratch>/t25-history.py` from the repo root. It prints one `IN <commit> <site> <category> <hash>` line per occurrence inside the boundary, then one `CLASS` line per class. From round 4 it then prints one `SPELLING <hash>` line per word, or span of two or three words, of the ref set that spells a class term another way (the same letters once spaces, `-`, `_`, `.` and `+` are dropped) and that is neither a class term nor a key of `SPELLINGS`. At the round-4 HEAD it prints none; with `SPELLINGS` emptied, it prints `cdd8368a` and `285fd258`, and class K goes back to 50 added lines and two messages.
 
 **Inside the boundary, all 19 occurrences.** The `IN` lines of the run at the round-3 HEAD, grouped:
 
@@ -4354,8 +4354,10 @@ Nothing else: 0 e-mail addresses (the matches are the synthetic placeholders), 0
 | B. Consumer brands and products (`7764735c`, `d74d4887`, `a625159d`) | 3 | 4 | `3846b42`:9 (the footer) | 0 | `7b6bf42` |
 | P. Public projects, services, frameworks and research groups (`6aee0e67`, `0316d96c`, `25bf6a1d`, `795076e2`, `4236d626`, `fce41cf0`, `e2e4466a`, `9d3508a8`, `40309695`, `32bd894b`, `2ff9738f`, `29f0134a`) | 12 | 22 | — | 0 | `55bd30a` |
 | I. The decision-model idea (`eeccefa4`, `9e66a118`) | 2 | 15 | `0605551`:5, `55bd30a`:8, and the pair `3846b42`:5 | 0 | `8db8ac4` |
-| K. Package, tool and model names with no row (`9916a5fb`, `a9fb40cf`, `b86cf6d2`, `1ffb5a15`, `a81ffb25`, `7cbd0f5b`, `197b0ff1`, `b9178063`, `a48a1021`, `cebea885`, `da1b470d`, `101fb7fc`, `123250de`, `0e17be51`, `20e2f64f`, `17779b11`, `901cc93e`, `dc4f2e5d`, `3bd2b237`, `29d3f02c`, `11d05719`, `5590facf`, `61b6a805`, `87f26553`) | 24 | 50 | `85786ac` and `d9b8c5c` | 1 | — : the 1 line is the release file name of R3-2; the prose left the tree in `8b0c7c0`, `a449fdd`, `7bb42b1` and `1d39ae7` |
+| K. Package, tool and model names with no row (`9916a5fb`, `a9fb40cf`, `b86cf6d2`, `1ffb5a15`, `a81ffb25`, `7cbd0f5b`, `197b0ff1`, `b9178063`, `a48a1021`, `cebea885`, `da1b470d`, `101fb7fc`, `123250de`, `0e17be51`, `20e2f64f`, `17779b11`, `901cc93e`, `dc4f2e5d`, `3bd2b237`, `29d3f02c`, `11d05719`, `5590facf`, `61b6a805`, `87f26553`) | 24 | 58 | `0a7e3be`, `7253d19`, `a481c39`, `c65d58d`, and the pair `85786ac` and `d9b8c5c` | 1 | — : the 1 line is the release file name of R3-2; the prose left the tree in `8b0c7c0`, `a449fdd`, `7bb42b1`, `1d39ae7` and `2852b61` |
 | D. A real domain in an example (`782946aa`) | 1 | 1 | — | 0 | `7bb42b1` |
+
+**The two spellings of round 4.** `cdd8368a` is the hyphenated spelling of `11d05719`, the same renderer package, so `SPELLINGS` counts it as that term and class K keeps 24 terms. It adds 8 added lines (50 to 58), the messages of `0a7e3be`, `7253d19`, `a481c39` and `c65d58d` (all on `main` after the T28 rewrite, so with no pre-rewrite pair, and all pushed), and the four tree lines that `2852b61` removed: the round-3 run gave 1 line in the tree, the round-3 re-check 5 with the alias, and the round-4 run 1 again. `285fd258` is the repository path form of `0316d96c`, in a link at `0605551:README.md:95` and its pair `3846b42:README.md:95`. It changes no count of class P, because that line already holds a P term. The round-3 sentence that only the release file name was left in the tree was false while the four lines held `cdd8368a`; it is true from `2852b61`.
 
 `0075870f` is not a class term: it is also part of the `nemo_transducer` identifier and of a dataset path in the Parakeet training-data note, so a count would mix the allowed uses with the one prose site that `7bb42b1` changed.
 
@@ -4383,6 +4385,8 @@ CLASSES = {
     "D": "782946aa",
 }
 OF = {h: c for c, hs in CLASSES.items() for h in hs.split()}
+SPELLINGS = {"cdd8368a": "11d05719", "285fd258": "0316d96c"}  # another spelling of a class term counts as that term
+OF.update({h: OF[t] for h, t in SPELLINGS.items()})
 SYNTH = re.compile(r"sintetic|\.invalid\b|example|falsa|nao-vaze")
 
 def git(*args):
@@ -4401,10 +4405,13 @@ def inside(text, message):
             if not SYNTH.search(m.group(0)) and not (kind == "account" and term.lower() in OWNERS_OK):
                 yield kind, h8(term)
 
+seen = set()
+
 def outside(text):
     toks = re.findall(r"[a-z0-9][a-z0-9._+-]*[a-z0-9]|[a-z0-9]", text.lower())
     grams = set(toks) | {p for t in toks for p in re.split(r"[._+-]", t)}
     grams |= {" ".join(toks[i:i + n]) for n in (2, 3) for i in range(len(toks) - n + 1)}
+    seen.update(grams)
     return {OF[h8(g)] for g in grams if h8(g) in OF}
 
 found, added, messages, dropped = set(), {}, {}, {}
@@ -4433,6 +4440,10 @@ for row in sorted(found, key=lambda r: (r[3], r[2], r[0], r[1])):
 for c, hs in CLASSES.items():
     print("CLASS", c, f"terms {len(hs.split())}", f"added-lines {added.get(c, 0)}", f"messages {','.join(sorted(messages.get(c, ()))) or '-'}",
           f"tree-at-main {level[c]}", f"last-drop-to-0 {dropped.get(c, '-')}")
+spelled = {re.sub(r"[\s._+-]+", "", g) for g in seen if h8(g) in OF}
+for g in sorted(seen):
+    if h8(g) not in OF and re.sub(r"[\s._+-]+", "", g) in spelled:
+        print("SPELLING", h8(g))
 ```
 
 #### R3-4. Finding 4: the attributions
