@@ -12,6 +12,8 @@ import pytest
 import test_third_party as reader
 
 REV = "0123456789abcdef0123456789abcdef01234567"
+PIN_B = f'B_REPO="o/b"\nB_REV="{REV}"\n'
+"""A second pin, valid on its own."""
 HF_URL = '  curl -o "$4" "https://huggingface.co/$repo/resolve/$revision/$path"\n'
 LOCAL = '{"name": "a", "version": "1.0", "record": "local-dev", "wheel": null, "declared": null}'
 T23B = (
@@ -96,6 +98,8 @@ CASES = {
     "one row": (TABLES, APPEND, "\n## Notes\n\n| x |\n", "_sections", "a table of one row"),
     "no delimiter": (TABLES, "|---|---|\n| o/a |", "| x | y |\n| o/a |", "_sections", "no delimiter row"),
     "cell count": (TABLES, "| o/a | MIT |", "| o/a | MIT | x |", "_sections", "another cell count"),
+    "row without its last pipe": (TABLES, "| a | MIT |", "| a | MIT", "_sections", "an unread row"),
+    "delimiter with a suffix": (TABLES, "|---|---|\n| o/a |", "|---|---x|\n| o/a |", "_sections", "no delimiter row"),
     "two rows": (TABLES, "| a | MIT |", "| a | MIT |\n| a | GPL |", "_distribution_rows", "two rows for 'a'"),
     "two PEP 503 rows": (TABLES, "| a | MIT |", "| a | MIT |\n| R | MIT |", "_distribution_rows", "two rows for 'r'"),
     # pyproject.toml
@@ -104,6 +108,7 @@ CASES = {
     "not strings": (TOML, 'dev = ["a"]', "dev = [1]", "_requirements", "dev: not a list of strings"),
     "an @": (TOML, 'dev = ["a"]', 'dev = ["a @ https://example.org/a.whl"]', "_requirements", "dev: a requirement with an @"),
     "unread pin": (TOML, '"a==1.0"', '"a == 1.0"', "test_the_manifest_holds_every_recorded_requirement", "unread pin"),
+    "pin with a suffix": (TOML, '"a==1.0"', '"a==1.0;x"', "test_the_manifest_holds_every_recorded_requirement", "unread pin"),
     # the manifest
     "repeated key": (MANIFEST, '"rule": "r"', '"rule": "r", "rule": "s"', "_manifest", "a repeated key"),
     "top keys": (MANIFEST, '"rule": "r"', '"rule": "r", "x": 1', "test_the_manifest_is_well_formed", "^top keys"),
@@ -124,6 +129,8 @@ CASES = {
     "no wheel": (MANIFEST, '"a-1.0-py3-none-any.whl"', "null", "test_the_manifest_is_well_formed", "^no wheel"),
     "wheel name": (MANIFEST, '"a-1.0-py3-none-any.whl"', '"x/a-1.0-py3-none-any.whl"', "test_the_manifest_is_well_formed", "^wheel name"),
     "another wheel": (MANIFEST, '"a-1.0-py3-none-any.whl"', '"b-1.0-py3-none-any.whl"', "test_the_manifest_is_well_formed", "^another wheel"),
+    "wheel build tag": (MANIFEST, '"a-1.0-py3-none-any.whl"', '"a-1.0-x1-py3-none-any.whl"', "test_the_manifest_is_well_formed", "^wheel name"),
+    "empty tag component": (MANIFEST, '"a-1.0-py3-none-any.whl"', '"a-1.0-py3.-none-any.whl"', "test_the_manifest_is_well_formed", "^wheel name"),
     # the run records
     "record list": (RUN, '{"run": {"packages": {"a": "1.0"}}, "score_run": null}', "[]", "test_every_run_record_package_is_in_the_manifest", "run.json: no run"),
     "run list": (RUN, '{"packages": {"a": "1.0"}}', "[]", "test_every_run_record_package_is_in_the_manifest", "run.json: no run"),
@@ -135,6 +142,8 @@ CASES = {
     "REPO value": (SCRIPT, 'A_REPO="o/m"', 'A_REPO="m"', "_pinned_downloads", "not a REPO value"),
     "REV value": (SCRIPT, f'A_REV="{REV}"', 'A_REV="main"', "_pinned_downloads", "not a REV value"),
     "RELEASE value": (SCRIPT, 'K_RELEASE="v1"', 'K_RELEASE="v1/2"', "_pinned_downloads", "not a RELEASE value"),
+    "assignment with a suffix": (SCRIPT, 'A_REPO="o/m"', 'A_REPO="o/m"; true', "_pinned_downloads", "unread A_REPO"),
+    "REV with a suffix": (SCRIPT, f'A_REV="{REV}"', f'A_REV="{REV}0"', "_pinned_downloads", "not a REV value"),
     "REPO expansion": (SCRIPT, APPEND, 'echo "${A_REPO%/*}"\n', "_pinned_downloads", "unread A_REPO"),
     "REV expansion": (SCRIPT, APPEND, 'echo "${A_REV:0:7}"\n', "_pinned_downloads", "unread A_REV"),
     "RELEASE expansion": (SCRIPT, APPEND, 'echo "${K_RELEASE#v}"\n', "_pinned_downloads", "unread K_RELEASE"),
@@ -148,11 +157,19 @@ CASES = {
     "from_pretrained": (SCRIPT, APPEND, "from_pretrained('o/m')\n", "_pinned_downloads", "unread call .from_pretrained"),
     "huggingface-cli": (SCRIPT, APPEND, "huggingface-cli download o/m\n", "_pinned_downloads", "unread call .huggingface-cli"),
     "hf download": (SCRIPT, APPEND, "hf download o/m\n", "_pinned_downloads", "unread call .hf download"),
+    # colab/*.sh, each anchor of the accepted download calls
+    "argument suffix": (SCRIPT, APPEND, 'download_hf "$A_REPO" "$A_REV"0 f f\n', "_pinned_downloads", "unread call"),
+    "REV of another pin": (SCRIPT, APPEND, f'{PIN_B}download_hf "$A_REPO" "$B_REV" f f\n', "_pinned_downloads", "unread call"),
+    "revision of another pin": (SCRIPT, APPEND, f"{PIN_B}snapshot_download(repo_id='$A_REPO', revision='$B_REV')\n", "_pinned_downloads", "unread call"),
+    "import as": (SCRIPT, APPEND, "from huggingface_hub import snapshot_download as s\n", "_pinned_downloads", "unread call"),
+    "bare import": (SCRIPT, APPEND, "snapshot_download;\n", "_pinned_downloads", "unread call"),
+    "one-line definition": (SCRIPT, APPEND, "download_hf() { :; }\n", "_pinned_downloads", "unread call"),
     # colab/*.sh, each alternative of the URLs
     "scheme": (SCRIPT, APPEND, "curl -O https://example.org/f\n", "_pinned_downloads", "unread URL 'https://example.org/f'"),
     "github.com": (SCRIPT, APPEND, "git clone github.com/o/r\n", "_pinned_downloads", "unread URL 'github.com/o/r'"),
     "huggingface.co": (SCRIPT, APPEND, "echo huggingface.co/o/m\n", "_pinned_downloads", "unread URL 'huggingface.co/o/m'"),
     "upper-case host": (SCRIPT, APPEND, "echo HUGGINGFACE.CO/o/m\n", "_pinned_downloads", "unread URL 'HUGGINGFACE.CO/o/m'"),
+    "release URL with a query": (SCRIPT, "/k.onnx", "/k.onnx?x=1", "_pinned_downloads", "unread URL"),
     "two download_hf URLs": (SCRIPT, HF_URL, HF_URL * 2, "_pinned_downloads", "2 copies of the download_hf URL"),
     "URL in another function": (SCRIPT, APPEND, f"other() {{\n{HF_URL}}}\n", "_pinned_downloads", "unread URL"),
     "URL after download_hf": (SCRIPT, APPEND, HF_URL, "_pinned_downloads", "unread URL"),
@@ -165,6 +182,8 @@ CASES = {
     "key before uses": (WORKFLOW, "      - uses: o/a@v1\n", "      - id: x\n        uses: o/a@v1\n", "_ci_actions", "unread '        uses"),
     "upper-case uses": (WORKFLOW, "- uses:", "- USES:", "_ci_actions", "unread '      - USES"),
     "local action": (WORKFLOW, "o/a@v1", "./local", "_ci_actions", "unread '      - uses: ./local"),
+    "text after the action": (WORKFLOW, "o/a@v1", "o/a@v1 x", "_ci_actions", "unread"),
+    "action with a suffix": (WORKFLOW, "o/a@v1", "o/a@v1/x", "_ci_actions", "unread"),
     # the environment that runs the suite
     "unlisted distribution": (
         "site/example_package-1.0.dist-info/METADATA",
