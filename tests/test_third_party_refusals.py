@@ -1,17 +1,21 @@
-"""Each reading rule of ``test_third_party`` fails on an input that breaks it.
+"""Each reading rule and each comparison of ``test_third_party`` fails on an input that breaks it.
 
 A case writes small valid inputs to a temporary folder, makes one edit, points
-the path constants of ``test_third_party`` there and expects one reader to fail
-with the message of one rule; without that rule the case fails. Each pattern
-alternative that finds a token has its own case. Why: "Round 9 of T24" in
-``docs/PLAN.md``.
+the path constants and the registries of ``test_third_party`` there and expects
+one reader or test to fail with the message of one rule; without that rule the
+case fails. Each pattern alternative that finds a token has its own case. Why:
+"Round 9 of T24" in ``docs/PLAN.md``.
 """
+
+from types import SimpleNamespace
 
 import pytest
 
 import test_third_party as reader
 
 REV = "0123456789abcdef0123456789abcdef01234567"
+COLUMNS = "| Name | Used for | Licence | Use | Source | Version |\n|---|---|---|---|---|---|\n"
+GPL_ROWS = "".join(f"| {name} | x | GPL | {cell} | s | 1 |\n" for name, cell in reader.GPL_CELLS.items())
 PIN_B = f'B_REPO="o/b"\nB_REV="{REV}"\n'
 """A second pin, valid on its own."""
 HF_URL = '  curl -o "$4" "https://huggingface.co/$repo/resolve/$revision/$path"\n'
@@ -24,15 +28,24 @@ TREE = {
     "THIRD_PARTY.md": (
         "# Third-party\n\n"
         "## Backend ids\n\n| Id | Kind |\n|---|---|\n| `a` | STT |\n\n"
-        "## Models, voices and datasets\n\n| Name | Licence |\n|---|---|\n| m | MIT |\n\n"
-        "## Runtimes and phonemizers\n\n| Name | Licence |\n|---|---|\n| r | MIT |\n\n"
-        "## Installed dependencies\n\n| Name | Licence |\n|---|---|\n| a | MIT |\n\n"
-        "## CI actions\n\n| Action | Licence |\n|---|---|\n| o/a | MIT |\n"
+        f"## Models, voices and datasets\n\n{COLUMNS}"
+        f"| m | x | MIT | ok | https://huggingface.co/o/m | `{REV}` |\n"
+        f"| d | x | MIT | ok | https://huggingface.co/datasets/o/d | `{REV}` |\n"
+        "| k | x | MIT | ok | https://github.com/o/k | tag `v1` |\n\n"
+        f"## Runtimes and phonemizers\n\n{COLUMNS}"
+        f"| ONNX Runtime | {reader.ONNX_RUNTIME_USERS} | MIT | ok | s | 1 |\n"
+        "| openWakeWord | x | MIT | ok | s | 1 |\n"
+        "| TFLite Runtime | x | MIT | ok | s | 1 |\n"
+        f"{GPL_ROWS}\n"
+        f"## Installed dependencies\n\n{COLUMNS}"
+        "| PyTorch | x | BSD | ok | s | 2.0 (PyPI) |\n"
+        "| a | x | MIT | ok | s | 1.0 (local `.venv`); 1.0 (T23b) |\n\n"
+        f"## CI actions\n\n{COLUMNS}| o/a | x | MIT | ok | s | `v1` |\n"
     ),
     "pyproject.toml": (
         '[build-system]\nrequires = ["a"]\n\n'
         '[project]\ndependencies = ["a==1.0"]\n\n'
-        '[project.optional-dependencies]\ndev = ["a"]\n'
+        '[project.optional-dependencies]\ndev = ["a"]\nwake = ["torch==2.0"]\n'
     ),
     "results/installed.json": (
         '{"records": {"local-dev": "l", "t23b": "t"}, "rule": "r", "distributions": [\n'
@@ -55,6 +68,13 @@ TREE = {
     "site/hybrid_voice_kit-0.1.0.dist-info/direct_url.json": '{"url": "file:///p", "dir_info": {"editable": true}}',
 }
 """The valid inputs, each file at its path in the temporary folder."""
+REGISTRIES = {
+    "stt": SimpleNamespace(BACKENDS={"a": None}),
+    "tts": SimpleNamespace(VOICES={"a": None}),
+    "train": SimpleNamespace(BACKBONES={"a": {"model_id": "o/m", "revision": REV}}),
+    "fleurs": SimpleNamespace(DATASET_REPO="o/d", DATASET_REVISION=REV),
+}
+"""The valid registries: the backend ids, the backbone and the dataset pins."""
 
 READERS = (
     "_sections",
@@ -64,12 +84,9 @@ READERS = (
     "_scripts",
     "_pinned_downloads",
     "_ci_actions",
-    "test_the_manifest_is_well_formed",
-    "test_the_manifest_holds_every_recorded_requirement",
-    "test_every_run_record_package_is_in_the_manifest",
-    "test_every_distribution_of_this_environment_has_a_row",
+    *sorted(name for name in vars(reader) if name.startswith("test_")),
 )
-"""Every reader a case calls; on the valid inputs, none of them fails."""
+"""Every reader a case calls, and every test; on the valid inputs, none of them fails."""
 
 TABLES = "THIRD_PARTY.md"
 TOML = "pyproject.toml"
@@ -79,6 +96,12 @@ SCRIPT = "colab/a.sh"
 WORKFLOW = "workflows/tests.yml"
 APPEND = None
 """As the ``old`` of an edit: add ``new`` at the end of the file, or create it."""
+REQUIREMENTS = "test_every_pyproject_requirement_has_a_row"
+RUNTIMES = "test_openwakeword_and_tflite_are_runtimes"
+HOLDS = "test_the_manifest_holds_every_recorded_requirement"
+INSTALLED = "test_every_installed_distribution_has_its_row_version_and_licence"
+PINS = "test_every_pinned_download_has_a_model_row"
+ACTIONS = "test_every_ci_action_has_a_row"
 
 CASES = {
     # THIRD_PARTY.md, each alternative of the tag, fence and escaped-pipe pattern
@@ -94,15 +117,15 @@ CASES = {
     "two sections": (TABLES, APPEND, "\n## CI actions\n", "_sections", "two sections"),
     "half row": (TABLES, APPEND, "\n## Notes\n\nx | y\n", "_sections", "an unread row"),
     "row before a heading": (TABLES, "# Third-party\n", "# Third-party\n\n| x |\n", "_sections", "an unread row"),
-    "row after its table": (TABLES, "| a | MIT |\n", "| a | MIT |\n\nnote\n\n| b | MIT |\n", "_sections", "an unread row"),
-    "no blank line": (TABLES, "| a | MIT |\n", "| a | MIT |\nnote\n", "_sections", "no blank line"),
+    "row after its table": (TABLES, "(T23b) |\n", "(T23b) |\n\nnote\n\n| b | MIT |\n", "_sections", "an unread row"),
+    "no blank line": (TABLES, "(T23b) |\n", "(T23b) |\nnote\n", "_sections", "no blank line"),
     "one row": (TABLES, APPEND, "\n## Notes\n\n| x |\n", "_sections", "a table of one row"),
-    "no delimiter": (TABLES, "|---|---|\n| o/a |", "| x | y |\n| o/a |", "_sections", "no delimiter row"),
-    "cell count": (TABLES, "| o/a | MIT |", "| o/a | MIT | x |", "_sections", "another cell count"),
-    "row without its last pipe": (TABLES, "| a | MIT |", "| a | MIT", "_sections", "an unread row"),
-    "delimiter with a suffix": (TABLES, "|---|---|\n| o/a |", "|---|---x|\n| o/a |", "_sections", "no delimiter row"),
-    "two rows": (TABLES, "| a | MIT |", "| a | MIT |\n| a | GPL |", "_distribution_rows", "two rows for 'a'"),
-    "two PEP 503 rows": (TABLES, "| a | MIT |", "| a | MIT |\n| R | MIT |", "_distribution_rows", "two rows for 'r'"),
+    "no delimiter": (TABLES, "|---|---|\n| `a` |", "| x | y |\n| `a` |", "_sections", "no delimiter row"),
+    "cell count": (TABLES, "| o/a |", "| o/a | x |", "_sections", "another cell count"),
+    "row without its last pipe": (TABLES, "(T23b) |", "(T23b)", "_sections", "an unread row"),
+    "delimiter with a suffix": (TABLES, "|---|---|\n| `a` |", "|---|---x|\n| `a` |", "_sections", "no delimiter row"),
+    "two rows": (TABLES, "| PyTorch |", "| a |", "_distribution_rows", "two rows for 'a'"),
+    "two PEP 503 rows": (TABLES, "| PyTorch |", "| A |", "_distribution_rows", "two rows for 'a'"),
     # pyproject.toml
     "top-level table": (TOML, APPEND, '\n[dependency-groups]\nx = ["b"]\n', "_requirements", "another top-level table"),
     "not a list": (TOML, 'dev = ["a"]', 'dev = "a"', "_requirements", "dev: not a list"),
@@ -185,6 +208,29 @@ CASES = {
     "local action": (WORKFLOW, "o/a@v1", "./local", "_ci_actions", "unread '      - uses: ./local"),
     "text after the action": (WORKFLOW, "o/a@v1", "o/a@v1 x", "_ci_actions", "unread"),
     "action with a suffix": (WORKFLOW, "o/a@v1", "o/a@v1/x", "_ci_actions", "unread"),
+    # the comparisons, each with a source that the table does not cover
+    "requirement without a row": (TOML, 'dev = ["a"]', 'dev = ["a", "c"]', REQUIREMENTS, "c: no row"),
+    "alias by another key": (TABLES, "| PyTorch |", "| torch |", REQUIREMENTS, "torch==2.0: no row"),
+    "unrecorded pin not stated": (TABLES, "2.0 (PyPI)", "2.1 (PyPI)", REQUIREMENTS, "torch==2.0: no == pin stated"),
+    "backend id without a row": (TABLES, "| `a` | STT |", "| `x` | STT |", "test_every_backend_id_has_a_row", r"\['a'\] == \[\]"),
+    "openWakeWord not a runtime": (TABLES, "| openWakeWord |", "| openwakeword |", RUNTIMES, "'openWakeWord' in dict_keys"),
+    "openWakeWord a model": (TABLES, "| m |", "| openWakeWord |", RUNTIMES, "'openWakeWord' not in dict_keys"),
+    "ONNX Runtime users": (TABLES, "`wake` extra |", "`wake` extra, and x |", "test_onnx_runtime_names_every_user", "extra, and x"),
+    "GPL cell": (TABLES, "| piper-tts | x | GPL | ⚠️", "| piper-tts | x | GPL | ✅ ⚠️", "test_gpl_rows_serve_the_measurement_only", "✅ ⚠️"),
+    "requirement not in the manifest": (TOML, 'dev = ["a"]', 'dev = ["a", "c"]', HOLDS, "c: not in the manifest"),
+    "pin not recorded": (TOML, '"a==1.0"', '"a==2.0"', HOLDS, "a: the pin 2.0 is not the recorded version"),
+    "installed without a row": (TABLES, "| a | x |", "| b | x |", INSTALLED, "a: no row"),
+    "version not stated": (TABLES, "1.0 (T23b)", "1.1 (T23b)", INSTALLED, "a: 1.0 not stated in '1.0 \\(local"),
+    "local-dev label": (TABLES, "1.0 (local `.venv`)", "1.0 (PyPI)", INSTALLED, "a: 1.0 not stated in '1.0 \\(PyPI"),
+    "licence not quoted": (TABLES, "| a | x | MIT |", "| a | x | MIT-0 |", INSTALLED, "'MIT' not quoted in 'MIT-0'"),
+    "run package not in the manifest": (RUN, '"1.0"', '"2.0"', "test_every_run_record_package_is_in_the_manifest", "run.json: a==2.0"),
+    "pin without its row": (TABLES, "tag `v1`", "tag `v2`", PINS, "github.com/o/k tag `v1`"),
+    "http Source link": (TABLES, "https://huggingface.co/o/m |", "http://huggingface.co/o/m |", PINS, "huggingface.co/o/m `"),
+    "Source link with a query": (TABLES, "/o/m |", "/o/m?x=1 |", PINS, "huggingface.co/o/m `"),
+    "Source link with a fragment": (TABLES, "/o/m |", "/o/m#x |", PINS, "huggingface.co/o/m `"),
+    "Source link with a space": (TABLES, "/o/m |", "/o/m/ x |", PINS, "huggingface.co/o/m `"),
+    "action without a row": (WORKFLOW, "o/a@v1", "o/b@v1", ACTIONS, "o/b@v1"),
+    "action with another ref": (TABLES, "| `v1` |", "| `v2` |", ACTIONS, "o/a@v1"),
     # the environment that runs the suite
     "unlisted distribution": (
         "site/example_package-1.0.dist-info/METADATA",
@@ -206,11 +252,12 @@ CASES = {
 
 @pytest.fixture
 def tree(tmp_path, monkeypatch):
-    """Write ``TREE`` under ``tmp_path`` and point the inputs of ``test_third_party`` there."""
+    """Write ``TREE`` under ``tmp_path``, point the paths of ``test_third_party`` there, and set ``REGISTRIES``."""
     for name, text in TREE.items():
         (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / name).write_text(text, encoding="utf-8")
-    for constant, path in {
+    for name, value in {
+        **REGISTRIES,
         "THIRD_PARTY": tmp_path / TABLES,
         "PYPROJECT": tmp_path / TOML,
         "RESULTS": tmp_path / "results",
@@ -219,7 +266,7 @@ def tree(tmp_path, monkeypatch):
         "WORKFLOWS": tmp_path / "workflows",
         "ENVIRONMENT": [str(tmp_path / "site")],
     }.items():
-        monkeypatch.setattr(reader, constant, path)
+        monkeypatch.setattr(reader, name, value)
     return tmp_path
 
 
