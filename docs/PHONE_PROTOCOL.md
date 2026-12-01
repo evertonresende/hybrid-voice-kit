@@ -349,13 +349,13 @@ measure:
    therefore a different binary from the one pinned in T03, and the version we
    would run was never pinned or checked in `THIRD_PARTY.md`.
 2. **The phonemizer is gone from the core.** From `2.0.0`, sherpa-onnx removed
-   `espeak-ng` and `piper-phonemize` from the core (upstream PR #4055, also
+   `espeak-ng` and the Piper phonemization library from the core (upstream PR #4055, also
    reflected in the deprecation note on `--vits-data-dir` at `2.0.3`): a VITS
    model now text-frontends either from a built-in `lexicon.txt`, which does
    not exist for pt-BR in the core, or from phonemes produced outside the
    runtime and passed in. The Piper Android APKs that the project publishes
    (including `pt_BR-faber` and `pt_BR-cadu`, for `arm64-v8a`) work because
-   they bundle the external `piper-phonemize`, which pulls `espeak-ng` and its
+   they bundle the external Piper phonemization library, which pulls `espeak-ng` and its
    **GPL-3.0** condition into the app. That is exactly the condition
    `THIRD_PARTY.md` marks ⚠️ for shipping, and those APKs also carry their own
    repackaged `.onnx` that T03 did not check.
