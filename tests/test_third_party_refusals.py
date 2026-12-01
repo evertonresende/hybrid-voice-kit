@@ -1,10 +1,11 @@
 """Each reading rule and each comparison of ``test_third_party`` fails on an input that breaks it.
 
-A case writes small valid inputs to a temporary folder, makes one edit, points
-the path constants and the registries of ``test_third_party`` there and expects
-one reader or test to fail with the message of one rule; without that rule the
-case fails. Each pattern alternative that finds a token has its own case. Why:
-"Round 9 of T24" in ``docs/PLAN.md``.
+A case writes small valid inputs to a temporary folder, makes one edit (two for a
+case of ``FIRST_EDITS``), points the path constants and the registries of
+``test_third_party`` there and expects one reader or test to fail with the message
+of one rule; without that rule the case fails. Each pattern alternative that finds
+a token has its own case. Why: "Round 9 of T24" and "Round 10 of T24" in
+``docs/PLAN.md``.
 """
 
 from types import SimpleNamespace
@@ -124,6 +125,9 @@ CASES = {
     "cell count": (TABLES, "| o/a |", "| o/a | x |", "_sections", "another cell count"),
     "row without its last pipe": (TABLES, "(T23b) |", "(T23b)", "_sections", "an unread row"),
     "delimiter with a suffix": (TABLES, "|---|---|\n| `a` |", "|---|---x|\n| `a` |", "_sections", "no delimiter row"),
+    "delimiter of a colon": (TABLES, "|---|---|\n| `a` |", "|---|:|\n| `a` |", "_sections", "no delimiter row"),
+    "delimiter with two leading colons": (TABLES, "|---|---|\n| `a` |", "|---|::-|\n| `a` |", "_sections", "no delimiter row"),
+    "delimiter with two trailing colons": (TABLES, "|---|---|\n| `a` |", "|---|-::|\n| `a` |", "_sections", "no delimiter row"),
     "two rows": (TABLES, "| PyTorch |", "| a |", "_distribution_rows", "two rows for 'a'"),
     "two PEP 503 rows": (TABLES, "| PyTorch |", "| A |", "_distribution_rows", "two rows for 'a'"),
     # pyproject.toml
@@ -133,6 +137,8 @@ CASES = {
     "an @": (TOML, 'dev = ["a"]', 'dev = ["a @ https://example.org/a.whl"]', "_requirements", "dev: a requirement with an @"),
     "unread pin": (TOML, '"a==1.0"', '"a == 1.0"', "test_the_manifest_holds_every_recorded_requirement", "unread pin"),
     "pin with a suffix": (TOML, '"a==1.0"', '"a==1.0;x"', "test_the_manifest_holds_every_recorded_requirement", "unread pin"),
+    "pin without a name": (TOML, '"torch==2.0"]', '"torch==2.0", "==2.0"]', REQUIREMENTS, "unread pin"),
+    "pin without a version": (TOML, '"torch==2.0"', '"torch=="', REQUIREMENTS, "unread pin"),
     # the manifest
     "repeated key": (MANIFEST, '"rule": "r"', '"rule": "r", "rule": "s"', "_manifest", "a repeated key"),
     "top keys": (MANIFEST, '"rule": "r"', '"rule": "r", "x": 1', "test_the_manifest_is_well_formed", "^top keys"),
@@ -155,6 +161,14 @@ CASES = {
     "another wheel": (MANIFEST, '"a-1.0-py3-none-any.whl"', '"b-1.0-py3-none-any.whl"', "test_the_manifest_is_well_formed", "^another wheel"),
     "wheel build tag": (MANIFEST, '"a-1.0-py3-none-any.whl"', '"a-1.0-x1-py3-none-any.whl"', "test_the_manifest_is_well_formed", "^wheel name"),
     "empty tag component": (MANIFEST, '"a-1.0-py3-none-any.whl"', '"a-1.0-py3.-none-any.whl"', "test_the_manifest_is_well_formed", "^wheel name"),
+    "wheel with an empty name": (MANIFEST, f"{LOCAL},\n{T23B}", T23B.replace('"a', '"') + f",\n{LOCAL}", "test_the_manifest_is_well_formed", "^wheel name"),
+    "two build tags": (MANIFEST, '"a-1.0-py3-none-any.whl"', '"a-1.0-1-2-py3-none-any.whl"', "test_the_manifest_is_well_formed", "^wheel name"),
+    "empty first tag component": (MANIFEST, '"a-1.0-py3-none-any.whl"', '"a-1.0--none-any.whl"', "test_the_manifest_is_well_formed", "^wheel name"),
+    "two tags": (MANIFEST, '"a-1.0-py3-none-any.whl"', '"a-1.0-py3-none.whl"', "test_the_manifest_is_well_formed", "^wheel name"),
+    "wheel with a suffix": (MANIFEST, '"a-1.0-py3-none-any.whl"', '"a-1.0-py3-none-any.whl.x"', "test_the_manifest_is_well_formed", "^wheel name"),
+    "version without a first number": (MANIFEST, '"1.0", "record": "local-dev"', '".0", "record": "local-dev"', "test_the_manifest_is_well_formed", "^version"),
+    "version of one number": (MANIFEST, '"1.0", "record": "local-dev"', '"1", "record": "local-dev"', "test_the_manifest_is_well_formed", "^version"),
+    "version with an empty number": (MANIFEST, '"1.0", "record": "local-dev"', '"1.", "record": "local-dev"', "test_the_manifest_is_well_formed", "^version"),
     # the run records
     "record list": (RUN, '{"run": {"packages": {"a": "1.0"}}, "score_run": null}', "[]", "test_every_run_record_package_is_in_the_manifest", "run.json: no run"),
     "run list": (RUN, '{"packages": {"a": "1.0"}}', "[]", "test_every_run_record_package_is_in_the_manifest", "run.json: no run"),
@@ -168,6 +182,9 @@ CASES = {
     "RELEASE value": (SCRIPT, 'K_RELEASE="v1"', 'K_RELEASE="v1/2"', "_pinned_downloads", "not a RELEASE value"),
     "assignment with a suffix": (SCRIPT, 'A_REPO="o/m"', 'A_REPO="o/m"; true', "_pinned_downloads", "unread A_REPO"),
     "REV with a suffix": (SCRIPT, f'A_REV="{REV}"', f'A_REV="{REV}0"', "_pinned_downloads", "not a REV value"),
+    "REV of 39 digits": (SCRIPT, f'A_REV="{REV}"', f'A_REV="{REV[:-1]}"', "_pinned_downloads", "not a REV value"),
+    "REPO without an owner": (SCRIPT, 'A_REPO="o/m"', 'A_REPO="/m"', "_pinned_downloads", "not a REPO value"),
+    "REPO without a name": (SCRIPT, 'A_REPO="o/m"', 'A_REPO="o/"', "_pinned_downloads", "not a REPO value"),
     "REPO expansion": (SCRIPT, APPEND, 'echo "${A_REPO%/*}"\n', "_pinned_downloads", "unread A_REPO"),
     "REV expansion": (SCRIPT, APPEND, 'echo "${A_REV:0:7}"\n', "_pinned_downloads", "unread A_REV"),
     "RELEASE expansion": (SCRIPT, APPEND, 'echo "${K_RELEASE#v}"\n', "_pinned_downloads", "unread K_RELEASE"),
@@ -188,12 +205,18 @@ CASES = {
     "import as": (SCRIPT, APPEND, "from huggingface_hub import snapshot_download as s\n", "_pinned_downloads", "unread call"),
     "bare import": (SCRIPT, APPEND, "snapshot_download;\n", "_pinned_downloads", "unread call"),
     "one-line definition": (SCRIPT, APPEND, "download_hf() { :; }\n", "_pinned_downloads", "unread call"),
+    "download_hf of a bare _REPO": (SCRIPT, APPEND, 'download_hf "$_REPO" "$_REV" f f\n', "_pinned_downloads", "unread call"),
+    "snapshot_download of a bare _REPO": (SCRIPT, APPEND, "snapshot_download(repo_id='$_REPO', revision='$_REV')\n", "_pinned_downloads", "unread call"),
+    "valid call after an unread one": (SCRIPT, APPEND, f'download_hf "o/m" "{REV}" f f; download_hf "$A_REPO" "$A_REV" f f\n', "_pinned_downloads", "unread call"),
     # colab/*.sh, each alternative of the URLs
     "scheme": (SCRIPT, APPEND, "curl -O https://example.org/f\n", "_pinned_downloads", "unread URL 'https://example.org/f'"),
     "github.com": (SCRIPT, APPEND, "git clone github.com/o/r\n", "_pinned_downloads", "unread URL 'github.com/o/r'"),
     "huggingface.co": (SCRIPT, APPEND, "echo huggingface.co/o/m\n", "_pinned_downloads", "unread URL 'huggingface.co/o/m'"),
     "upper-case host": (SCRIPT, APPEND, "echo HUGGINGFACE.CO/o/m\n", "_pinned_downloads", "unread URL 'HUGGINGFACE.CO/o/m'"),
     "release URL with a query": (SCRIPT, "/k.onnx", "/k.onnx?x=1", "_pinned_downloads", "unread URL"),
+    "release URL without an owner": (SCRIPT, "/o/k/releases", "//k/releases", "_pinned_downloads", "unread URL"),
+    "release URL without a repository": (SCRIPT, "/o/k/releases", "/o//releases", "_pinned_downloads", "unread URL"),
+    "release URL without a file": (SCRIPT, "/k.onnx", "/", "_pinned_downloads", "unread URL"),
     "two download_hf URLs": (SCRIPT, HF_URL, HF_URL * 2, "_pinned_downloads", "2 copies of the download_hf URL"),
     "URL in another function": (SCRIPT, APPEND, f"other() {{\n{HF_URL}}}\n", "_pinned_downloads", "unread URL"),
     "URL after download_hf": (SCRIPT, APPEND, HF_URL, "_pinned_downloads", "unread URL"),
@@ -208,6 +231,12 @@ CASES = {
     "local action": (WORKFLOW, "o/a@v1", "./local", "_ci_actions", "unread '      - uses: ./local"),
     "text after the action": (WORKFLOW, "o/a@v1", "o/a@v1 x", "_ci_actions", "unread"),
     "action with a suffix": (WORKFLOW, "o/a@v1", "o/a@v1/x", "_ci_actions", "unread"),
+    "no space after the dash": (WORKFLOW, "- uses: o/a@v1", "-uses: o/a@v1 # uses", "_ci_actions", "unread"),
+    "no space after the colon": (WORKFLOW, "uses: o/a@v1", "uses:o/a@v1", "_ci_actions", "unread"),
+    "comment glued to a quoted action": (WORKFLOW, "o/a@v1", '"o/a@v1"#x', "_ci_actions", "unread"),
+    "action without an owner": (WORKFLOW, "o/a@v1", "/a@v1", "_ci_actions", "unread"),
+    "action without a repository": (WORKFLOW, "o/a@v1", "o/@v1", "_ci_actions", "unread"),
+    "action without a ref": (WORKFLOW, "o/a@v1", "o/a@", "_ci_actions", "unread"),
     # the comparisons, each with a source that the table does not cover
     "requirement without a row": (TOML, 'dev = ["a"]', 'dev = ["a", "c"]', REQUIREMENTS, "c: no row"),
     "alias by another key": (TABLES, "| PyTorch |", "| torch |", REQUIREMENTS, "torch==2.0: no row"),
@@ -248,6 +277,11 @@ CASES = {
     ),
 }
 """``{case: (file, old, new, reader, message)}``: ``old`` is replaced by ``new`` once."""
+FIRST_EDITS = {
+    "pin without a name": ((TABLES, "| PyTorch |", "| `` | x | BSD | ok | s | 2.0 (PyPI) |\n| PyTorch |"),),
+    "pin without a version": ((TABLES, "2.0 (PyPI)", "; 2.0 (PyPI)"),),
+}
+"""``{case: ((file, old, new), ...)}``: edits made before the edit of the case, as above."""
 
 
 @pytest.fixture
@@ -277,15 +311,16 @@ def test_the_valid_inputs_pass(tree):
 
 @pytest.mark.parametrize("case", CASES)
 def test_a_broken_rule_fails(tree, case):
-    name, old, new, function, message = CASES[case]
-    path = tree / name
-    text = path.read_text(encoding="utf-8") if path.exists() else ""
-    if old is APPEND:
-        text += new
-    else:
-        assert text.count(old) == 1, f"{case}: {old!r} is not in {name} once"
-        text = text.replace(old, new)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text, encoding="utf-8")
+    *edit, function, message = CASES[case]
+    for name, old, new in (*FIRST_EDITS.get(case, ()), edit):
+        path = tree / name
+        text = path.read_text(encoding="utf-8") if path.exists() else ""
+        if old is APPEND:
+            text += new
+        else:
+            assert text.count(old) == 1, f"{case}: {old!r} is not in {name} once"
+            text = text.replace(old, new)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
     with pytest.raises(AssertionError, match=message):
         getattr(reader, function)()
