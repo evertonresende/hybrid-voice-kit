@@ -91,7 +91,7 @@ Three consequences, and all three are protocol rules:
 1. **One invocation, one wav.** The binary does not loop over its arguments: it
    reads every wav named on the command line and calls
    `recognizer.DecodeStreams(ss_pointers.data(), ss_pointers.size())` once. For
-   the NeMo transducer, `DecodeStreams` in
+   the `nemo_transducer` model type, `DecodeStreams` in
    `sherpa-onnx/csrc/offline-recognizer-transducer-nemo-impl.h` pads the `n`
    feature matrices to the longest one (`PadSequence`) and runs the encoder on a
    single tensor of `(batch_size=n, feat_dim, T_max)`. So
@@ -141,14 +141,14 @@ Getting it onto the phone:
   `tool_version` too.
 - The release also ships
   `sherpa-onnx-v2.0.3-android-aarch64-termux-shared.tar.bz2`, which carries
-  `bin/` and `lib/`; it was built under Termux, so whether it starts in a plain
+  `bin/` and `lib/`; it was built for an Android terminal app, so whether it starts in a plain
   `adb shell` must be checked on the phone before it is used. Either way,
   record which one ran in `tool_version`.
 - `sherpa-onnx-version` is built and packaged next to it: run it and put the
   output in `tool_version`.
 - `tool_version` carries the sherpa-onnx version and, next to it, the ONNX
   Runtime version: for an own build, the script's (its default is `1.28.2`);
-  for the release's Termux tarball, the version its files show, else `unknown`.
+  for the release's prebuilt tarball, the version its files show, else `unknown`.
 - The `parakeet-v3-int8` package is three model files plus the vocabulary:
   `encoder.int8.onnx`, `decoder.int8.onnx`, `joiner.int8.onnx` and
   `tokens.txt`. The model is an offline transducer, so it needs
@@ -277,7 +277,7 @@ iOS is measured and the CSV has no iOS row with a number in it.
 1. **Same version as the benchmark.** Use the sherpa-onnx version pinned in
    `THIRD_PARTY.md` (`2.0.3`). A build from another tag is a different
    measurement, so record the tag in `tool_version`, with which build ran (an
-   own build from the tag, or the release's Termux tarball, as in §3.1), and
+   own build from the tag, or the release's prebuilt tarball, as in §3.1), and
    keep the row.
 2. **Write down what the tool was.** Name and version of the binary or the
    app, the ABI, the thread count, and the `input` value of §7.
