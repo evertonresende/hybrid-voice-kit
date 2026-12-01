@@ -270,9 +270,10 @@ def _check_installs():
             assert PIP_LINE.fullmatch(line), f"{where}: unread {line!r}"
 
 
-def _requirements(*, recorded_only=False):
-    """Return every requirement of ``pyproject.toml``, the build ones included.
+def _requirements():
+    """Return ``(extra, requirement)`` for every requirement of ``pyproject.toml``.
 
+    The build requirements and the dependencies come with the extra ``None``.
     A top-level table other than ``[build-system]``, ``[project]`` and ``[tool]``
     (``[dependency-groups]``, say), a requirement list that is not a list of
     strings, and an install that ``_check_installs`` does not read fail.
@@ -282,13 +283,12 @@ def _requirements(*, recorded_only=False):
     assert set(data) <= {"build-system", "project", "tool"}, sorted(data)
     groups = [(None, data["build-system"]["requires"]), (None, data["project"]["dependencies"])]
     groups.extend(data["project"]["optional-dependencies"].items())
-    names = []
+    pairs = []
     for extra, requirements in groups:
         assert isinstance(requirements, list), extra
         assert all(isinstance(requirement, str) for requirement in requirements), extra
-        if not (recorded_only and extra in UNRECORDED_EXTRAS):
-            names.extend(requirements)
-    return names
+        pairs.extend((extra, requirement) for requirement in requirements)
+    return pairs
 
 
 def _json(path):
@@ -462,13 +462,12 @@ def test_every_pyproject_requirement_has_a_row():
     a ``"; "`` statement of the version cell.
     """
     rows = _distribution_rows()
-    recorded = _requirements(recorded_only=True)
     problems = []
-    for requirement in _requirements():
+    for extra, requirement in _requirements():
         row = _row_for(_package_name(requirement), rows)
         if row is None:
             problems.append(f"{requirement}: no row")
-        elif requirement not in recorded:
+        elif extra in UNRECORDED_EXTRAS:
             versions = [statement.partition(" ")[0] for statement in row[5].split("; ")]
             if _pin(requirement) not in versions:
                 problems.append(f"{requirement}: no == pin stated in {row[5]!r}")
@@ -529,7 +528,9 @@ def test_the_manifest_holds_every_recorded_requirement():
     recorded = {(entry["name"], entry["version"]) for entry in _manifest()}
     names = {name for name, _version in recorded}
     problems = []
-    for requirement in _requirements(recorded_only=True):
+    for extra, requirement in _requirements():
+        if extra in UNRECORDED_EXTRAS:
+            continue
         name = _distribution(_package_name(requirement))
         pin = _pin(requirement)
         if name not in names:
