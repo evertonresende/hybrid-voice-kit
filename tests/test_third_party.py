@@ -255,9 +255,8 @@ def _check_installs():
     be, whole, ``pip install -e '.[<extras>]'`` (this project with its extras),
     ``pip install --upgrade pip`` or ``pip uninstall -y <names>``, with an
     optional ``python -m`` before it; in a workflow, that line must also be
-    inside a ``run: |`` block. Any other install brings a distribution that
-    ``pyproject.toml`` does not name. A ``pip`` line continued by a ``\\`` is
-    not one of these forms.
+    inside a ``run: |`` block. A ``pip`` line continued by a ``\\`` is not one
+    of these forms.
     """
     for path in [*_scripts(), *_workflows()]:
         lines = path.read_text(encoding="utf-8").splitlines()
