@@ -1767,10 +1767,10 @@ The T23b row counts one CLI process per turn and repetition: 3 turns × 1 repeti
     - `.venv/bin/python -m pytest -q` gave 876 passed, `.venv/bin/ruff check .` was clean and `bash -n colab/m4_run.sh` gave 0 before each of the nine commits. Round 5 adds no test function, so each of the nine commits holds 876 tests.
     - `THIRD_PARTY.md`, `README.md` and `benchmarks/results/installed.json` are byte for byte the files of `869cc6f`.
     - `not run`: every model, the CI versions (O6), the phone runs, and CI on these commits, which are not pushed.
-  - **Round 6.** The planner fixed the round-5 review directly ("Round 6 of T24"), on 2026-12-01 on the local machine (Linux x86_64, 8 CPUs, Python 3.12.3), on top of `06b64ea`, in five commits: `4c1aeb0` (the `pip` lines), `0c4b253` (the pin of an unrecorded extra), `dd4fffe` (the wheel tags), `c3112d6` (a pipe in a heading) and the commit `docs(plan): record T24 round 6` (R4-1, R5-0, the Round 5 corrections, "Round 6 of T24" and this record).
-    - Red, then green: the five mutations of the review that passed and the four of the planner (G1–G9 of R6-2) give 11 passed with the test of `06b64ea` on its tree, and fail their named test with the test of `c3112d6` on its tree. With the whole suite, G1, G3, G4 and G5 give 876 passed on `06b64ea` and fail at `c3112d6` (R6-2).
-    - The 61 mutations of R4-3 and R5-2 give the counts of their "New test" columns at `c3112d6`, and so do the runs of R6-3.
-    - `.venv/bin/python -m pytest -q` gave 876 passed, `.venv/bin/ruff check .` was clean and `bash -n colab/m4_run.sh` gave 0 before each of the five commits. Round 6 adds no test function, so each of the five commits holds 876 tests.
+  - **Round 6.** The planner fixed the round-5 review directly ("Round 6 of T24"), on 2026-12-01 on the local machine (Linux x86_64, 8 CPUs, Python 3.12.3), on top of `06b64ea`, in eight commits: `4c1aeb0` (the `pip` lines), `0c4b253` (the pin of an unrecorded extra), `dd4fffe` (the wheel tags), `c3112d6` (a pipe in a heading), `11a6055` (R4-1, R5-0, the Round 5 corrections, "Round 6 of T24" and this record), `c5b9634` (the `wake` requirements read from their own list), `858315e` (the docstring of the `pip` reader) and the commit `docs(plan): record the T24 round-6 follow-up` (this record and "Round 6 of T24", updated).
+    - Red, then green: the five mutations of the review that passed and the five of the planner (G1–G10 of R6-2) give 11 passed with the test of `06b64ea` on its tree, and fail their named test with the test of `858315e` on its tree. With the whole suite, G1, G3, G4, G5 and G10 give 876 passed on `06b64ea` and fail at `858315e` (R6-2).
+    - The 61 mutations of R4-3 and R5-2 give the counts of their "New test" columns at `858315e`, and the runs of R6-3 give the results that its tables write.
+    - The whole suite gave 876 passed, `.venv/bin/ruff check .` was clean and `bash -n colab/m4_run.sh` gave 0 before each of the eight commits: `.venv/bin/python -m pytest -q -p no:cacheprovider` before the first five, `.venv/bin/python -m pytest -q` before the last three. Round 6 adds no test function, so each of the eight commits holds 876 tests.
     - `THIRD_PARTY.md`, `README.md` and `benchmarks/results/installed.json` are byte for byte the files of `869cc6f`.
     - `not run`: every model, the CI versions (O6), the phone runs, and CI on these commits, which are not pushed.
 - **Goal:** the README claims only what ran, and every source is listed with its licence (B5).
@@ -3395,7 +3395,7 @@ Each of these changes a source that a run installs, downloads or executes, and t
 - **`colab/`.** Token: any file of the folder. Accepted: a `*.sh` script.
 - **`colab/*.sh`, URLs.** Token: a word with `://`, `github.com` or `huggingface.co`, in any case. Accepted: the `download_hf` URL `https://huggingface.co/$repo/resolve/$revision/$path`, inside the `download_hf` function and once per script, and `https://github.com/<owner>/<repo>/releases/download/$<NAME>_RELEASE/<file>`.
 - **`colab/*.sh`, download calls.** Token: `download_hf`, `snapshot_download`, `hf_hub_download`, `from_pretrained`, `huggingface-cli` and `hf download`. Accepted: the `download_hf() {` definition, `download_hf "$<N>_REPO" "$<N>_REV"` with each a whole argument, `import snapshot_download` followed by `;`, and `snapshot_download(repo_id='$<N>_REPO', revision='$<N>_REV')`. The other four have no accepted form.
-- **`colab/*.sh` and the workflows, installs.** Token: the word `pip` or `pip3`. Accepted, as the whole line after its indentation: `pip install -e '.[<extras>]'`, `pip install --upgrade pip` and `pip uninstall -y <names>`, each with an optional `python -m` before it. In a workflow, that line must also be inside a block whose header line is exactly `run: |` (or `- run: |`), since YAML keeps the line breaks of that block; under `run: |-` it fails. So a command split over two lines, by a `\` or by a folded YAML scalar, fails, and so does a line with the word `pip` that installs nothing, such as `pip list` or `cache: pip`. A command without the word `pip`, such as `pipx install`, is not a candidate.
+- **`colab/*.sh` and the workflows, installs.** Token: the word `pip` or `pip3`. Accepted, as the whole line after its indentation: `pip install -e '.[<extras>]'`, `pip install --upgrade pip` and `pip uninstall -y <names>`, each with an optional `python -m` before it. In a workflow, that line must also be inside a block whose header line is exactly `run: |` (or `- run: |`), since YAML keeps the line breaks of that block; under `run: |-` it fails. So a `pip` line continued by a `\` fails, and so does a `pip` line outside a `run: |` block, which YAML may fold into the next line; a split before the `pip` word leaves a whole line, which is read as such. A line with the word `pip` that installs nothing, such as `pip list` or `cache: pip`, fails too. A command without the word `pip`, such as `pipx install`, is not a candidate.
 - **`pyproject.toml`.** Token: every top-level table, and every requirement list. Accepted: `[build-system]`, `[project]` and `[tool]`, and lists of strings.
 - **The JSON files.** Token: every value that a test iterates. Accepted: the type the test expects. The manifest's `records` is an object, `rule` and the record texts are strings, and its entries are objects with string `name`, `version` and `record`. Each result JSON has a `run` object, a `score_run` that is absent, `null` or an object, and a `packages` object of string versions. A repeated key fails.
 
@@ -3485,24 +3485,24 @@ Outside the re-check, and not a CHANGES of round 5:
 Fixed on 2026-12-01 (UTC) on the local machine (Linux x86_64, 8 CPUs, Python 3.12.3), on top of `06b64ea`. The review of round 5 returned CHANGES on `06b64ea`, with six blocking findings. It confirmed findings 1 to 6 and note 7 of round 4, the 61 mutations of R4-3 and R5-2, 876 passed at each of the nine round-5 commits, the scope, the leak search and the record of R5-0. The planner fixed round 6 directly, with no implementer. A first round-6 planner was stopped on 2026-11-30 before any commit; its one uncommitted edit, the `pip` reader, was checked here by the mutations of R6-2 and committed as `4c1aeb0`.
 
 - **Two kinds of finding.** Findings 1 and 2 are holes of R5-0: an honest edit left `THIRD_PARTY.md` behind with the whole suite green. Round 6 closes them in the test. Findings 3 to 6 are sentences of R4-1, R5-0 and R5-2 that promised more than the code did. For each one, round 6 took the smaller change that makes the plan true: the code for 3 and 4, where one pattern or one assert does it, and the sentence for 5 and 6.
-- **The sentences.** Every sentence that round 5 wrote in R4-1, R5-0 and "Round 5 of T24" about what a reader does was checked against a run, and so was every sentence that round 6 wrote. The runs are in R6-2 and R6-3; the sentences that changed or went are in R6-4.
+- **The sentences.** Round 6 reread the sentences that round 5 wrote in R4-1, R5-0 and "Round 5 of T24" about what a reader does. R6-2 and R6-3 hold the runs behind the ones it kept, and R6-4 lists the ones that changed or went.
 
 #### R6-1. The findings, as edits
 
 | Finding | Commit | What changed |
 |---|---|---|
-| 1 | `4c1aeb0` | The token of the install reader is the word `pip` or `pip3` alone. Each such line, outside a comment line, must be one of three whole forms, and in a workflow it must be inside a `run: \|` block (R5-0). A command split by a `\` or by a folded YAML scalar is none of them, so it fails. |
-| 2 | `0c4b253` | `test_every_pyproject_requirement_has_a_row` requires each requirement of `wake` to be `name==version`, with that version stated in the version cell of its row (R4-1). The manifest comparison still leaves `wake` out, so the dependencies that `openwakeword` pulls in are still not required (O2). |
+| 1 | `4c1aeb0` | The token of the install reader is the word `pip` or `pip3` alone. Each such line, outside a comment line, must be one of three whole forms, and in a workflow it must be inside a `run: \|` block (R5-0). A `pip` line continued by a `\` is none of them, and a line that YAML folds into the next one is not inside a `run: \|` block, so both fail. A split before the `pip` word leaves a whole accepted line (K10). |
+| 2 | `0c4b253`, `c5b9634` | `test_every_pyproject_requirement_has_a_row` requires each requirement of `wake` to be `name==version`, with that version stated in the version cell of its row (R4-1). The manifest comparison still leaves `wake` out, so the dependencies that `openwakeword` pulls in are still not required (O2). `0c4b253` skipped a requirement of `wake` whose string was also in a recorded group (G10); `c5b9634` reads the requirements of `wake` from its own list. |
 | 3 | `dd4fffe` | Each of the three tags of a wheel name is one or more non-empty components joined by dots. Every wheel of the manifest still matches. |
 | 4 | `c3112d6` | A `## ` heading with a pipe fails, so "Any other line with a `\|` fails" of R4-1 holds as written. |
-| 5 | the `docs(plan)` commit of round 6 | R5-0 no longer says that a reader names the file and the line; it says that the reader fails. The same commit corrects the sentences of R6-4. |
+| 5 | `11a6055` | R5-0 no longer says that a reader names the file and the line; it says that the reader fails. The same commit corrects the sentences of R6-4. |
 | 6 | the same commit | The PyYAML sentence of R5-2 says that N5dash adds `id: test-python` to the step. |
 
 #### R6-2. Mutations of the findings
 
 The round-5 scripts were not kept. A new script rebuilt the 61 mutations of R4-3 and R5-2 from the words of their rows, and on the tree of `06b64ea` each gave the count of its "New test" column. N5dash keeps its table row: with the row deleted, it gives 1 failed, 10 passed on the tree of `869cc6f`, not the 11 passed of its "Old test" column, and with the row kept it gives 11 passed there.
 
-Each mutation was applied to a scratch copy of `git archive` of the tree named, with `PYTHONPATH` set to the `src` of that copy, and each edit had to match exactly as many times as written. Then `.venv/bin/python -m pytest -q -p no:cacheprovider -rf --tb=line tests/test_third_party.py` ran in that copy, on 2026-12-01 on the local machine. A mutation counts as red only when its named test fails. The old test is the one of `06b64ea` on its tree, and the new test is the one of `c3112d6` on its tree; without a mutation, both give 11 passed. The whole suite is `.venv/bin/python -m pytest -q -p no:cacheprovider` in the same copy. The named tests are those of R5-2.
+Each mutation was applied to a scratch copy of `git archive` of the tree named, with `PYTHONPATH` set to the `src` of that copy, and each edit had to match exactly as many times as written. Then `.venv/bin/python -m pytest -q -p no:cacheprovider -rf --tb=line tests/test_third_party.py` ran in that copy, on 2026-12-01 on the local machine. A mutation counts as red only when its named test fails. The old test is the one of `06b64ea` on its tree, and the new test is the one of `858315e` on its tree; without a mutation, both give 11 passed. The whole suite is `.venv/bin/python -m pytest -q -p no:cacheprovider` in the same copy. The named tests are those of R5-2.
 
 | # | Finding | Mutation | Named test | Old test | New test | Whole suite, old → new |
 |---|---|---|---|---|---|---|
@@ -3515,14 +3515,15 @@ Each mutation was applied to a scratch copy of `git archive` of the tree named, 
 | G7 | 3, the planner's | `-manylinux_2_28` → `-.manylinux_2_28` in that wheel, an empty first component of the platform tag | `format` | 11 passed | 1 failed, 10 passed | — |
 | G8 | 4, the review's | a `## Audit \| maintenance` section, with one line of text, before `## Notes` | `installed` | 11 passed | 8 failed, 3 passed: every test that reads the table | — |
 | G9 | 4, the planner's | `## Notes` → `## Notes \| audit` | `installed` | 11 passed | 8 failed, 3 passed | — |
+| G10 | 2, the planner's | `"numpy"` added to `wake`, and to the expectation of that functional test; `numpy` is also a base dependency | `pyproject` | 11 passed | 1 failed, 10 passed | 876 passed → 1 failed, 875 passed |
 
 The review ran G1 with another package name; that run, repeated here, gives the same counts as G1. G2 breaks three setup tests of `tests/test_colab_scripts.py` with the old test too, because those tests fix the order of the commands of that script.
 
-At `c3112d6`, the 37 mutations of R4-3 give the counts of its "New test" column and the 24 of R5-2 the counts of its "New test" column, each red on its named test. For each red of these 61 and of R6-2 and R6-3, the script printed the line of `tests/test_third_party.py` whose assert failed, and that line is the check that the mutation targets.
+At `858315e`, the 37 mutations of R4-3 give the counts of its "New test" column and the 24 of R5-2 the counts of its "New test" column, each red on its named test.
 
 #### R6-3. Runs behind the reader sentences
 
-Each row ran as in R6-2, on the tree of `c3112d6` unless a tree is named. The rows marked "review" are the other 13 mutations of the round-5 review, rebuilt from its words; each was red with the test of `06b64ea` too. The `K` rows are probes: they show where a reader stops.
+Each row ran as in R6-2, on the tree of `858315e` unless a tree is named. The rows marked "review" are the other 13 mutations of the round-5 review, rebuilt from its words; each was red with the test of `06b64ea` too. The `K` rows are probes: they show where a reader stops.
 
 | # | Sentence it backs | Mutation | Named test | Result |
 |---|---|---|---|---|
@@ -3557,6 +3558,7 @@ Each row ran as in R6-2, on the tree of `c3112d6` unless a tree is named. The ro
 | Sfrag | the Source link has no fragment | `#readme` after the Qwen link | `pinned` | 1 failed, 10 passed |
 | Ipip3 | the token `pip3` | `pip3 install example-package` after the install of the `colab/m4_run.sh` setup | `pyproject`, `holds` | 2 failed, 9 passed |
 | Ipip3ok | `pip3` before an accepted form | that install written with `pip3` | none | 11 passed |
+| K10 | a split before the `pip` word leaves a whole line | the `-e` install of the workflow written as `python -m \` and then `pip install -e '.[dev]'` | none | 11 passed |
 | K1 | `cache: pip` has no accepted form | `cache: pip` under the `with:` of `actions/setup-python` | `pyproject`, `holds` | 2 failed, 9 passed |
 | K2 | `pip list` has none | `pip list --format=freeze` after the `colab/m4_run.sh` install | `pyproject`, `holds` | 2 failed, 9 passed |
 | K3 | a command without the word `pip` is not a candidate | `pipx install example-package` there | none | 11 passed |
@@ -3595,8 +3597,8 @@ The rows of R5-1 describe single commits, so their sentences ran on those trees:
 | `62d4180` | Ntable, T1, Pblank, B3, E1, Pescape and Pfence: 8 failed, 3 passed | G8, which `c3112d6` closes |
 | `837cc57` | P1 and Q1, on `pyproject` and `holds` | P2, which `11e187a` closes, and G1, which `4c1aeb0` closes |
 | `5998103` | J1, Nrecords, Jscorelist and Jpkgnum on `records`; Nschema, E10, Jrectext and Jvernum on `format` | Jscorenull |
-| `edb9e25` | N6path, W1, Jspace and Jbuild, on `format` | Jbuildok; G6, which `dd4fffe` closes; and S5, S6, S7, P2 and F1, as R5-2 says |
-| `11e187a` | the 37 of R4-3 and the 24 of R5-2, with the counts of their "New test" columns | none |
+| `edb9e25` | N6path, W1, Jspace and Jbuild, on `format` | Jbuildok; G6, which `dd4fffe` closes; S5, S6, S7, P2 and F1, as R5-2 says; and Stwice |
+| `11e187a` | the 37 of R4-3 and the 24 of R5-2, with the counts of their "New test" columns; Stwice, on `pinned` | none |
 | `869cc6f` | none | the 24 of R5-2, its "Old test" column |
 
 The YAML of N5yaml, N5dash and Y1 was read again on 2026-12-01 on the local machine, by a script outside the repo run with the system Python 3.12.3 and its PyYAML 6.0.1, outside the `.venv` and outside the tests. `yaml.safe_load` of each variant of `.github/workflows/tests.yml`, against the original: the second step of N5yaml and of Y1 is equal to the original one; that of N5dash has the same `uses` and `with`, and one more key, `id: test-python`.
@@ -3609,18 +3611,19 @@ The YAML of N5yaml, N5dash and Y1 was read again on 2026-12-01 on the local mach
 - R4-1, `test_the_manifest_holds_every_recorded_requirement`: it leaves out `wake`, and it compares each name with a name of the manifest (M7 of R4-3, Taddreq). Both were in the code of `06b64ea`, not in the row.
 - R5-0, I1: "added to or re-pinned in" is now "added to `pyproject.toml` or its `==` pin changed", since a floor is not compared (K6), and "installs" is now "installs with `pip`" (K3).
 - R5-0: "The later task picks the form of its edit, so the tests must see it in any form that the tool reading the file accepts: bash, the YAML of the CI host, GFM, JSON or TOML." is gone. An install without the word `pip` (K3) and the evasions of "What stays out" are forms that bash and YAML accept and that no reader sees.
-- R5-0: "it fails, and names the file and the line" is now "it fails" (finding 5): at `c3112d6` the message of Ntable is the section name, and that of Nschema is `assert (False)`. "Each reader finds its candidates by a token, outside a comment line (…), and accepts one form per token" is now "Each reader finds its candidates by a token and accepts only the forms that this list gives for that token", and the comment line belongs to the readers of `colab/` and the workflows (K4, Wcomment). The `THIRD_PARTY.md` reader has no comment line: a `## ` line with a pipe fails (G9). The download calls have four accepted forms.
-- R5-0, installs: rewritten for `4c1aeb0` (G1–G3, P1, P2, Ipip3, Ipip3ok, K1–K5, K7, K8).
+- R5-0: "it fails, and names the file and the line" is now "it fails" (finding 5): at `858315e` the message of Ntable is the section name, and that of Nschema is `assert (False)`. "Each reader finds its candidates by a token, outside a comment line (…), and accepts one form per token" is now "Each reader finds its candidates by a token and accepts only the forms that this list gives for that token", and the comment line belongs to the readers of `colab/` and the workflows (K4, Wcomment). The `THIRD_PARTY.md` reader has no comment line: a `## ` line with a pipe fails (G9). The download calls have four accepted forms.
+- R5-0, installs: rewritten for `4c1aeb0` (G1–G3, P1, P2, Ipip3, Ipip3ok, K1–K5, K7, K8, K10).
 - R5-0: "A false red on an honest edit costs one rewrite into the accepted form, and the message names the line" is now "costs a rewrite into an accepted form, or a reviewed change of the test when no accepted form fits, as for `cache: pip`" (K1).
 - R5-1, rows 2, 3 and `837cc57`: each now names what still passed at its commit, and the commit that closes it (the second table of R6-3).
 - R5-2, N5dash: "its row kept" (R6-2).
-- R5-2, after its table: "read each one as the same step as the original" is now "read each one as a step with the `uses` and the `with` of the original; N5yaml and Y1 add no key, and N5dash adds `id: test-python`" (finding 6, R6-3). "Each red was read from its message on the tree of `11e187a`: the line, the word, the URL or the value of that mutation, not another check." is gone: the message of Ntable names a section, and those of Nschema and E10 name no value. R6-2 says instead which assert failed.
+- Round 6 itself, after `11a6055`: the first sentence of "The sentences", which said that every reader sentence of round 5 and of round 6 was checked against a run, is gone, since R6-3 does not hold a run for every clause of those sentences. "A command split by a `\` or by a folded YAML scalar is none of them, so it fails" (R6-1) and its copy in R5-0 now say which split fails (K10). R6-2 no longer says that each failing assert is the check that its mutation targets. R6-1 adds `c5b9634` to finding 2 (G10).
+- R5-2, after its table: "read each one as the same step as the original" is now "read each one as a step with the `uses` and the `with` of the original; N5yaml and Y1 add no key, and N5dash adds `id: test-python`" (finding 6, R6-3). "Each red was read from its message on the tree of `11e187a`: the line, the word, the URL or the value of that mutation, not another check." is gone: the message of Ntable names a section, and those of Nschema and E10 name no value.
 
 #### What round 6 supersedes
 
-- "What round 5 supersedes", the `tests/test_third_party.py` item: the file is now the one of `c3112d6`, sha256 `07fe72c10d6aa7b121d85ee55b9c3e057738c7fd87ad1e5acbe484393e8b07f0`.
+- "What round 5 supersedes", the `tests/test_third_party.py` item: the file is now the one of `858315e`, sha256 `a803c5e6c1cef5506e57ab92e0f86dbe866b86ae30be69f5df749368ef24a953`.
 - R4-1: the rows of `test_every_pyproject_requirement_has_a_row`, `test_the_manifest_is_well_formed` and `test_the_manifest_holds_every_recorded_requirement`; R5-0: I1, the paragraph after that list, "What a reader does", the installs item and the paragraph after the readers; "Why round 4 missed these"; R5-1 rows 2, 3 and `837cc57`; R5-2, the N5dash row and the paragraph after the table. Each is rewritten in place for round 6, and the text of `06b64ea` is in the history.
-- The counts of R4-3 and R5-2 are unchanged at `c3112d6` (R6-2).
+- The counts of R4-3 and R5-2 are unchanged at `858315e` (R6-2).
 - `THIRD_PARTY.md`, `README.md` and the manifest are byte for byte the files of `869cc6f`, with the sha256 values that "What round 4 supersedes" gives.
 
 #### Re-check rule of the plan fix (round 6)
@@ -3628,7 +3631,7 @@ The YAML of N5yaml, N5dash and Y1 was read again on 2026-12-01 on the local mach
 The next review blocks only in three cases:
 
 1. An honest, plausible edit of a later task that leaves `THIRD_PARTY.md` behind the entries I1–I5 of R3-1 with the whole suite green, shown with the mutation.
-2. A false statement in a line that round 6 changed: the lines of `4c1aeb0`, `0c4b253`, `dd4fffe`, `c3112d6` and of the `docs(plan)` commit of round 6.
+2. A false statement in a line that round 6 changed: the lines of `4c1aeb0`, `0c4b253`, `dd4fffe`, `c3112d6`, `11a6055`, `c5b9634`, `858315e` and of the `docs(plan)` commit after `858315e`.
 3. A break of AGENTS.md.
 
 Everything else is a note for the orchestrator. The `Author` header of the commits stays out, by the exception of finding 1 of round 3 ("Round 4 of T24").
