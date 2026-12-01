@@ -1,4 +1,4 @@
-"""A scripted OpenAI-compatible server for the tests, bound to loopback only.
+"""A scripted chat-completions server for the tests, bound to loopback only.
 
 It listens on ``127.0.0.1`` at an ephemeral port (port 0), serves in a daemon
 thread, and never reaches the network. Each response mode is chosen by the test:

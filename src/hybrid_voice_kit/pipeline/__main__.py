@@ -101,7 +101,7 @@ def build_parser():
         "--out", dest="out_path", required=True, help="output wav, written 16 kHz mono 16-bit"
     )
     parser.add_argument(
-        "--server-url", required=True, help="base URL of the OpenAI-compatible text server"
+        "--server-url", required=True, help="base URL of the chat-completions text server"
     )
     parser.add_argument("--server-model", required=True, help="model name sent to the text server")
     parser.add_argument(

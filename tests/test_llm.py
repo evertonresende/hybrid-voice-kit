@@ -1,4 +1,4 @@
-"""Tests of the OpenAI-compatible text client and its loopback fake server."""
+"""Tests of the chat-completions text client and its loopback fake server."""
 
 import http.client
 import logging

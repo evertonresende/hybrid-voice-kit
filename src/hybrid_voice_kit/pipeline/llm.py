@@ -1,8 +1,8 @@
-"""The text server stage: OpenAI-compatible chat completions over plain urllib.
+"""The text server stage: chat completions over plain urllib.
 
 The server stage of :mod:`hybrid_voice_kit.pipeline.core` is any callable that
 turns a transcript into reply text. This module builds that callable for a text
-server that speaks the OpenAI chat completions format, with the standard library
+server that speaks the chat completions format, with the standard library
 only and no model on the local machine.
 
 The API key comes from the environment variable ``HVK_LLM_API_KEY`` and from

@@ -1,9 +1,10 @@
 """Train the v0 decision model: a frozen backbone and a linear decision head (B3).
 
-The model is Jev-style: a frozen backbone turns a fixed prompt plus the
-transcript into one mean-pooled hidden state, and a linear head writes one
-probability per intent of the closed list. The backbone is never fine-tuned,
-so the whole trained artifact is the head, a few kilobytes of numpy arrays.
+The model is a frozen-backbone decision head: a frozen backbone turns a fixed
+prompt plus the transcript into one mean-pooled hidden state, and a linear head
+writes one probability per intent of the closed list. The backbone is never
+fine-tuned, so the whole trained artifact is the head, a few kilobytes of numpy
+arrays.
 
 Training has three parts, and each one only sees the split it is allowed to:
 
