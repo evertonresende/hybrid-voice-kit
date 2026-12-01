@@ -382,7 +382,16 @@ def _pinned_downloads():
 
 
 def _downloaded_files():
-    """Return the files of every Colab script, as ``_script_pins`` gives them."""
+    """Return the files of every Colab script, as ``_script_pins`` gives them.
+
+    A file name of a ``download_hf`` path, such as ``$name``, is read at the
+    folder that the path writes. In ``m2_bench.sh`` those names are the files of
+    the registries (``test_m2_bench_setup_downloads_exactly_the_files_the_loaders_check``),
+    so a file of the registries with a ``/`` fails.
+    """
+    registry = [*stt.BACKEND_FILES.values(), *tts.BACKEND_FILES.values(), tts.ASR_FILES]
+    folders = sorted(name for names in registry for name in names if "/" in name)
+    assert folders == [], f"registry files in a folder: {folders}"
     return {file for script in _scripts() for file in _script_pins(script)[1]}
 
 

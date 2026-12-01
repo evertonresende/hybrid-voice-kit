@@ -74,12 +74,12 @@ TREE = {
 }
 """The valid inputs, each file at its path in the temporary folder."""
 REGISTRIES = {
-    "stt": SimpleNamespace(BACKENDS={"a": None}),
-    "tts": SimpleNamespace(VOICES={"a": None}, PIPER_VOICES={"p-v": None}),
+    "stt": SimpleNamespace(BACKENDS={"a": None}, BACKEND_FILES={"a": ("f",)}),
+    "tts": SimpleNamespace(VOICES={"a": None}, PIPER_VOICES={"p-v": None}, BACKEND_FILES={"a": ("f",)}, ASR_FILES=("f",)),
     "train": SimpleNamespace(BACKBONES={"a": {"model_id": "o/m", "revision": REV}}),
     "fleurs": SimpleNamespace(DATASET_REPO="o/d", DATASET_REVISION=REV),
 }
-"""The valid registries: the backend ids, the backbone and the dataset pins."""
+"""The valid registries: the backend ids, the Piper voices, the files, the backbone and the dataset pins."""
 
 READERS = (
     "_sections",
@@ -346,3 +346,14 @@ def test_a_broken_rule_fails(tree, case):
         path.write_text(text, encoding="utf-8")
     with pytest.raises(AssertionError, match=message):
         getattr(reader, function)()
+
+
+@pytest.mark.parametrize(
+    ("registry", "name", "files"),
+    [("stt", "BACKEND_FILES", {"a": ("f", "x/f")}), ("tts", "BACKEND_FILES", {"a": ("f", "x/f")}), ("tts", "ASR_FILES", ("f", "x/f"))],
+)
+def test_a_registry_file_in_a_folder_fails(tree, monkeypatch, registry, name, files):
+    """A file of ``stt.BACKEND_FILES``, ``tts.BACKEND_FILES`` or ``tts.ASR_FILES`` with a ``/`` fails."""
+    monkeypatch.setattr(getattr(reader, registry), name, files)
+    with pytest.raises(AssertionError, match=r"registry files in a folder: \['x/f'\]"):
+        reader._downloaded_files()
