@@ -141,7 +141,7 @@ def _sections():
     the reader reads it.
     """
     text = THIRD_PARTY.read_text(encoding="utf-8")
-    assert not re.search(r"<[A-Za-z!/?]|```|~~~|\\\|", text)
+    assert not re.search(r"<[A-Za-z!/?]|```|~~~|\\\|", text), "a tag, a fence or an escaped pipe"
     lines = text.splitlines()
     sections = {}
     heading = None
@@ -162,9 +162,9 @@ def _sections():
             ended = True
     for heading, rows in sections.items():
         if rows:
-            assert len(rows) > 1, heading
-            assert all(re.fullmatch(r":?-+:?", cell) for cell in rows[1]), heading
-            assert all(len(row) == len(rows[0]) for row in rows), heading
+            assert len(rows) > 1, f"{heading}: a table of one row"
+            assert all(re.fullmatch(r":?-+:?", cell) for cell in rows[1]), f"{heading}: no delimiter row"
+            assert all(len(row) == len(rows[0]) for row in rows), f"{heading}: another cell count"
     return sections
 
 
@@ -238,14 +238,14 @@ def _requirements():
     strings, and a requirement with an ``@``, such as ``name @ <url>``, fail.
     """
     data = tomllib.loads(PYPROJECT.read_text(encoding="utf-8"))
-    assert set(data) <= {"build-system", "project", "tool"}, sorted(data)
+    assert set(data) <= {"build-system", "project", "tool"}, f"another top-level table: {sorted(data)}"
     groups = [(None, data["build-system"]["requires"]), (None, data["project"]["dependencies"])]
     groups.extend(data["project"]["optional-dependencies"].items())
     pairs = []
     for extra, requirements in groups:
-        assert isinstance(requirements, list), extra
-        assert all(isinstance(requirement, str) for requirement in requirements), extra
-        assert all("@" not in requirement for requirement in requirements), extra
+        assert isinstance(requirements, list), f"{extra}: not a list"
+        assert all(isinstance(item, str) for item in requirements), f"{extra}: not a list of strings"
+        assert all("@" not in item for item in requirements), f"{extra}: a requirement with an @"
         pairs.extend((extra, requirement) for requirement in requirements)
     return pairs
 
@@ -319,7 +319,8 @@ def _script_pins(script):
             start, end = name.span()
             if assignment and start == 0:
                 assert name[0] not in values, f"{script.name}: {name[0]} assigned twice"
-                assert re.fullmatch(PIN_VALUE[name[1]], assignment[2]), f"{script.name}: {line!r}"
+                value = re.fullmatch(PIN_VALUE[name[1]], assignment[2])
+                assert value, f"{script.name}: not a {name[1]} value in {line!r}"
                 values[name[0]] = assignment[2]
             else:
                 plain = line[start - 1 : start] == "$" or (
@@ -327,7 +328,7 @@ def _script_pins(script):
                 )
                 assert plain, f"{script.name}: unread {name[0]} in {line!r}"
         for call in DOWNLOADER.finditer(line):
-            assert DOWNLOAD_CALL.match(line, call.start()), f"{script.name}: unread {line!r}"
+            assert DOWNLOAD_CALL.match(line, call.start()), f"{script.name}: unread call {line!r}"
         for url in URL.findall(line):
             release = RELEASE_URL.fullmatch(url)
             hf_url = url == HF_URL and function == "download_hf"
@@ -338,7 +339,7 @@ def _script_pins(script):
     assert hf_urls <= 1, f"{script.name}: {hf_urls} copies of the download_hf URL"
     repos = {name[: -len("_REPO")]: v for name, v in values.items() if name.endswith("_REPO")}
     revisions = {name[: -len("_REV")]: v for name, v in values.items() if name.endswith("_REV")}
-    assert repos.keys() == revisions.keys(), script.name
+    assert repos.keys() == revisions.keys(), f"{script.name}: a _REPO without its _REV, or the reverse"
     hub = "https://huggingface.co"
     pins = {(f"{hub}/{repo}", f"`{revisions[name]}`") for name, repo in repos.items()}
     for release in releases:
@@ -382,7 +383,7 @@ def _scripts():
     """Return the Colab scripts; a file in that folder without ``.sh`` fails."""
     paths = sorted(COLAB.iterdir())
     names = [path.name for path in paths]
-    assert all(path.is_file() and path.suffix == ".sh" for path in paths), names
+    assert all(path.is_file() and path.suffix == ".sh" for path in paths), f"not a script: {names}"
     return paths
 
 
@@ -390,7 +391,7 @@ def _workflows():
     """Return the workflow files; a file in that folder without ``.yml`` or ``.yaml`` fails."""
     paths = sorted(WORKFLOWS.iterdir())
     names = [path.name for path in paths]
-    assert all(path.is_file() and path.suffix in (".yml", ".yaml") for path in paths), names
+    assert all(path.is_file() and path.suffix in (".yml", ".yaml") for path in paths), f"not a workflow: {names}"
     return paths
 
 
@@ -476,27 +477,32 @@ def test_gpl_rows_serve_the_measurement_only():
 
 def test_the_manifest_is_well_formed():
     data = _json(MANIFEST)
-    assert set(data) == {"records", "rule", "distributions"}
-    assert isinstance(data["records"], dict) and set(data["records"]) == set(RECORDS)
-    assert all(isinstance(text, str) for text in (data["rule"], *data["records"].values()))
+    assert set(data) == {"records", "rule", "distributions"}, "top keys"
+    records = data["records"]
+    assert isinstance(records, dict) and set(records) == set(RECORDS), "records"
+    assert all(isinstance(text, str) for text in (data["rule"], *records.values())), "texts"
     entries = data["distributions"]
-    assert isinstance(entries, list)
-    assert all(isinstance(entry, dict) and set(entry) == FIELDS for entry in entries), entries
-    assert entries == sorted(entries, key=lambda entry: (entry["name"], entry["record"]))
-    assert len({(entry["name"], entry["record"]) for entry in entries}) == len(entries)
+    assert isinstance(entries, list), "distributions"
+    assert all(isinstance(entry, dict) and set(entry) == FIELDS for entry in entries), "fields"
+    order = sorted(entries, key=lambda entry: (entry["name"], entry["record"]))
+    assert entries == order, "not sorted"
+    assert len({(entry["name"], entry["record"]) for entry in entries}) == len(entries), "twice"
     for entry in entries:
-        assert all(isinstance(entry[field], str) for field in ("name", "version", "record")), entry
-        assert entry["name"] == _distribution(entry["name"]), entry
-        assert re.fullmatch(r"\d+(?:\.\d+)+", entry["version"]), entry
-        assert entry["record"] in RECORDS, entry
-        assert entry["declared"] is None or isinstance(entry["declared"], str), entry
+        strings = all(isinstance(entry[field], str) for field in ("name", "version", "record"))
+        assert strings, f"not strings: {entry}"
+        assert entry["name"] == _distribution(entry["name"]), f"not PEP 503: {entry}"
+        assert re.fullmatch(r"\d+(?:\.\d+)+", entry["version"]), f"version: {entry}"
+        assert entry["record"] in RECORDS, f"record: {entry}"
+        declared = entry["declared"]
+        assert declared is None or isinstance(declared, str), f"declared: {entry}"
         if entry["record"] == "local-dev":
-            assert entry["wheel"] is None, entry
+            assert entry["wheel"] is None, f"a local-dev wheel: {entry}"
         else:
-            assert isinstance(entry["wheel"], str), entry
+            assert isinstance(entry["wheel"], str), f"no wheel: {entry}"
             wheel = WHEEL.fullmatch(entry["wheel"])
-            assert wheel, entry
-            assert (_distribution(wheel[1]), wheel[2]) == (entry["name"], entry["version"]), entry
+            assert wheel, f"wheel name: {entry}"
+            named = (_distribution(wheel[1]), wheel[2])
+            assert named == (entry["name"], entry["version"]), f"another wheel: {entry}"
 
 
 def test_the_manifest_holds_every_recorded_requirement():
@@ -542,7 +548,7 @@ def test_every_run_record_package_is_in_the_manifest():
         if path == MANIFEST:
             continue
         data = _json(path)
-        assert isinstance(data, dict) and isinstance(data.get("run"), dict), path.name
+        assert isinstance(data, dict) and isinstance(data.get("run"), dict), f"{path.name}: no run"
         records = [data["run"]]
         if data.get("score_run") is not None:
             records.append(data["score_run"])
