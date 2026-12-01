@@ -278,9 +278,12 @@ def _requirements():
     A top-level table other than ``[build-system]``, ``[project]`` and ``[tool]``
     (``[dependency-groups]``, say), a requirement list that is not a list of
     strings, a requirement with an ``@``, such as ``name @ <url>``,
+    a ``setup.py`` or ``setup.cfg`` beside it, whose ``setup_requires`` the
+    build backend adds to the build requirements,
     and an install that ``_check_installs`` does not read fail.
     """
     _check_installs()
+    assert not [name for name in ("setup.py", "setup.cfg") if (ROOT / name).exists()]
     data = tomllib.loads(PYPROJECT.read_text(encoding="utf-8"))
     assert set(data) <= {"build-system", "project", "tool"}, sorted(data)
     groups = [(None, data["build-system"]["requires"]), (None, data["project"]["dependencies"])]
