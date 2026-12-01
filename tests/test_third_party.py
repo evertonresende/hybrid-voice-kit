@@ -116,12 +116,14 @@ USES_STEP = re.compile(
 )
 ACTION = re.compile(r"([\w.-]+/[\w.-]+)@([\w.-]+)")
 WHEEL = re.compile(
-    r"([A-Za-z0-9_.]+)-([A-Za-z0-9_.!+]+)(?:-\d[A-Za-z0-9_]*)?(?:-[A-Za-z0-9_.]+){3}\.whl"
+    r"([A-Za-z0-9_.]+)-([A-Za-z0-9_.!+]+)(?:-\d[A-Za-z0-9_]*)?"
+    r"(?:-[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)*){3}\.whl"
 )
 """A wheel file name: distribution, version, optional build tag, then the three tags.
 
 Every part is made of the characters the wheel spec allows, so a path separator,
-a space or any other character fails.
+a space or any other character fails, and each tag is one or more non-empty
+components joined by dots, so an empty component fails.
 """
 
 
