@@ -384,10 +384,13 @@ def _pinned_downloads():
 def _downloaded_files():
     """Return the files of every Colab script, as ``_script_pins`` gives them.
 
-    A file name of a ``download_hf`` path, such as ``$name``, is read at the
-    folder that the path writes. In ``m2_bench.sh`` those names are the files of
-    the registries (``test_m2_bench_setup_downloads_exactly_the_files_the_loaders_check``),
-    so a file of the registries with a ``/`` fails.
+    A file name of a ``download_hf`` path is read at the folder that the path
+    writes. The ``$name`` of both scripts takes files of ``stt.BACKEND_FILES``
+    or ``tts.ASR_FILES``, and the ``$voice.$suffix`` of ``m2_bench.sh`` Piper files
+    of ``tts.BACKEND_FILES``
+    (``test_m2_bench_setup_downloads_exactly_the_files_the_loaders_check`` and
+    ``test_m4_run_lists_the_files_the_stt_loaders_check``), so a file of those
+    registries with a ``/`` fails.
     """
     registry = [*stt.BACKEND_FILES.values(), *tts.BACKEND_FILES.values(), tts.ASR_FILES]
     folders = sorted(name for names in registry for name in names if "/" in name)

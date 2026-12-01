@@ -1018,6 +1018,19 @@ def test_m4_run_accepts_only_the_registered_voices():
     assert sorted(ids[1].replace('"', "").split()) == sorted(bench_tts.VOICES)
 
 
+def test_m4_run_lists_the_files_the_stt_loaders_check():
+    """``download_stt`` downloads, for each id, the files of its ``STT_FILES_*`` line.
+
+    The reader of ``tests/test_third_party.py`` takes a file name of a path at
+    the folder that the path writes, and checks the names of ``stt.BACKEND_FILES``.
+    """
+    lists = re.findall(r'^STT_FILES_(\w+)="([^"]*)"$', _text(M4_SCRIPT), re.MULTILINE)
+    assert {name: files.split() for name, files in lists} == {
+        backend_id.replace("-", "_"): list(files)
+        for backend_id, files in bench_stt.BACKEND_FILES.items()
+    }
+
+
 def test_m4_run_stops_on_error_and_never_clones_or_commits():
     text = _text(M4_SCRIPT)
     assert "set -euo pipefail" in text
