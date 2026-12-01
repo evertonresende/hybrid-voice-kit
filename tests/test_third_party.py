@@ -256,8 +256,9 @@ def _check_installs():
     ``pip install --upgrade pip`` or ``pip uninstall -y <names>``, with an
     optional ``python -m`` before it; in a workflow, that line must also be
     inside a ``run: |`` block. Any other install brings a distribution that
-    ``pyproject.toml`` does not name, and a command split over two lines, by a
-    ``\\`` or by YAML, is not one of these forms.
+    ``pyproject.toml`` does not name. A ``pip`` line continued by a ``\\`` is
+    not one of these forms, and a line that YAML folds into the next one is not
+    inside a ``run: |`` block.
     """
     for path in [*_scripts(), *_workflows()]:
         lines = path.read_text(encoding="utf-8").splitlines()
