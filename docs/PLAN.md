@@ -4042,36 +4042,15 @@ The explanation of the fourth stays in R11-1, row 1. These four findings go into
 
 ## T25. Leak sweep
 
-- **Status:** implementation done on 2026-12-01 (UTC) on the local machine (Linux x86_64, 8 CPUs, Python 3.12.3), on top of `513a226`; **acceptance pending**, because the Reviewer's pass over this record has not happened yet (B6). The rule applied is the one of R3-2 of T24, and the exceptions are the four the task gives: the `Author` header of the commits, the public FLEURS text inside `benchmarks/results/*.json`, the `.commandcode/` folder, and the synthetic placeholders of the tests (`*.invalid`, `usuario-sintetico`, `senha-sintetica`, `phone-bench`). No secret was found, so there is no BLOQUEIO.
+- **Status:** round 3 done on 2026-12-01 (UTC) on the local machine (Linux x86_64, 8 CPUs, Python 3.12.3), on top of `5b53197` ("Round 3 of T25"); **acceptance pending**, because the Reviewer's re-check of round 3 has not happened yet (B6). Rounds 1 and 2 ran on the same day, on top of `513a226`. The rule applied is the one of R3-2 of T24, and the exceptions are the four the task gives: the `Author` header of the commits, the public FLEURS text inside `benchmarks/results/*.json`, the `.commandcode/` folder, and the synthetic placeholders of the tests (`*.invalid`, `usuario-sintetico`, `senha-sintetica`, `phone-bench`). No secret was found, so there is no BLOQUEIO.
   - **The commands.** In the tree, over `git ls-files`, one `git grep -E` pattern per category: the RFC 5322 e-mail form; a machine path, that is a POSIX home, a macOS home, a Windows profile and a `/tmp/` session folder; a secret, that is the four token prefixes the task lists, a private-key header, and the bearer and query-token forms each with a value; and the tracked audio extensions (`.wav`, `.flac`, `.mp3`, `.ogg`). For accounts, `git grep -ohE 'https?://[^ )`"'"'"'<>]+'`, then the owner of each `github.com/` and `huggingface.co/` URL, checked one by one against a row of `THIRD_PARTY.md`. For names, two sweeps of capitalized words, `git grep -ohE '\b[A-Z][a-zA-Z0-9]+(-style)?\b'`, once over the whole tree and once with `:!benchmarks/results/*.json` and `:!eval/*.jsonl`, read against N1–N7 and the rows. In the history, over `main` only (the `refs/t3/orchestration-v2/checkpoints/*` refs are local orchestration refs, not reachable from `main`, and stay out): `git log -p --format='@@COMMIT %H' main`, then the added lines (`^\+`) filtered for the same e-mail, secret and path patterns; `git log main --format='%h|%s' --grep=<term> -i` and a full `%B` read for the commit messages; `git log main --oneline -S<term>` to find the commits that introduced or removed each hit; `git log --all --diff-filter=A --name-only --format='' main` filtered for the audio extensions; and `git log main -p | grep -oE 'github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+'` for account and repository names. Each term below is given by the first 8 hex digits of its sha256, not written, by the task's output rule.
   - **The tree, by category, at `513a226`.** E-mails: 0 real, the six matches are the synthetic `.invalid` placeholders. Machine paths: 0 real; the four matches are the Android runtime path of `docs/PHONE_PROTOCOL.md` and its plan note, and one `/tmp/socket` fixture, none of them a home directory or a Windows profile. Secrets: 0; the one `Authorization: Bearer <key>` match is the placeholder in the T19 Files list, with the key named by its environment variable and no value. Audio: `git ls-files` holds no `.wav`, `.flac`, `.mp3` or `.ogg`. Personal accounts and other URL owners: every `github.com/` and `huggingface.co/` owner checked is either a publisher that has a row in `THIRD_PARTY.md` (the model, voice, dataset, runtime, distribution and CI-action publishers of that file) or a synthetic name of the tests (`o`, `example-org`, `k`, `files.example.org`); no owner outside those two sets was found. Person, company, product and idea names: two classes, both fixed in the tree, below. Outside the FLEURS JSONs nothing else matched; inside them, the capitalized words are country, city, hurricane and public-figure names that the Portuguese FLEURS texts carry, and they stay byte for byte by the exception.
   - **Fixed in the tree, class 1: the API vendor in "…-compatible" (`7d3194f7`).** At `513a226`: `src/hybrid_voice_kit/pipeline/llm.py:1` and `:5`, `src/hybrid_voice_kit/pipeline/__main__.py:104` (the `--server-url` help), `tests/fake_llm.py:1` and `tests/test_llm.py:1`; and in `docs/PLAN.md`, lines 19 (B4), 103 (the diagram), 236 (the task table), 1511 (the T19 heading) and 1514 (the T19 goal). Fixed in `288c2f9` (the four code files) and `8db8ac4` (the five plan lines). Now they say "chat-completions" and "the chat completions format", as the README already said after R3-2. No test reads those strings; the whole suite stays at 1044 passed. The vendor still appears where a row allows it: the upstream Whisper row of `THIRD_PARTY.md`, the `ASR_REPO` pin of `colab/m2_bench.sh` and the plan lines that cite that repository for the reference ASR.
   - **Fixed in the tree, class 2: the decision-model idea (`9e66a118`).** At `513a226`: `src/hybrid_voice_kit/decision/train.py:3` (the docstring) and `docs/PLAN.md:17` (B3) and `:1311` (the T18 Goal). Fixed in `288c2f9` (the code) and `8db8ac4` (the two plan lines). Now the code says "a frozen-backbone decision head" and the plan "a frozen-backbone decision model". The tree holds no other occurrence.
-  - **The history, by category.** Everything below is in commits already pushed to `origin/main`, except `3846b42`, which is the pre-rewrite root and is described in the T28 note. The `Author` header of all of them is the noreply identity AGENTS.md keeps, and is not a finding. Each historical site gives the commit on `main` and, where the rewrite renamed it, its pre-rewrite equivalent; the two hold the same tree at the same lines. A term is given only by the first 8 hex digits of its sha256, never written, by the task's output rule.
-    - **The API vendor (`7d3194f7`) and a second vendor of the same kind (`e853b4e1`), with a hosted product of the first (`10820941`), in the old `README.md`.** In `0605551:README.md:11` and `:75`, and in `3846b42:README.md` at the same lines; in `3d6d0f9:README.md` that content sits at `:15`, and the same vendor name is also in the vendor's own row link at `0605551:README.md:97` and `3d6d0f9:README.md:170`. The line 11 sentence names the two vendors of hosted real-time voice APIs as the problem the kit answers; line 75 names the first vendor's hosted text model as the server brain. `55bd30a:README.md:15` still holds the first vendor and the second one, after the rest of the section was rewritten. The tree lost all of it in T24 round 2 (R3-2, R3-4), and the only places R3-2 allows the vendor name now are the upstream Whisper row of `THIRD_PARTY.md`, the `ASR_REPO` pin of `colab/m2_bench.sh` and the plan lines that cite that repository. Recommendation: **leave it**. It is a public technical vendor name on a private repository, the same class as the tree sites that this round fixed, and a force-push to purge it would rewrite every later SHA and every Colab run record.
-    - **A brand of voice assistant (`7764735c`), in the old `README.md`.** In `0605551:README.md:13` and `3846b42:README.md:13`, and in `3d6d0f9:README.md:17`: the sentence that gives the cheaper pattern as what that brand's assistants do. Cut with the rest of the section in T24 round 2. Recommendation: **leave it**, for the same reason: a public product name, no person and no client, and the tree is clean since `55bd30a`.
-    - **A server framework (`6aee0e67`), in the old "What makes it different" table of the `README.md`.** In `0605551:README.md:66` and `3846b42:README.md:66`; in `3d6d0f9:README.md` the table moved and the line is not in the round-2 edit list, so the term is not there. It named the framework the server side would use, next to the vendor's compatible API. The tree lost it in T24 round 2. Recommendation: **leave it**: a public framework name, no person, and the tree is clean.
-    - **A brand of single-board computer (`d74d4887`), in the old "Mobile first" bullet.** In `0605551:README.md:50` and `3846b42:README.md:50`, and in `3d6d0f9:README.md:54`: the bullet that says most open voice stacks run on a server, a desktop or that board, against this kit's phone target. `55bd30a:README.md:54` still holds it. Cut in T24 round 2, where the bullet became generic. Recommendation: **leave it**: a public hardware brand, no person, and the tree is clean.
-    - **The name of the idea (`eeccefa4`), in the old `README.md` and in two commit bodies.** In `0605551:README.md:46` and `3846b42:README.md:46`, and in `3d6d0f9:README.md:50`; `55bd30a:README.md:50` still holds it. It is also in the body of `0605551` and of `3846b42`, at line 5, as the "…-style decision model". The tree lost the README sites in T24 round 2 (R3-D4 cut the Prior-art paragraph and the pointer), and the docstring and the two plan lines in `8db8ac4` and `7dc6365` earlier in this task. Recommendation: **leave the two commit bodies**; they are on the pushed history, the word names no person, and rewriting a pushed message is the force-push the other items already decline. The tree sites are fixed.
-    - **A speech-to-speech project of an organization (`0316d96c`), a hosted agent service (`ae1d9037`), a hosted agent platform (`25bf6a1d`), a research group and its institution (`fce41cf0` and `e2e4466a`), and a commercial escalation mode (`4236d626`), in the old "Prior art" section (`795076e2` is a second product of the hosted platform).** In `0605551:README.md:95`–`:100` and `3846b42:README.md` at the same lines; in `3d6d0f9:README.md` that block sits at `:168`–`:173`. Lines 95–97 are the server-side open voice pipelines: the hosted speech project, the hosted agent service, and the agent platform whose product link names `795076e2`. Lines 99–100 are the hybrid local/cloud pair: the research group with its institution, and the commercial escalation mode of the hosted agent platform. Cut whole by `55bd30a` (T24 round 2, R3-D4), so `3d6d0f9` is the last pushed commit that holds them. Recommendation: **leave them**: public project and vendor pages, no person and no client, and the tree is clean since `55bd30a`.
-    - **The idea, its own product page, and four third-party implementations of it, three under personal accounts (`9e66a118`, `9d3508a8`, `40309695`, `67e5a302`, `32bd894b`, `2ff9738f`, and the account sites `84b1c88b`, `77e078ec`, `75c97a53`), in the same "Prior art" section.** In `0605551:README.md:101`–`:103` and `3846b42:README.md` at the same lines; in `3d6d0f9:README.md:174`–`:176`. The three account sites are the three implementations under personal accounts; `9d3508a8` is the product page of the idea, and `67e5a302`, `40309695`, `32bd894b` and `2ff9738f` are the organization and project names of the implementations. Cut with the section by `55bd30a`. Recommendation: **leave them**: public repositories, no client, and the tree is clean.
-    - **A mobile runtime wrapper under a personal account (`2a5d9baa`) and the framework it wraps (`29f0134a`), in the same section.** In `0605551:README.md:104` and `3846b42:README.md:104`; in `3d6d0f9:README.md:177`. The framework name is also in the mobile-runtime row of the old table, at `0605551:README.md:65`; `3d6d0f9` had already rewritten that table, so the row is gone there. Cut with the section by `55bd30a`. Recommendation: **leave them**: a public repository under a public account, no client, and the tree is clean.
-    - **A personal account and the external M1 repository (`96def1ad` and `88914d09`), in the old `README.md`.** In `0605551:README.md` at lines 18 and 60, and in `3d6d0f9:README.md` at lines 22 and 82: the owner's personal account, in the link to the M1 repository and in the sentence that describes it, with the same account in the milestone table. `b642ed9` removed it from the tree (T24 round 2, finding 1), so `3d6d0f9` is the last pushed commit that holds it. Recommendation: **leave it**, because the account is the owner's own and the repository is his, and the repo is private; a force-push to purge it would rewrite every later SHA and every Colab run record, for a name the owner publishes himself.
-    - **A person and a product in the pre-rewrite footer of `3846b42`, in its commit message.** `0605551` and `3846b42` carry the same body, and only `3846b42` carries a footer: line 9 names a person (`8319626b`, with the owner's account URL) and a coding assistant product (`a625159d`). The footer is part of the commit message, so a purge of the tree does not remove it. Recommendation: **leave it**: the person is the owner himself, under his own account, and the product is a public tool; the same force-push argument applies, and the commit is not reachable from `main`.
-    - **A package name with no row (`123250de`), in `docs/PLAN.md`.** In `63cd20c:docs/PLAN.md`, the review's reproduction package, used in the Install-step runs of round 9. `a449fdd` replaced it with the generic "the review's own package" (T24 round 10), so `63cd20c` is the last pushed commit that holds it, and the tree is clean. Recommendation: **leave it**. It is a public PyPI distribution name, not a person, and the tree no longer names it.
-    - **A REPL tool and its five dependencies with no row (`0e17be51`), in `docs/PLAN.md`.** In `cd92a5c:docs/PLAN.md`, the six names of the Tool and ToolGone runs of round 9 (`0e17be51` and five dependency names). `a449fdd` replaced them with `<tool>` and "five dependencies" (T24 round 10), so `cd92a5c` is the last pushed commit that holds them, and the tree is clean. Recommendation: **leave it**, for the same reason as the previous item: public distribution names, no person, and gone from the tree.
-    - **The vendor in the plan and in the code, in the four commits of classes 1 and 2 (`7d3194f7`, `9e66a118`).** The vendor and the idea reached the tree through more than the two plan lines and the two docstrings that the class 1 and class 2 items above list, and the pushed history holds the origin of each, with a pre-rewrite equivalent where the rewrite renamed the commit:
-      - `7f8aa0c` / `06cc648`, `docs/PLAN.md:582`, the open item that describes the text client as "…-compatible";
-      - `8b510db` / `98788e5`, `src/hybrid_voice_kit/decision/train.py:3`, the docstring of the training code;
-      - `733f14a` / `4ce94d1`, the docstrings of `src/hybrid_voice_kit/pipeline/llm.py` and of `tests/fake_llm.py` and `tests/test_llm.py`, and the subject of the commit itself;
-      - `77c05b3` / `8162aae`, the `--server-url` help of `src/hybrid_voice_kit/pipeline/__main__.py`.
-      The history section of this record used to attribute the vendor to the subject of `733f14a` alone, which was the omission this item fixes. The tree sites were fixed in `8db8ac4` and `7dc6365`; the pushed commits are not rewritten. Recommendation: **leave them**, for the reason the subject item below gives.
-    - **An URL owner that became a row, `e3ef8808`, in `THIRD_PARTY.md`.** In `72cbb49` and `1f01fe2`, the ONNX Runtime Source link named this owner; the T24 audit moved the link to the PyPI page (the GitHub repository returned HTTP 404), so the tree no longer has it. Not a leak: the distribution has a row throughout, and the owner is a dependency publisher. Recorded only because it is a name that left the tree.
-    - **The vendor name in a commit subject, `7d3194f7`.** `733f14a` reads `feat(pipeline): add the …-compatible text client and its fake server`, in the subject line. It is the term of class 1, in a commit message, on the pushed history. Recommendation: **leave it**; it is the same public technical word as the tree sites above, names no person or client, and rewriting a pushed subject is the force-push the previous items already decline.
-    - **A local root only, `3846b42`.** The pre-rewrite root, not reachable from `main` but still served by GitHub by its SHA (T28 step 9). Its tree equals the tree of `0605551`, so it holds both the personal account and the old Prior art section, at the line numbers of `0605551`. Recommendation: **leave it** with the rest of the pre-rewrite objects; purging it is the GitHub Support request the owner declined (`sem suporte GitHub`, 2026-11-28).
+  - **The history.** Round 3 replaced the item list of rounds 1 and 2 with the boundary of R3-3 of "Round 3 of T25": the occurrences inside the boundary (accounts, trailers, and any e-mail, machine path, secret or name of the owner's company or client) are listed there one by one, and the public names outside it are summarized by class, with counts. All of them are in commits already pushed to `origin/main` or in the pre-rewrite chain of `55f873b`, which GitHub still serves by SHA. The `Author` header of all of them is the noreply identity AGENTS.md keeps, and is not a finding. Recommendation for every item and class: **leave the history as it is**, for the reasons R3-3 gives.
   - **The T28 SHAs that still resolve.** Read again by this sweep on 2026-12-01 with `gh api "repos/{owner}/{repo}/commits/<sha>" -q .sha`, read only: `55f873b308def4f2f124ea1ab65e572752885831` (the old tip, `$LEASE`) and `3846b420b202c257d02a90f6fed6fc61f7124432` (the old root, `$ROOT`) both answered with their own SHA, so GitHub still serves the pre-rewrite history by SHA. The tree of the old root holds the account and Prior art items above, so a purge would remove those commits from GitHub too; it stays an owner item, and the owner's `sem suporte GitHub` of 2026-11-28 means no ticket is opened for now.
   - **Checks.** Tree at `513a226` before the change and at each new commit: `.venv/bin/python -m pytest -q` gave 1044 passed, `.venv/bin/ruff check .` was clean, and `bash -n colab/m4_run.sh` gave 0. `tests/test_third_party.py` and `tests/test_third_party_refusals.py` are unchanged by the sweep. `tests/test_llm.py` did change, in `288c2f9`: its module docstring went from the vendor's "…-compatible" wording to "chat-completions". Its assertions are untouched, and no test reads that string. The other docstring edits change no assertion either.
-  - **`not run`:** the Reviewer's own pass over this record (B6 stays open until it), and the GitHub Support purge.
+  - **`not run`:** the Reviewer's own pass over this record (B6 stays open until it), the GitHub Support purge, and, by the review, the search for the owner's company and client names of R3-3 of "Round 3 of T25".
   - **Round 2, the reviewer's findings.** The review of round 1 returned four blocking findings and one note, all applied here. The name rule became a single mechanical sweep over `docs/PLAN.md`, `src/`, `tests/`, `colab/`, `.github/` and the other docs, instead of a fix of the cited lines alone (findings 1 and 2); the history inventory gained the sites and pre-rewrite equivalents the review listed (finding 3); the three local commit messages were rewritten in English before the first push (finding 4); and the Status and its counts were corrected, including the one docstring edit of `tests/test_llm.py` (note 5). Each item is recorded below, with its evidence.
     - **The sweep of round 2.** One command over `git ls-files`, on `docs/PLAN.md` plus `src/`, `tests/`, `colab/`, `.github/`, `docs/BENCHMARKS.md`, `docs/DECISION_MODEL.md`, `docs/PHONE_PROTOCOL.md`, `README.md` and `pyproject.toml`, minus `benchmarks/results/`, `eval/` and `artifacts/`. Its candidate set is every capitalized word and every backticked distribution-shaped token; its allowlist is built from `THIRD_PARTY.md` itself (every row key, every backticked span of a row, every URL path segment and host, every bolded name) plus the N1–N7 classes of R3-2 (the project's own identifiers, the backend ids, the measure dataset, the installed distributions of a README command, the run machine, the licence names, and the generic technical vocabulary), the platforms and source hosts the docs may name, and the task, round and section ids of this plan. Each candidate falls into one of four classes:
       - **A, a source with a row in `THIRD_PARTY.md`:** allowed by R3-2, unchanged.
@@ -4082,7 +4061,7 @@ The explanation of the fourth stays in R11-1, row 1. These four findings go into
     - **What the sweep changed, by file:line at `8b0c7c0`.** `docs/PLAN.md:418` (T01 acceptance): the four names become "PyTorch, ONNX Runtime, a training library or a model library", keeping the two with a row. `docs/PLAN.md:1371` (T19): the notebook API becomes "the runtime's content API". `docs/PLAN.md:1556` and `:1603` (T21 and T23): the four ONNX-path dependencies become "a scientific-computing library, a machine-learning helper library, a progress-bar library, an HTTP client library". `docs/PLAN.md:1689` (T23a Status): the two tokenizer names and the keyring class become "the names of two tokenizer libraries" and "a keyring storage backend class". `docs/PLAN.md:1878` (O1): the two image packages become "the build-wheel package and an imaging helper". `docs/PLAN.md:4098` (F-01): the ten guarded imports and the video decode helper become their roles. `THIRD_PARTY.md` gains the *Packages the code and the setup must name* section, with the eight rows.
     - **How the two no-row names of findings 1 and 2 were resolved.** The first is described as a training library (its own line said it was in no dependency); the second as the runtime's content API (the line described an upload endpoint of the runtime). Both were written from the plan text itself; neither needed a new source, so neither adds a `THIRD_PARTY.md` row.
     - **The exception the review allowed for the three uninstall names.** The commands and their tests are unchanged: `colab/m2_bench.sh:81`, `colab/m3_train.sh:56` and `colab/m4_run.sh:178` still read `pip uninstall -y` with the three names, and `tests/test_colab_scripts.py` still pins that list. The three now have rows in the new section, and `tests/test_third_party.py` and `tests/test_third_party_refusals.py` stay green (177 passed) because no test reads that section as a distribution section.
-    - **The history inventory, completed.** The history block above now lists every site the review gave, each with the commit on `main`, its pre-rewrite equivalent and the line, and the terms by hash only. The two commit messages that carry a term in their body or footer are listed with the line of the body. The four commits of the plan and the code (`7f8aa0c`/`06cc648`, `8b510db`/`98788e5`, `733f14a`/`4ce94d1`, `77c05b3`/`8162aae`) are listed as the origin of the tree sites that the class 1 and class 2 items fix, which the section used to attribute to the single subject of `733f14a`.
+    - **The history inventory, completed.** Round 3 replaced this list with the boundary of R3-3 of "Round 3 of T25". The history block then listed every site the review gave, each with the commit on `main`, its pre-rewrite equivalent and the line, and the terms by hash only. The two commit messages that carry a term in their body or footer are listed with the line of the body. The four commits of the plan and the code (`7f8aa0c`/`06cc648`, `8b510db`/`98788e5`, `733f14a`/`4ce94d1`, `77c05b3`/`8162aae`) are listed as the origin of the tree sites that the class 1 and class 2 items fix, which the section used to attribute to the single subject of `733f14a`.
     - **The three messages.** Rewritten in English with a non-interactive `git rebase -i 513a226`, a `GIT_SEQUENCE_EDITOR` of `sed` turning `pick` into `reword`, and a `GIT_EDITOR` that writes each new message. The three are now `288c2f9` (`fix(code): describe the text server and the decision head generically`), `8db8ac4` (`docs(plan): remove from the plan the names T25 treats as a leak`) and `7dc6365` (`docs(plan): record the T25 leak sweep`). `git diff 42af95d 7dc6365` is empty, `513a226` is still the parent of the first of them, and no commit before `513a226` changed.
   - **The commits of round 1.** `288c2f9` (`fix(code): …`) changes five files: `llm.py` (two docstring lines), `__main__.py` (the `--server-url` help), `fake_llm.py` and `test_llm.py` (one docstring line each) for `7d3194f7`, and `train.py` (the docstring) for `9e66a118`. `8db8ac4` (`docs(plan): remove …`) changes seven lines of `docs/PLAN.md`: five for `7d3194f7` (lines 19, 103, 236, 1511 and 1514) and two for `9e66a118` (lines 17 and 1311). `7dc6365` (`docs(plan): record …`) adds this record. They are the rewritten commits of round 2: `830bc55` became `288c2f9`, `241f6b2` became `8db8ac4`, and `42af95d` became `7dc6365`, and each pair holds the same tree (`git rev-parse <sha>^{tree}`).
   - **The commits of round 2.** Four more, on top of `7dc6365`: `8b0c7c0`, the generalization of the package names, with the two new `THIRD_PARTY.md` sections; `93bd5a8`, the completion of the history inventory and the Status fixes; `311a2cd`, the correction of the class count of this record; and this evidence commit. All seven commits of the task are in English, and none carries a `Co-authored-by` trailer.
@@ -4094,6 +4073,386 @@ The explanation of the fourth stays in R11-1, row 1. These four findings go into
 - **Note:** after T28, GitHub may still serve the old commits by their SHA (T28 step 9). The sweep reports what T28 recorded, and a purge stays an owner item. The owner decided `sem suporte GitHub` on 2026-11-28: no GitHub Support ticket is opened for now to purge them, so the sweep states the SHAs that still resolve and leaves the purge as an open owner item.
 - **Gate:** none
 - **Depends on:** T24, T28, F-05
+
+### Round 3 of T25
+
+Planned and applied on 2026-12-01 (UTC) on the local machine (Linux x86_64, 8 CPUs, Python 3.12.3), on top of `5b53197`. The review of round 2 returned CHANGES on `5b53197`, with four blocking findings and one note. The planner fixed them directly. Each term is given by the first 8 hex digits of the sha256 of the term in lower case, never written, by the task's output rule. Here R3-n names a part of this section; the names rule stays "R3-2 of T24".
+
+#### R3-0. The list of this round
+
+| # | Finding | What changed | Commit |
+|---|---|---|---|
+| 1 | Licence and versions | `THIRD_PARTY.md`, the eight rows of *Packages the code and the setup must name*: each Licence cell names the licence file inside the wheel; the `torchaudio` licence is `BSD-2-Clause`, and the three uninstall rows give `2.11.0+cu130`, `0.29.1+cu130` and `0.10.0` from the second T08b attempt (R3-1) | `87b0a0d` |
+| 2 | Names left in the tree | `docs/PHONE_PROTOCOL.md:94`, `:144`, `:151` and `:280`, and `docs/PLAN.md:5`, `:446`, `:627`, `:1119`, `:1122`, `:4870` and `:4872` at `7bb42b1` (R3-2) | `7bb42b1` |
+| 3 | History inventory | the boundary, the list inside it and the classes outside it (R3-3), and the T28 pair sentence | the commit `docs(plan): add round 3 of T25` |
+| 4 | Attributions | the class 1 and class 2 bullets, the Checks bullet, "The three messages" and "The commits of round 1" of the T25 Status (R3-4) | `2e21ec9` |
+| 5 | FLEURS texts (note) | nothing: the result JSONs stay as they are (R3-5) | — |
+
+#### R3-1. Finding 1: the licence files of the wheels
+
+Read on 2026-12-01 on the local machine. Each wheel was fetched with `curl` from the URL that `https://pypi.org/pypi/<name>/<version>/json` gives (the newest release, `https://pypi.org/pypi/<name>/json`, for the last five rows), and the two `+cu130` builds from the PyTorch wheel index for CUDA 13.0, into a folder outside the repo. Each was read with `zipfile`, never installed or imported.
+
+| Row | Wheel | sha256 | Licence file and what it holds |
+|---|---|---|---|
+| `torchaudio` | `torchaudio-2.11.0-cp313-cp313-manylinux_2_28_x86_64.whl` | `1c1101c1243ef0e4063ec63298977e2d3655c15cf88d9eb0a1bd4fe2db9f47ea` | `torchaudio-2.11.0.dist-info/licenses/LICENSE`, first line `BSD 2-Clause License`, two conditions; the metadata has only the `License :: OSI Approved :: BSD License` classifier |
+| `torchaudio` | `torchaudio-2.11.0+cu130-cp313-cp313-manylinux_2_28_x86_64.whl` | `e9c07cfdab691454092ff12d21dd1407a4bb8ad081d38f222cf6fcf6abcc18c8` | the same `LICENSE` byte for byte (sha256 prefix `93a58861a858cc10` in both) |
+| `torchvision` | `torchvision-0.29.1-cp313-cp313-manylinux_2_28_x86_64.whl` | `c1b7f92604791dd0daa566f6fcc1eea0801753a34430c3ebdf79cfab2d96904c` | `torchvision-0.29.1.dist-info/LICENSE`, first line `BSD 3-Clause License`; the metadata says `License: BSD` |
+| `torchvision` | `torchvision-0.29.1+cu130-cp313-cp313-manylinux_2_28_x86_64.whl` | `47f000acb2449b281d43707c90116a30c7fa002c7f7bbf6976bcc2562dd5787b` | the same `LICENSE` byte for byte (prefix `6502f676851cfe25` in both) |
+| `torchao` | `torchao-0.10.0-cp39-abi3-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl` | `8d984f39246817ac43b46549759af6fa09b3bf70e00f0cff3bd48978777a10e6` | `torchao-0.10.0.dist-info/LICENSE`: a copyright line and the three BSD conditions; no licence in the metadata |
+| `datasets` | `datasets-5.2.0-py3-none-any.whl` | `4be9e2882caaf5db13eadc39e93f3da2a995187b99acebac1595bf6c58dfa927` | `licenses/LICENSE`, the Apache License 2.0; the metadata says `License: Apache 2.0` |
+| `librosa` | `librosa-1.0.1-py3-none-any.whl` | `bc26f947ca08307c5ff116b219560372aa340213d7f3cc2cf1f3f02b4e251147` | `licenses/LICENSE.md`, the ISC License; the metadata says `License: ISC` |
+| `pandas` | `pandas-3.1.2-cp313-cp313-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl` | `8b019b0f4875226840cd5ccaed037214f3498f11a28429b62e0d484686ca194f` | `licenses/LICENSE`, first line `BSD 3-Clause License`, next to `licenses/LICENSES/*` of the bundled code; `License-Expression: BSD-3-Clause` |
+| `pyarrow` | `pyarrow-26.0.1-cp313-cp313-manylinux_2_28_x86_64.whl` | `f71221bbc7707e3fad920d0478db9350791d4714ec445299ee0d56559fbc156c` | `licenses/LICENSE.txt`, the Apache License 2.0 followed by the licences of the bundled code, and `licenses/NOTICE.txt`; `License-Expression: Apache-2.0` |
+| `soundfile` | `soundfile-0.14.0-py2.py3-none-any.whl` | `8ba81ae3a89fd5ab3bef8a8eb481fbbe794e806309675a89b4df48b8d31908a8` | `soundfile-0.14.0.dist-info/LICENSE`: a copyright line and the three BSD conditions; the metadata says `License: BSD 3-Clause License` |
+
+The versions of the three uninstall rows come from the T08b Status, the second attempt (2026-11-29): `setup` "uninstalled `torchaudio 2.11.0+cu130`, `torchvision 0.29.1+cu130` and `torchao 0.10.0`". The first attempt (2026-11-28) printed the three uninstall lines but its record gives no version, so the old "first T08b attempt" was wrong. The `+cu130` builds come from the PyTorch wheel index, not from the PyPI page the Source link names; the PyPI wheel and the `+cu130` build carry the same `LICENSE`. The newest releases of the last five rows were checked again on the same day and are still `5.2.0`, `1.0.1`, `3.1.2`, `26.0.1` and `0.14.0`.
+
+#### R3-2. Finding 2: the tree sweep, by one fixed command
+
+**The command.** From the repo root, with `git status --porcelain` empty, write `<scratch>/t25-sweep.py` (below) and run:
+
+```bash
+python3 -I <scratch>/t25-sweep.py HEAD; echo "exit $?"
+```
+
+It needs `aspell` with the `en_US` and `en_GB` lists (here aspell 0.60.8.1 and aspell-en 2020.12.07-0-1, the distribution packages of the local machine). It reads every path of `git ls-tree -r <rev>` with `git show`, so every tracked file, `docs/PHONE_PROTOCOL.md` included, and skips only a file with a NUL byte (one: `artifacts/decision_v0/head.npz`). In `benchmarks/results/*.json` it drops the `reference`, `hypothesis` and `floor_hypothesis` fields of each utterance, the public FLEURS text of the task's exception, and reads the rest. It prints a count per class, then one `OUT <kind> <hash> <term> <sites>` line per term that no class takes, and exits 1 if there is one.
+
+**What it reads (the kinds).**
+
+- `cap`: every token `[A-Za-z_][A-Za-z0-9_]*` with a capital letter, in every file.
+- `low`: every lowercase word that stands alone in prose, in every file except `AGENTS.md` (the rules file, in Portuguese), `LICENSE` (the verbatim Apache text) and the JSON and JSONL data files.
+- `code`: every one-word code span in backticks.
+- `host`: every domain-shaped token with a common top-level domain.
+- `owner`: the first path segment after `github.com/`, `huggingface.co/` (or `huggingface.co/datasets/`) and `githubusercontent.com/`.
+- `email`, `path`, `secret`: the three patterns of `PATTERNS`. A machine path is a POSIX or macOS home, a Windows profile, or a home folder turned into a slug.
+
+**How it classifies a term (first match wins).**
+
+1. A listed class: a fixed word list inside the script. Each word is in one list, and the list says why the word is allowed by R3-2 of T24:
+   - `pt`: Portuguese words: the owner's quoted words, the synthetic utterances and the test texts. They are text of the project (N1), not names.
+   - `en`: English and technical words that the two aspell lists lack: jargon, abbreviations, units, formats, language names, and terms named after a person (N7).
+   - `frag`: pieces of command flags, regular expressions, escapes and format strings that the tokenizer splits off.
+   - `tool`: shell words and system commands that a script or a run record quotes (AGENTS.md: a number goes with its command).
+   - `own`: this project's own labels: the run and mutation ids of the T24 rounds, output labels, and the misspelled backend id of a T24 test case (N1).
+   - `py`: Python, its standard library, and the operating-system names it reads.
+   - `api`: identifiers of a source with a row, and of the platforms its row targets: the sherpa-onnx, ONNX Runtime, faster-whisper, transformers and Hugging Face Hub names, and the Android and iOS names of the phone protocol.
+   - `host`: the source hosts and the run machine that R3-2 of T24 allows (GitHub, Hugging Face, Colab, Tesla, Xeon), and the `api` path segment of a Hugging Face URL.
+   - `licence`: words and the URL of the verbatim licence texts (N6).
+   - `part`: parts and upstream sources that a row or its licence note names: the codec libraries the PyAV row names and their source hosts, and the CC BY audio that the Kokoro training-data note names.
+   - `stub`: values of the tests and the plan that look like an address or a host and are not one (a pinned requirement, a fake URL credential, a fake key, two code attributes).
+2. `synthetic`: the synthetic placeholders of the task's exception (`*.invalid`, `example-…`, the `…-sintetico` family).
+3. `row`: a capitalized token written exactly as in a table row of `THIRD_PARTY.md`; a token whose PEP 503 form equals the first cell or a backticked span of a row; an owner or a host of a row's link.
+4. `ident`: a Python name of a tracked `.py` file or of a `python` block of a tracked Markdown file, a key of a tracked JSON file, a token with `_`, a hex string of 7 to 64 digits, or a short id of letters and digits (`T25`, `R3`, `cu130`).
+5. `word`: every letter run of it is in the `en_US` or the `en_GB` aspell list.
+
+The `email`, `path` and `secret` kinds pass only by steps 1 and 2.
+
+**Known limits.** The command does not see:
+
+- a name that is also an English word in an aspell list (some round-2 package names are of that kind) or a word of a listed class, in any case (`realtime` is in `en` for its generic sense, so the vendor product in "…-style" passed and was found while the `en` list was read);
+- a name inside a Python name, a JSON key or an identifier with `_`;
+- the lowercase words of `AGENTS.md`, `LICENSE` and the JSON and JSONL files (their capitals, hosts, owners and patterns are read);
+- a file name or any other dotted token in backticks, so the release file name at `docs/PHONE_PROTOCOL.md:143` is not read; it holds `29d3f02c` as a part, and stays because it is the exact artifact of the sherpa-onnx release that §3.1 runs, as the review asked;
+- the sense of a row word: a capital written as in a row passes everywhere.
+
+**Regression.** The same script, run on the old commits, prints each term the reviews cited:
+
+| Commit | `OUT` lines | Cited terms among them |
+|---|---|---|
+| `513a226` | 31 | `7d3194f7`, `9e66a118`, `cebea885`, `9916a5fb`, `b9178063`, `197b0ff1`, `29d3f02c`, `11d05719`, `782946aa` |
+| `7dc6365` | 29 | `cebea885`, `9916a5fb`, `b9178063`, `197b0ff1`, `29d3f02c`, `11d05719`, `782946aa` |
+| `5b53197` | 6 | `29d3f02c`, `11d05719`, `782946aa`, and `5590facf`, `61b6a805`, `0075870f`, which no review cited |
+| `7bb42b1` | 0 | — |
+
+**What `7bb42b1` changed.** Every `OUT` line of `5b53197` was read in its line, and each term is a product, tool or domain with no row:
+
+- `docs/PHONE_PROTOCOL.md:144`, `:151` and `:280`, and `docs/PLAN.md:1119` and `:1122`: a terminal app (`29d3f02c`) becomes "an Android terminal app" once and "the release's prebuilt tarball" four times. The release file name at `docs/PHONE_PROTOCOL.md:143` stays.
+- `docs/PLAN.md:4870`: a Markdown renderer package (`11d05719`) and its function identifier become "a GitHub-flavored Markdown renderer package from PyPI, release 2025.10.22" and "that package's GFM-to-HTML function".
+- `docs/PLAN.md:4872`: a real domain (`782946aa`) in the rendered example becomes `www.example.invalid`, with a note that the run had a real public domain in that spot, so the record does not claim that a `.invalid` text ran.
+- `docs/PLAN.md:627`: a history-cleaning tool (`5590facf`) becomes "the other history-cleaning tools".
+- `docs/PLAN.md:446`: a second backbone model (`61b6a805`) becomes "another model of that size under a commercial licence".
+- `docs/PHONE_PROTOCOL.md:94`: a framework name (`0075870f`) becomes the model type the protocol uses, `nemo_transducer`.
+- `docs/PLAN.md:5`: the vendor's product in "…-style" (`f01bc311`) becomes "a real-time event API".
+
+**The output at the round-3 HEAD.** At the round-3 HEAD the command prints no `OUT` line and exits 0. The Round 3 bullet of the T25 Status gives its first line, with the count per class.
+
+`<scratch>/t25-sweep.py`:
+
+```python
+import hashlib, io, json, re, subprocess, sys, textwrap, tokenize
+from collections import defaultdict
+
+REV = sys.argv[1] if len(sys.argv) > 1 else "HEAD"
+LISTED = {}
+LISTED_TEXT = """
+pt: aberta falsa subiu abre abrir acompanha acompanhar aconteceu acorda acrescentar acrescente acrescentei adicional afeta agora ainda ajuda alarme ambiente anda ano ao aplicado aplicativo aqui arquivo arquivos assistente atendente atendimento ativadas ativos atrasou atualiza aumenta avisa avisado baixo barras bem bloqueio bom bossa bota brasil cada cadastro caminho causa cedo chama chamado chamando chega chegada chegar chegou cinco citado classifique cliente cobre codigo coloca comando comercial como compra comprei conecta configurado conhecidos consegui consulta conta continuar conversa cria cronometro curta custa da daqui das de decidir declarar demorou dentro depois descreve desliga despertador destas deu devolucao dez dia dias direta dispara disse distintas diz dois dono dorme duas ele empresa encomenda entendi entra entrega entregador errado escopo escreve escutar essa esse estabilizaria estilo eu exemplos exige exigir existente explica fala falar falta faltou fatura favorita favorito faz fazer ficou fila fixada foi fonetica fontes forma funcionou gato gerou gostei grava grosseiro hoje houve humano inicia iniciado instantes intacto inten isso isto junto leitor lembra lembrete licen limites limpas linha longa luz mais manter mantive marca meia meio mencionar mensagem mesmo meu mexa mim minha minutos modelo mpb muito mundo musica na nao nas nenhum nome nomes nota nove novo numa numero nunca obrigado oito ol onde ontem ordem ordenar ou outra outro ouvir pacote pagode palavra parou passa passar passaram passou pausou pedi pedido pedir pergunta pessoa piada pode ponto por pra preciso presa primeira primeiro privado problemas produto programa proibido protocolo prova qual quando quanto quantos quarenta quatro que quebrado queria quero quinze rastreia rastreio reaproveita reclamar recomendado registra regras repete repetir responde responder resposta resumo retoma reutiliza rodada sabe sai saiu se segredos seguinte segunda segundos sei seis sem senha ser sertanejo servidor sete setor seu siga sobre solicita solta suporte talvez te tem temporizador tentativa tente teste texto tiver toca tocando tocar tocou todo todos traduz transcricao transfere travado treino tres tudo uma usados va vai validacao variantes vc veio ver verdade verifica vinte volta voz vozes
+en: abd nul pre normalizer abi acc allowlist api apis apk apks argvs asr attr auth avx backport backreference backreferences backtick backticked backticks bolded booleans bpe brazilian bytecodes callables chinese clis cmdline codec configs cpus csv dir dns docstring docstrings dup english eof european fd func gb ghz gib gfm gz gzipped hostname hz idx imei init ip ir iterable january jsonl jsons kb keyring khz latin logit lookahead lookaround lookarounds loopback loosenings lr mb mel mib mn multinomial nfc nfd nfkc nl nll nonnumeric noqa noreply nyquist olds orchestrator parametrized parsers phonemization phonemize phonemizers portuguese posix prebuilt prepends preprocess postprocess py py3-none py3-none-any readme realtime rebase reinstalls renderer repin repl replan replanning replans reproducibility resampler rfc rms rss rtfs rulesets sdists sha shas slotless src stdlib subcommands subdirectory subfolder subgraph subshell substring substrings tls tmp translit ui unanchored unclosed underconfident underflows unencodable unflagged unicode unredacted unreferenced unscored untarred untruncated utf vcpus vcs venvs vits wav wavs wi workdir worktree yaml
+frag: ae ai edu gg ly nrtx pousr tv uk xyz apture bhf ce cie cif cn dt eyj fssl hhiihh lf lif nb ne nf ni nm oe ohe qf rb rc rlzf rnf sk ss sz td tg wa wb za
+tool: aspell awk cd cmd cmp cp darwin dirname dumpsys esac fi iconv importtime linux lscpu noexec noheader nvidia-smi perl pipefail printf readonly sed wc xargs cacheprovider
+own: bcfg bdynamic body-not-json bsetup cconfig ci-config creq cwrite dfind durl dvcs hvk hvoice ipip3 ipip3ok jbuild jbuildok jdistobj jentrylist jlocalwheel jpkgnum jreckey jrecname jrectext jscorelist jscorenull jspace jtopkey jvernum kflat kvoice modelo-de-teste nrecords nschema ntable nurl only-shas pblank pdelim pdupbackend pdupci pescape pfence phost phostdel pipnumpy saddpin sbackbone sbrace sfleurs sfrag shfcli shfdl shfhub sreponame stwice taddreq toolgone toollisted tpinform tstr waddaction wcomment wext wfnested whispersmallct2 wnamefixed wsample wuses wyaml xurl xxdg
+py: argumenterror zipfile cls ast basicconfig binaryio httpdefaulterrorhandler invalidurl jsondecodeerror keepends levelname memtotal modulenotfounderror nameerror nameprep newurl pythondontwritebytecode pythonpath recursionerror sigblk sigign sigint sigquit stringio toascii unicodeerror urlparse vmhwm zerodivisionerror
+api: acceptwaveform asjsonstring audiorecord audiosource autoconfig avaudioengine batchedinferencepipeline contentview cpuexecutionprovider decodestream decodestreams endoftext espeak fileimporter forwardencoder getarg getframes getresult headsha huggingface-cli mediarecorder modeltype ng notimestamps offlinerecognitionresult padsequence paraformer photospicker piper-phonemize qwen2model readwave scalartype sherpa-onnx-version sherpaonnx2pass sherpaonnxasr sherpaonnxlangid sherpaonnxofflinemodelconfig sherpaonnxofflinerecognizer sherpaonnxofflinetransducermodelconfig sherpaonnxofflinettswrapper sherpaonnxonlinemodelconfig sherpaonnxonlinerecognizerconfig sherpaonnxsimulatestreamingasr sherpaonnxspokenlanguageidentificationwrapper sherpaonnxsubtitle sherpaonnxttslexicon sherpaonnxttsphonemize sherpaonnxviewmodel startoftranscript subtitleviewmodel whispertimestamplogitsprocessor xcframework zipformer
+host: api githubusercontent githubusercontent.com colab.dev github huggingface raw.githubusercontent.com tesla xeon
+licence: eula licensor merchantability nc sa www.apache.org
+part: bitbucket.org code.videolan.org koniwa libavcodec libavutil libx264 libx265 siwis tnc
+stub: args.test logger.info o packaging@24.0 senha-falsa@127.0.0.1 sk-test-nao-vaze-esta-chave
+"""
+for line in LISTED_TEXT.strip().splitlines():
+    name, words = line.split(":", 1)
+    LISTED[name.strip()] = set(words.split())
+
+def unknown_words(words, lang):
+    out = subprocess.run(["aspell", "-l", lang, "list"], input="\n".join(words), capture_output=True, text=True, check=True).stdout
+    return set(out.split())
+
+def git(*args):
+    return subprocess.run(["git", *args], capture_output=True, check=True).stdout
+
+texts = {}
+for path in git("ls-tree", "-r", "-z", "--name-only", REV).decode().split("\0")[:-1]:
+    raw = git("show", f"{REV}:{path}")
+    if b"\0" in raw:
+        continue
+    text = raw.decode("utf-8")
+    if path.startswith("benchmarks/results/") and path.endswith(".json"):
+        data = json.loads(text)
+        for utt in data.get("utterances") or []:
+            for key in ("reference", "hypothesis", "floor_hypothesis"):
+                utt.pop(key, None)
+        text = json.dumps(data, ensure_ascii=False, indent=1)
+    texts[path] = re.sub(r"\\[nrtx]", " ", text)
+
+ident = set()
+for path, text in texts.items():
+    blocks = [text] if path.endswith(".py") else re.findall(r"```python\n(.*?)\n *```", text, re.S) if path.endswith(".md") else []
+    for block in blocks:
+        try:
+            ident.update(t.string.lower() for t in tokenize.generate_tokens(io.StringIO(textwrap.dedent(block)).readline) if t.type == tokenize.NAME)
+        except (tokenize.TokenError, IndentationError, SyntaxError):
+            pass
+    if path.endswith((".json", ".jsonl")):
+        ident.update(k.lower() for k in re.findall(r'"([^"\n]+)"\s*:', text))
+row_text = "\n".join(l for l in texts["THIRD_PARTY.md"].splitlines() if l.startswith("|"))
+row_words = set(re.findall(r"[A-Za-z][A-Za-z0-9]*", row_text))
+cells = re.findall(r"`([^`]+)`", row_text) + [l.split("|")[1].strip(" `") for l in row_text.splitlines()]
+row_cells = {re.sub(r"[-_.\s]+", "-", c.lower()) for c in cells}
+owners_ok = {o.lower() for o in re.findall(r"(?:github\.com|huggingface\.co(?:/datasets)?|githubusercontent\.com)/([\w.-]+)", row_text)}
+hosts_ok = {h.lower() for h in re.findall(r"https?://([\w.-]+)", row_text)}
+
+NO_LOW = {"AGENTS.md", "LICENSE"}
+TLD = r"(?:com|org|net|io|ai|dev|app|co|me|info|edu|gov|cloud|br|uk|invalid|example|test|xyz|gg|tv|ly)"
+SYNTH = re.compile(r"sintetic|\.invalid$|^example[-.]|^files\.example\.org$|^example\.org$")
+HEXID = re.compile(r"[0-9a-f]{7,64}|[a-z]{1,3}\d+[a-z0-9]*")
+PATTERNS = {
+    "email": r"[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}\b",
+    "path": r"/home/\w[\w.-]*|/Users/\w[\w.-]*|[A-Za-z]:\\Users\\|-home-\w+-",
+    "secret": r"gh[pousr]_\w{20,}|github_pat_\w+|hf_[A-Za-z0-9]{30,}|sk-[A-Za-z0-9]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|eyJ[\w-]{10,}\.[\w-]{10,}|x-access-token:\w",
+}
+
+def classify(kind, term):
+    low = term.lower()
+    for name, words in LISTED.items():
+        if low in words:
+            return name
+    if SYNTH.search(low):
+        return "synthetic"
+    if kind in PATTERNS:
+        return None
+    if kind == "owner":
+        return "row" if low in owners_ok else None
+    if kind == "host":
+        return "row" if low in hosts_ok or any(h.endswith("." + low) or low.endswith("." + h) for h in hosts_ok) else None
+    if term in row_words or re.sub(r"[-_.]+", "-", low) in row_cells:
+        return "row"
+    if low in ident or "_" in low or HEXID.fullmatch(low):
+        return "ident"
+    if not NOT_ENGLISH.intersection(re.findall(r"[a-z]+", low)):
+        return "word"
+    return None
+
+found = defaultdict(set)
+for path, text in texts.items():
+    for no, line in enumerate(text.splitlines(), 1):
+        for m in re.finditer(r"[A-Za-z_][A-Za-z0-9_]*", line):
+            if re.search(r"[A-Z]", m.group(0)):
+                found[("cap", m.group(0))].add(f"{path}:{no}")
+        for m in re.finditer(r"(?<![\w.\-/`@])[a-z]+(?![\w\-/`@]|\.\w)", line if path not in NO_LOW and not path.endswith((".json", ".jsonl")) else ""):
+            found[("low", m.group(0))].add(f"{path}:{no}")
+        for m in re.finditer(r"`([a-z][a-z0-9]*(?:[-_][a-z0-9]+)*)`", line):
+            found[("code", m.group(1))].add(f"{path}:{no}")
+        for m in re.finditer(r"(?<![\w@.-])(?:[A-Za-z0-9-]+\.)+" + TLD + r"\b(?![\w-])", line):
+            found[("host", m.group(0))].add(f"{path}:{no}")
+        for m in re.finditer(r"(?:github\.com|huggingface\.co(?:/datasets)?|githubusercontent\.com)/([\w.-]+)", line):
+            if m.group(1) != "datasets":
+                found[("owner", m.group(1))].add(f"{path}:{no}")
+        for kind, pat in PATTERNS.items():
+            for m in re.finditer(pat, line):
+                found[(kind, m.group(0))].add(f"{path}:{no}")
+
+lows = sorted({t.lower() for _, t in found})
+NOT_ENGLISH = unknown_words(lows, "en_US") & unknown_words(lows, "en_GB")
+counts, out = defaultdict(set), []
+for (kind, term), sites in sorted(found.items()):
+    cls = classify(kind, term)
+    if cls:
+        counts[cls].add(term.lower())
+    else:
+        h = hashlib.sha256(term.lower().encode()).hexdigest()[:8]
+        out.append(f"OUT {kind} {h} {term} {' '.join(sorted(sites)[:4])}")
+print(REV, len(texts), "files;", "; ".join(f"{c} {len(t)}" for c, t in sorted(counts.items())), f"; out {len(out)}")
+print("\n".join(out))
+sys.exit(1 if out else 0)
+```
+
+#### R3-3. Finding 3: the boundary of the history inventory
+
+recomendado, aplicado com a autorização do dono: the boundary below is the recommended one, applied under the authorization of 2026-11-29 ("o que preciso decidir? só faz o recomendado aí"). The recommendation for every item and class is the same as in rounds 1 and 2: **leave the history as it is**. A force-push would rewrite every later SHA and every Colab run record, and the pre-rewrite chain can only be purged by GitHub Support, which the owner put off (`sem suporte GitHub`, 2026-11-28).
+
+**The ref set.** Every commit of `main` and of the pre-rewrite chain of `55f873b` (94 commits not reachable from `main`, which GitHub still serves by SHA, T28 step 9). One occurrence is one added line of a commit's diff, at its line number in that commit's tree, or one line of a commit message.
+
+**Inside the boundary: listed one by one.** An e-mail address, a machine path, a secret, an account (the owner of a `github.com/`, `huggingface.co/` or `githubusercontent.com/` URL that no row of `THIRD_PARTY.md` links at HEAD: a person's or a company's account), and a trailer or footer line of a commit message, which is where a person is named. The owner's company and client names are inside too.
+
+**Outside the boundary: summarized by class.** The name of a public third-party vendor, brand, product, project, package, tool, idea or domain. Each class gives its terms by hash, the added lines and the messages in the ref set that hold one, the lines of the tree at the tip of `main` that hold one, and the commit where that count last dropped to 0. Outside the boundary the list is not exhaustive: a public name that no class lists is not a blocking finding.
+
+**Not findings.** The `Author` and `Committer` headers (the noreply identity AGENTS.md keeps), and the synthetic placeholders.
+
+**The command.** Write `<scratch>/t25-history.py` (below) and run `python3 -I <scratch>/t25-history.py` from the repo root. It prints one `IN <commit> <site> <category> <hash>` line per occurrence inside the boundary, then one `CLASS` line per class.
+
+**Inside the boundary, all 19 occurrences.** The `IN` lines of the run at the round-3 HEAD, grouped:
+
+| Category and hash | Commit, site | Pre-rewrite pair | Last in the tree |
+|---|---|---|---|
+| account, the owner's own (`96def1ad`) | `0605551:README.md:18` and `:60`; `3d6d0f9:README.md:82` | `3846b42:README.md:18` and `:60`; also `3846b42` message line 9 | removed from the tree by `b642ed9` |
+| account, three persons with a third-party implementation (`84b1c88b`, `77e078ec`, `75c97a53`) | `0605551:README.md:103` | `3846b42:README.md:103` | removed by `55bd30a` |
+| account, an organization with a third-party implementation (`67e5a302`) | `0605551:README.md:103` | `3846b42:README.md:103` | removed by `55bd30a` |
+| account, a person with a mobile runtime wrapper (`2a5d9baa`) | `0605551:README.md:104` | `3846b42:README.md:104` | removed by `55bd30a` |
+| account, a company, in the old ONNX Runtime link (`9fbf261b`) | `72cbb49:THIRD_PARTY.md:64` | `647452c:THIRD_PARTY.md:64` | removed by `1f01fe2` (pair `6c9e803`) |
+| trailer: the footer, which names a person (the owner) and a coding assistant product (`efd01d96`, the whole line) | — | `3846b42` message line 9 | never in a tree; `3846b42` is the only commit with a trailer or footer |
+
+Nothing else: 0 e-mail addresses (the matches are the synthetic placeholders), 0 machine paths, 0 secrets, 0 trailers on `main`. The owner's company and client names: 0 hits, by a word-bounded search of the ref set with a list the planner holds outside the repo, so the review cannot rerun that part (`not run` by the review).
+
+**The T28 pairs.** At each site cited in this record, a commit of `main` and its pre-rewrite pair hold the same text. Their trees are not all equal: `0605551` and `3846b42` have the same tree, but `git diff` lists `docs/PLAN.md` for `7f8aa0c`/`06cc648` and `8b510db`/`98788e5`, and `docs/PLAN.md` and `tests/test_llm.py` for `733f14a`/`4ce94d1` and `77c05b3`/`8162aae`, where one sample question differs. The round-1 sentence "the two hold the same tree at the same lines" was false, and round 3 replaced it.
+
+**Outside the boundary, by class.** The `CLASS` lines of the same run:
+
+| Class | Terms | Added lines | Messages | Tree at `main` | Last drop to 0 |
+|---|---|---|---|---|---|
+| V. Vendors of hosted voice and text APIs, and their products (`7d3194f7`, `e853b4e1`, `10820941`, `f01bc311`, `ae1d9037`) | 5 | 48 | `733f14a`:1 (the subject) and `789f2bb`:7, with their pairs `4ce94d1` and `5597392` | 9 | — : `7d3194f7` stays where a row allows it (the upstream Whisper rows, the `ASR_REPO` pin of `colab/m2_bench.sh` and the plan lines that cite that repository); its "…-compatible" sense left the tree in `288c2f9` and `8db8ac4`, and `f01bc311` in `7bb42b1` |
+| B. Consumer brands and products (`7764735c`, `d74d4887`, `a625159d`) | 3 | 4 | `3846b42`:9 (the footer) | 0 | `7b6bf42` |
+| P. Public projects, services, frameworks and research groups (`6aee0e67`, `0316d96c`, `25bf6a1d`, `795076e2`, `4236d626`, `fce41cf0`, `e2e4466a`, `9d3508a8`, `40309695`, `32bd894b`, `2ff9738f`, `29f0134a`) | 12 | 22 | — | 0 | `55bd30a` |
+| I. The decision-model idea (`eeccefa4`, `9e66a118`) | 2 | 15 | `0605551`:5, `55bd30a`:8, and the pair `3846b42`:5 | 0 | `8db8ac4` |
+| K. Package, tool and model names with no row (`9916a5fb`, `a9fb40cf`, `b86cf6d2`, `1ffb5a15`, `a81ffb25`, `7cbd0f5b`, `197b0ff1`, `b9178063`, `a48a1021`, `cebea885`, `da1b470d`, `101fb7fc`, `123250de`, `0e17be51`, `20e2f64f`, `17779b11`, `901cc93e`, `dc4f2e5d`, `3bd2b237`, `29d3f02c`, `11d05719`, `5590facf`, `61b6a805`) | 23 | 39 | — | 1 | — : the 1 line is the release file name of R3-2; the prose left the tree in `8b0c7c0`, `a449fdd` and `7bb42b1` |
+| D. A real domain in an example (`782946aa`) | 1 | 1 | — | 0 | `7bb42b1` |
+
+`0075870f` is not a class term: it is also part of the `nemo_transducer` identifier and of a dataset path in the Parakeet training-data note, so a count would mix the allowed uses with the one prose site that `7bb42b1` changed.
+
+`<scratch>/t25-history.py`:
+
+```python
+import hashlib, re, subprocess
+
+REFS = ["main", "55f873b"]  # main, and the pre-rewrite chain that GitHub still serves by SHA (T28 step 9)
+CHECKS = {
+    "email": r"[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}\b",
+    "path": r"/home/\w[\w.-]*|/Users/\w[\w.-]*|[A-Za-z]:\\Users\\|-home-\w+-",
+    "secret": r"gh[pousr]_\w{20,}|github_pat_\w+|hf_[A-Za-z0-9]{30,}|sk-[A-Za-z0-9]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|eyJ[\w-]{10,}\.[\w-]{10,}|x-access-token:\w",
+    "account": r"(?:github\.com|huggingface\.co(?:/datasets)?|githubusercontent\.com)/([\w.-]+)",
+    "trailer": r"(?i)^\s*(?:co-authored-by|signed-off-by|committed by|assisted by)\b.*",
+}
+CLASSES = {
+    "V": "7d3194f7 e853b4e1 10820941 f01bc311 ae1d9037",
+    "B": "7764735c d74d4887 a625159d",
+    "P": "6aee0e67 0316d96c 25bf6a1d 795076e2 4236d626 fce41cf0 e2e4466a 9d3508a8 40309695 32bd894b 2ff9738f 29f0134a",
+    "I": "eeccefa4 9e66a118",
+    "K": "9916a5fb a9fb40cf b86cf6d2 1ffb5a15 a81ffb25 7cbd0f5b 197b0ff1 b9178063 a48a1021 cebea885 da1b470d 101fb7fc "
+         "123250de 0e17be51 20e2f64f 17779b11 901cc93e dc4f2e5d 3bd2b237 29d3f02c 11d05719 5590facf 61b6a805",
+    "D": "782946aa",
+}
+OF = {h: c for c, hs in CLASSES.items() for h in hs.split()}
+SYNTH = re.compile(r"sintetic|\.invalid\b|example|falsa|nao-vaze")
+
+def git(*args):
+    return subprocess.run(["git", *args], capture_output=True, text=True, check=True).stdout
+
+def h8(term):
+    return hashlib.sha256(term.lower().encode()).hexdigest()[:8]
+
+rows = "\n".join(l for l in git("show", "HEAD:THIRD_PARTY.md").splitlines() if l.startswith("|"))
+OWNERS_OK = {o.lower() for o in re.findall(CHECKS["account"], rows)} | {"datasets", "api", "o", "k"}
+
+def inside(text, message):
+    for kind, pat in CHECKS.items():
+        for m in re.finditer(pat, text) if message or kind != "trailer" else ():
+            term = m.group(m.lastindex or 0)
+            if not SYNTH.search(m.group(0)) and not (kind == "account" and term.lower() in OWNERS_OK):
+                yield kind, h8(term)
+
+def outside(text):
+    toks = re.findall(r"[a-z0-9][a-z0-9._+-]*[a-z0-9]|[a-z0-9]", text.lower())
+    grams = set(toks) | {p for t in toks for p in re.split(r"[._+-]", t)}
+    grams |= {" ".join(toks[i:i + n]) for n in (2, 3) for i in range(len(toks) - n + 1)}
+    return {OF[h8(g)] for g in grams if h8(g) in OF}
+
+found, added, messages, dropped = set(), {}, {}, {}
+level, on_main = dict.fromkeys(CLASSES, 0), set(git("rev-list", "main").split())
+for commit in git("rev-list", "--reverse", "--topo-order", *REFS).split():
+    for no, line in enumerate(git("log", "-1", "--format=%B", commit).splitlines(), 1):
+        found.update((commit[:7], f"message:{no}", kind, h) for kind, h in inside(line, True))
+        for c in outside(line):
+            messages.setdefault(c, set()).add(commit[:7])
+    path, before = None, dict(level)
+    for line in git("show", "--format=", "--no-color", "-U0", commit).splitlines():
+        if line.startswith(("+++", "---")):
+            path = line[6:] if line.startswith("+++ b/") else path if line.startswith("---") else None
+        elif line.startswith("@@ "):
+            new = int(re.search(r"\+(\d+)", line).group(1))
+        elif line[:1] in "+-":
+            if line[0] == "+":
+                found.update((commit[:7], f"{path}:{new}", kind, h) for kind, h in inside(line[1:], False))
+                new += 1
+            for c in outside(line[1:]):
+                added[c] = added.get(c, 0) + (line[0] == "+")
+                level[c] += (1 if line[0] == "+" else -1) if commit in on_main else 0
+    dropped.update({c: commit[:7] for c in CLASSES if commit in on_main and before[c] > 0 and level[c] == 0})
+for row in sorted(found, key=lambda r: (r[3], r[2], r[0], r[1])):
+    print("IN", *row)
+for c, hs in CLASSES.items():
+    print("CLASS", c, f"terms {len(hs.split())}", f"added-lines {added.get(c, 0)}", f"messages {','.join(sorted(messages.get(c, ()))) or '-'}",
+          f"tree-at-main {level[c]}", f"last-drop-to-0 {dropped.get(c, '-')}")
+```
+
+#### R3-4. Finding 4: the attributions
+
+| Before round 2 | After round 2 | Subject | What it changed |
+|---|---|---|---|
+| `830bc55` | `288c2f9` | `fix(code): describe the text server and the decision head generically` | five files: `llm.py` (lines 1 and 5), `__main__.py:104` (the `--server-url` help), `fake_llm.py:1` and `test_llm.py:1` (docstrings only) for `7d3194f7`, and `train.py:3` for `9e66a118` |
+| `241f6b2` | `8db8ac4` | `docs(plan): remove from the plan the names T25 treats as a leak` | seven lines of `docs/PLAN.md`: 19, 103, 236, 1511 and 1514 for `7d3194f7`, and 17 and 1311 for `9e66a118` |
+| `42af95d` | `7dc6365` | `docs(plan): record the T25 leak sweep` | adds the T25 record |
+
+Each pair has the same tree, and `830bc55` has the parent `513a226`, as `288c2f9` does. `2e21ec9` corrects the five places of the T25 Status that credited the code to `8db8ac4` and the plan lines to `7dc6365`. The pre-rewrite line of the `--server-url` help is `77c05b3:src/hybrid_voice_kit/pipeline/__main__.py:60`, the same text in `8162aae`.
+
+#### R3-5. Note 5: the FLEURS texts
+
+No change. The review found the two terms it named (`f5827e63` and `02c59200`) only in the reference and hypothesis fields of seven JSONs of `benchmarks/results/` (STT from `17bf4f5`, TTS from `50d6d5e`); counted again for `f5827e63`, it is in those seven files only. R3-2 does not read those fields, by the task's exception.
+
+#### Re-check rule of T25 round 3
+
+The next review of T25 checks four things:
+
+1. **The list of this round** (R3-0), with the evidence of R3-1 to R3-4.
+2. **The boundary** (R3-3): `python3 -I <scratch>/t25-history.py` prints the 19 `IN` lines of the table and the six `CLASS` lines.
+3. **The sweep command** (R3-2): `python3 -I <scratch>/t25-sweep.py HEAD` exits 0 with no `OUT` line at the round-3 HEAD, and each word of its listed classes is allowed by the reason its class gives.
+4. **Regressions in the lines round 3 changed**: the eight rows of `THIRD_PARTY.md`, the lines of R3-2 "What `7bb42b1` changed", the T25 Status, and this section.
+
+A new finding blocks only if it is one of these:
+
+- a leak in the tree that the written command prints as `OUT`, or a word of a listed class that its reason does not cover;
+- a secret;
+- an occurrence inside the boundary that R3-3 lacks;
+- a false line in `THIRD_PARTY.md`;
+- a break of AGENTS.md.
+
+The `Author` header stays out, because the noreply e-mail is the identity AGENTS.md keeps. Any other finding, such as a public name outside the boundary, a name that a known limit of R3-2 hides, or wording, is recorded as a note and does not block.
 
 ## T26. Final check of B1–B6
 
