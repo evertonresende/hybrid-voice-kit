@@ -4458,7 +4458,7 @@ Each pair has the same tree, and `830bc55` has the parent `513a226`, as `288c2f9
 
 #### R3-5. Note 5: the FLEURS texts
 
-No change. The review found the two terms it named (`f5827e63` and `02c59200`) only in the reference and hypothesis fields of seven JSONs of `benchmarks/results/` (STT from `17bf4f5`, TTS from `50d6d5e`); counted again for `f5827e63`, it is in those seven files only. R3-2 does not read those fields, by the task's exception.
+No change. The review found the two terms it named (`f5827e63` and `02c59200`) only in the `reference`, `hypothesis` and `floor_hypothesis` fields of seven JSONs of `benchmarks/results/` (STT from `17bf4f5`, TTS from `50d6d5e`). Round 3 named the first two fields only; the third holds both terms too, for example at `benchmarks/results/tts-kokoro-pt-pf_dora.json:399` (`f5827e63`) and `:867` (`02c59200`). Counted again in round 4, on 2026-12-01 on the local machine, by a Python script outside the repo that parses each tracked JSON and hashes each word of each string field, and each substring for `02c59200`: both terms are in the `reference` and `hypothesis` fields of the three STT and four TTS JSONs, and in the `floor_hypothesis` field of the four TTS JSONs, the only ones with that field; neither is in any other field or any other tracked file. `f5827e63` is a whole word; `02c59200` is only part of a longer word, never a whole word. R3-2 does not read the three fields, by the task's exception.
 
 #### Re-check rule of T25 round 3
 
