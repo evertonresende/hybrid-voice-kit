@@ -4084,9 +4084,9 @@ Planned and applied on 2026-12-01 (UTC) on the local machine (Linux x86_64, 8 CP
 | # | Finding | What changed | Commit |
 |---|---|---|---|
 | 1 | Licence and versions | `THIRD_PARTY.md`, the eight rows of *Packages the code and the setup must name*: each Licence cell names the licence file inside the wheel; the `torchaudio` licence is `BSD-2-Clause`, and the three uninstall rows give `2.11.0+cu130`, `0.29.1+cu130` and `0.10.0` from the second T08b attempt (R3-1) | `87b0a0d` |
-| 2 | Names left in the tree | `docs/PHONE_PROTOCOL.md:94`, `:144`, `:151` and `:280`, and `docs/PLAN.md:5`, `:446`, `:627`, `:1119`, `:1122`, `:4870` and `:4872` at `7bb42b1` (R3-2) | `7bb42b1` |
+| 2 | Names left in the tree | `docs/PHONE_PROTOCOL.md:94`, `:144`, `:151` and `:280`, and `docs/PLAN.md:5`, `:446`, `:627`, `:1119`, `:1122`, `:4870` and `:4872` at `7bb42b1`; `docs/PHONE_PROTOCOL.md:352` and `:358` (R3-2) | `7bb42b1`, `1d39ae7` |
 | 3 | History inventory | the boundary, the list inside it and the classes outside it (R3-3), and the T28 pair sentence | the commit `docs(plan): add round 3 of T25` |
-| 4 | Attributions | the class 1 and class 2 bullets, the Checks bullet, "The three messages" and "The commits of round 1" of the T25 Status (R3-4) | `2e21ec9` |
+| 4 | Attributions | the class 1 and class 2 bullets, the Checks bullet, "The three messages" and "The commits of round 1" of the T25 Status (R3-4), and the section count of "The commits of round 2" and "The checks of round 2", which said two new sections where `8b0c7c0` adds one | `2e21ec9`, `41effad` |
 | 5 | FLEURS texts (note) | nothing: the result JSONs stay as they are (R3-5) | — |
 
 #### R3-1. Finding 1: the licence files of the wheels
@@ -4125,7 +4125,7 @@ It needs `aspell` with the `en_US` and `en_GB` lists (here aspell 0.60.8.1 and a
 - `code`: every one-word code span in backticks.
 - `host`: every domain-shaped token with a common top-level domain.
 - `owner`: the first path segment after `github.com/`, `huggingface.co/` (or `huggingface.co/datasets/`) and `githubusercontent.com/`.
-- `email`, `path`, `secret`: the three patterns of `PATTERNS`. A machine path is a POSIX or macOS home, a Windows profile, or a home folder turned into a slug.
+- `email`, `path`, `secret`: the three patterns of `PATTERNS`. A machine path is a POSIX or macOS home, a Windows profile, or a home folder turned into a slug. A secret is a token with a known prefix (GitHub, Hugging Face, an `sk-` key with or without hyphens), a private-key header, a JWT, a token in a git URL, a `Bearer` value, or a `token`, `access_token`, `api_key` or `key` query value of 8 characters or more.
 
 **How it classifies a term (first match wins).**
 
@@ -4133,13 +4133,13 @@ It needs `aspell` with the `en_US` and `en_GB` lists (here aspell 0.60.8.1 and a
    - `pt`: Portuguese words: the owner's quoted words, the synthetic utterances and the test texts. They are text of the project (N1), not names.
    - `en`: English and technical words that the two aspell lists lack: jargon, abbreviations, units, formats, language names, and terms named after a person (N7).
    - `frag`: pieces of command flags, regular expressions, escapes and format strings that the tokenizer splits off.
-   - `tool`: shell words and system commands that a script or a run record quotes (AGENTS.md: a number goes with its command).
+   - `tool`: shell words and system commands that a script or a run record quotes, and the `headSha` field of the `gh` output that T26 reads (AGENTS.md: a number goes with its command).
    - `own`: this project's own labels: the run and mutation ids of the T24 rounds, output labels, and the misspelled backend id of a T24 test case (N1).
    - `py`: Python, its standard library, and the operating-system names it reads.
-   - `api`: identifiers of a source with a row, and of the platforms its row targets: the sherpa-onnx, ONNX Runtime, faster-whisper, transformers and Hugging Face Hub names, and the Android and iOS names of the phone protocol.
-   - `host`: the source hosts and the run machine that R3-2 of T24 allows (GitHub, Hugging Face, Colab, Tesla, Xeon), and the `api` path segment of a Hugging Face URL.
+   - `api`: identifiers of a source with a row, and of the platforms its row targets: sherpa-onnx (its C++, C and mobile API names, the `paraformer` and `zipformer` model types, the `sherpa-onnx-version` binary and the `xcframework` it builds), ONNX Runtime (`CPUExecutionProvider`), faster-whisper (`BatchedInferencePipeline`), transformers with the Whisper and Qwen2.5 rows (`AutoConfig`, `Qwen2Model`, `WhisperTimeStampLogitsProcessor` and three Whisper special tokens), torch (`ScalarType`), `huggingface_hub` (`huggingface-cli`), eSpeak NG (its two words), and the Android and iOS rows of the phone protocol (`AudioRecord`, `AudioSource`, `MediaRecorder`, `AVAudioEngine`, `PhotosPicker`, `fileImporter`, `ContentView`).
+   - `host`: the source hosts and the run machine that R3-2 of T24 allows (GitHub, Hugging Face, Colab, Tesla, Xeon). The `api` path segment of a Hugging Face URL passes by `en`.
    - `licence`: words and the URL of the verbatim licence texts (N6).
-   - `part`: parts and upstream sources that a row or its licence note names: the codec libraries the PyAV row names and their source hosts, and the CC BY audio that the Kokoro training-data note names.
+   - `part`: parts and upstream sources that a row or its licence note names: the libraries of FFmpeg, x264 and x265, which the PyAV row names as bundled (`libavcodec`, `libavutil`, `libx264`, `libx265`), the source hosts of x264 and x265 (`code.videolan.org`, `bitbucket.org`), and the CC BY audio that the Kokoro v1.0 training-data note of `THIRD_PARTY.md` names (two corpus names and the `tnc` subset).
    - `stub`: values of the tests and the plan that look like an address or a host and are not one (a pinned requirement, a fake URL credential, a fake key, two code attributes).
 2. `synthetic`: the synthetic placeholders of the task's exception (`*.invalid`, `example-…`, the `…-sintetico` family).
 3. `row`: a capitalized token written exactly as in a table row of `THIRD_PARTY.md`; a token whose PEP 503 form equals the first cell or a backticked span of a row; an owner or a host of a row's link.
@@ -4160,10 +4160,11 @@ The `email`, `path` and `secret` kinds pass only by steps 1 and 2.
 
 | Commit | `OUT` lines | Cited terms among them |
 |---|---|---|
-| `513a226` | 31 | `7d3194f7`, `9e66a118`, `cebea885`, `9916a5fb`, `b9178063`, `197b0ff1`, `29d3f02c`, `11d05719`, `782946aa` |
-| `7dc6365` | 29 | `cebea885`, `9916a5fb`, `b9178063`, `197b0ff1`, `29d3f02c`, `11d05719`, `782946aa` |
-| `5b53197` | 6 | `29d3f02c`, `11d05719`, `782946aa`, and `5590facf`, `61b6a805`, `0075870f`, which no review cited |
-| `7bb42b1` | 0 | — |
+| `513a226` | 32 | `7d3194f7`, `9e66a118`, `cebea885`, `9916a5fb`, `b9178063`, `197b0ff1`, `29d3f02c`, `11d05719`, `782946aa` |
+| `7dc6365` | 30 | `cebea885`, `9916a5fb`, `b9178063`, `197b0ff1`, `29d3f02c`, `11d05719`, `782946aa` |
+| `5b53197` | 7 | `29d3f02c`, `11d05719`, `782946aa`, and `5590facf`, `61b6a805`, `0075870f`, `87f26553`, which no review cited |
+| `7bb42b1` | 1 | `87f26553` |
+| `1d39ae7` | 0 | — |
 
 **What `7bb42b1` changed.** Every `OUT` line of `5b53197` was read in its line, and each term is a product, tool or domain with no row:
 
@@ -4174,6 +4175,8 @@ The `email`, `path` and `secret` kinds pass only by steps 1 and 2.
 - `docs/PLAN.md:446`: a second backbone model (`61b6a805`) becomes "another model of that size under a commercial licence".
 - `docs/PHONE_PROTOCOL.md:94`: a framework name (`0075870f`) becomes the model type the protocol uses, `nemo_transducer`.
 - `docs/PLAN.md:5`: the vendor's product in "…-style" (`f01bc311`) becomes "a real-time event API".
+
+**What `1d39ae7` changed.** A first draft of the `api` list held a library with no row (`87f26553`). It left the list, so the command prints it on the older commits, and `docs/PHONE_PROTOCOL.md:352` and `:358` now say "the Piper phonemization library".
 
 **The output at the round-3 HEAD.** At the round-3 HEAD the command prints no `OUT` line and exits 0. The Round 3 bullet of the T25 Status gives its first line, with the count per class.
 
@@ -4187,13 +4190,13 @@ REV = sys.argv[1] if len(sys.argv) > 1 else "HEAD"
 LISTED = {}
 LISTED_TEXT = """
 pt: aberta falsa subiu abre abrir acompanha acompanhar aconteceu acorda acrescentar acrescente acrescentei adicional afeta agora ainda ajuda alarme ambiente anda ano ao aplicado aplicativo aqui arquivo arquivos assistente atendente atendimento ativadas ativos atrasou atualiza aumenta avisa avisado baixo barras bem bloqueio bom bossa bota brasil cada cadastro caminho causa cedo chama chamado chamando chega chegada chegar chegou cinco citado classifique cliente cobre codigo coloca comando comercial como compra comprei conecta configurado conhecidos consegui consulta conta continuar conversa cria cronometro curta custa da daqui das de decidir declarar demorou dentro depois descreve desliga despertador destas deu devolucao dez dia dias direta dispara disse distintas diz dois dono dorme duas ele empresa encomenda entendi entra entrega entregador errado escopo escreve escutar essa esse estabilizaria estilo eu exemplos exige exigir existente explica fala falar falta faltou fatura favorita favorito faz fazer ficou fila fixada foi fonetica fontes forma funcionou gato gerou gostei grava grosseiro hoje houve humano inicia iniciado instantes intacto inten isso isto junto leitor lembra lembrete licen limites limpas linha longa luz mais manter mantive marca meia meio mencionar mensagem mesmo meu mexa mim minha minutos modelo mpb muito mundo musica na nao nas nenhum nome nomes nota nove novo numa numero nunca obrigado oito ol onde ontem ordem ordenar ou outra outro ouvir pacote pagode palavra parou passa passar passaram passou pausou pedi pedido pedir pergunta pessoa piada pode ponto por pra preciso presa primeira primeiro privado problemas produto programa proibido protocolo prova qual quando quanto quantos quarenta quatro que quebrado queria quero quinze rastreia rastreio reaproveita reclamar recomendado registra regras repete repetir responde responder resposta resumo retoma reutiliza rodada sabe sai saiu se segredos seguinte segunda segundos sei seis sem senha ser sertanejo servidor sete setor seu siga sobre solicita solta suporte talvez te tem temporizador tentativa tente teste texto tiver toca tocando tocar tocou todo todos traduz transcricao transfere travado treino tres tudo uma usados va vai validacao variantes vc veio ver verdade verifica vinte volta voz vozes
-en: abd nul pre normalizer abi acc allowlist api apis apk apks argvs asr attr auth avx backport backreference backreferences backtick backticked backticks bolded booleans bpe brazilian bytecodes callables chinese clis cmdline codec configs cpus csv dir dns docstring docstrings dup english eof european fd func gb ghz gib gfm gz gzipped hostname hz idx imei init ip ir iterable january jsonl jsons kb keyring khz latin logit lookahead lookaround lookarounds loopback loosenings lr mb mel mib mn multinomial nfc nfd nfkc nl nll nonnumeric noqa noreply nyquist olds orchestrator parametrized parsers phonemization phonemize phonemizers portuguese posix prebuilt prepends preprocess postprocess py py3-none py3-none-any readme realtime rebase reinstalls renderer repin repl replan replanning replans reproducibility resampler rfc rms rss rtfs rulesets sdists sha shas slotless src stdlib subcommands subdirectory subfolder subgraph subshell substring substrings tls tmp translit ui unanchored unclosed underconfident underflows unencodable unflagged unicode unredacted unreferenced unscored untarred untruncated utf vcpus vcs venvs vits wav wavs wi workdir worktree yaml
+en: abd jwt nul pre normalizer abi acc allowlist api apis apk apks argvs asr attr auth avx backport backreference backreferences backtick backticked backticks bolded booleans bpe brazilian bytecodes callables chinese clis cmdline codec configs cpus csv dir dns docstring docstrings dup english eof european fd func gb ghz gib gfm gz gzipped hostname hz idx imei init ip ir iterable january jsonl jsons kb keyring khz latin logit lookahead lookaround lookarounds loopback loosenings lr mb mel mib mn multinomial nfc nfd nfkc nl nll nonnumeric noqa noreply nyquist olds orchestrator parametrized parsers phonemization phonemize phonemizers portuguese posix prebuilt prepends preprocess postprocess py py3-none py3-none-any readme realtime rebase reinstalls renderer repin repl replan replanning replans reproducibility resampler rfc rms rss rtfs rulesets sdists sha shas slotless src stdlib subcommands subdirectory subfolder subgraph subshell substring substrings tls tmp translit ui unanchored unclosed underconfident underflows unencodable unflagged unicode unredacted unreferenced unscored untarred untruncated utf vcpus vcs venvs vits wav wavs wi workdir worktree yaml
 frag: ae ai edu gg ly nrtx pousr tv uk xyz apture bhf ce cie cif cn dt eyj fssl hhiihh lf lif nb ne nf ni nm oe ohe qf rb rc rlzf rnf sk ss sz td tg wa wb za
-tool: aspell awk cd cmd cmp cp darwin dirname dumpsys esac fi iconv importtime linux lscpu noexec noheader nvidia-smi perl pipefail printf readonly sed wc xargs cacheprovider
+tool: aspell reflog headsha awk cd cmd cmp cp darwin dirname dumpsys esac fi iconv importtime linux lscpu noexec noheader nvidia-smi perl pipefail printf readonly sed wc xargs cacheprovider
 own: bcfg bdynamic body-not-json bsetup cconfig ci-config creq cwrite dfind durl dvcs hvk hvoice ipip3 ipip3ok jbuild jbuildok jdistobj jentrylist jlocalwheel jpkgnum jreckey jrecname jrectext jscorelist jscorenull jspace jtopkey jvernum kflat kvoice modelo-de-teste nrecords nschema ntable nurl only-shas pblank pdelim pdupbackend pdupci pescape pfence phost phostdel pipnumpy saddpin sbackbone sbrace sfleurs sfrag shfcli shfdl shfhub sreponame stwice taddreq toolgone toollisted tpinform tstr waddaction wcomment wext wfnested whispersmallct2 wnamefixed wsample wuses wyaml xurl xxdg
 py: argumenterror zipfile cls ast basicconfig binaryio httpdefaulterrorhandler invalidurl jsondecodeerror keepends levelname memtotal modulenotfounderror nameerror nameprep newurl pythondontwritebytecode pythonpath recursionerror sigblk sigign sigint sigquit stringio toascii unicodeerror urlparse vmhwm zerodivisionerror
-api: acceptwaveform asjsonstring audiorecord audiosource autoconfig avaudioengine batchedinferencepipeline contentview cpuexecutionprovider decodestream decodestreams endoftext espeak fileimporter forwardencoder getarg getframes getresult headsha huggingface-cli mediarecorder modeltype ng notimestamps offlinerecognitionresult padsequence paraformer photospicker piper-phonemize qwen2model readwave scalartype sherpa-onnx-version sherpaonnx2pass sherpaonnxasr sherpaonnxlangid sherpaonnxofflinemodelconfig sherpaonnxofflinerecognizer sherpaonnxofflinetransducermodelconfig sherpaonnxofflinettswrapper sherpaonnxonlinemodelconfig sherpaonnxonlinerecognizerconfig sherpaonnxsimulatestreamingasr sherpaonnxspokenlanguageidentificationwrapper sherpaonnxsubtitle sherpaonnxttslexicon sherpaonnxttsphonemize sherpaonnxviewmodel startoftranscript subtitleviewmodel whispertimestamplogitsprocessor xcframework zipformer
-host: api githubusercontent githubusercontent.com colab.dev github huggingface raw.githubusercontent.com tesla xeon
+api: acceptwaveform asjsonstring audiorecord audiosource autoconfig avaudioengine batchedinferencepipeline contentview cpuexecutionprovider decodestream decodestreams endoftext espeak fileimporter forwardencoder getarg getframes getresult huggingface-cli mediarecorder modeltype ng notimestamps offlinerecognitionresult padsequence paraformer photospicker qwen2model readwave scalartype sherpa-onnx-version sherpaonnx2pass sherpaonnxasr sherpaonnxlangid sherpaonnxofflinemodelconfig sherpaonnxofflinerecognizer sherpaonnxofflinetransducermodelconfig sherpaonnxofflinettswrapper sherpaonnxonlinemodelconfig sherpaonnxonlinerecognizerconfig sherpaonnxsimulatestreamingasr sherpaonnxspokenlanguageidentificationwrapper sherpaonnxsubtitle sherpaonnxttslexicon sherpaonnxttsphonemize sherpaonnxviewmodel startoftranscript subtitleviewmodel whispertimestamplogitsprocessor xcframework zipformer
+host: githubusercontent githubusercontent.com colab.dev github huggingface raw.githubusercontent.com tesla xeon
 licence: eula licensor merchantability nc sa www.apache.org
 part: bitbucket.org code.videolan.org koniwa libavcodec libavutil libx264 libx265 siwis tnc
 stub: args.test logger.info o packaging@24.0 senha-falsa@127.0.0.1 sk-test-nao-vaze-esta-chave
@@ -4247,7 +4250,8 @@ HEXID = re.compile(r"[0-9a-f]{7,64}|[a-z]{1,3}\d+[a-z0-9]*")
 PATTERNS = {
     "email": r"[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}\b",
     "path": r"/home/\w[\w.-]*|/Users/\w[\w.-]*|[A-Za-z]:\\Users\\|-home-\w+-",
-    "secret": r"gh[pousr]_\w{20,}|github_pat_\w+|hf_[A-Za-z0-9]{30,}|sk-[A-Za-z0-9]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|eyJ[\w-]{10,}\.[\w-]{10,}|x-access-token:\w",
+    "secret": r"gh[pousr]_\w{20,}|github_pat_\w+|hf_[A-Za-z0-9]{30,}|sk-[\w-]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|eyJ[\w-]{10,}\.[\w-]{10,}"
+              r"|x-access-token:\w|Bearer\s+[\w.~+/=-]{16,}|[?&](?:token|access_token|api_key|key)=[^&\s\"'<>`]{8,}",
 }
 
 def classify(kind, term):
@@ -4309,7 +4313,7 @@ sys.exit(1 if out else 0)
 
 recomendado, aplicado com a autorização do dono: the boundary below is the recommended one, applied under the authorization of 2026-11-29 ("o que preciso decidir? só faz o recomendado aí"). The recommendation for every item and class is the same as in rounds 1 and 2: **leave the history as it is**. A force-push would rewrite every later SHA and every Colab run record, and the pre-rewrite chain can only be purged by GitHub Support, which the owner put off (`sem suporte GitHub`, 2026-11-28).
 
-**The ref set.** Every commit of `main` and of the pre-rewrite chain of `55f873b` (94 commits not reachable from `main`, which GitHub still serves by SHA, T28 step 9). One occurrence is one added line of a commit's diff, at its line number in that commit's tree, or one line of a commit message.
+**The ref set.** Every commit of `main` and of the pre-rewrite chain of `55f873b` (94 commits not reachable from `main`, which GitHub still serves by SHA, T28 step 9). One occurrence is one added line of a commit's diff, at its line number in that commit's tree, or one line of a commit message. The command needs `55f873b` and its chain in the local object store. No branch points at them since T28; on 2026-12-01 the local orchestration refs `refs/t3/orchestration-v2/checkpoints/*` and the reflog still reach them. If a clean-up removes them, a fetch of that SHA from GitHub is the way to try to get them back (`not run`).
 
 **Inside the boundary: listed one by one.** An e-mail address, a machine path, a secret, an account (the owner of a `github.com/`, `huggingface.co/` or `githubusercontent.com/` URL that no row of `THIRD_PARTY.md` links at HEAD: a person's or a company's account), and a trailer or footer line of a commit message, which is where a person is named. The owner's company and client names are inside too.
 
@@ -4323,12 +4327,12 @@ recomendado, aplicado com a autorização do dono: the boundary below is the rec
 
 | Category and hash | Commit, site | Pre-rewrite pair | Last in the tree |
 |---|---|---|---|
-| account, the owner's own (`96def1ad`) | `0605551:README.md:18` and `:60`; `3d6d0f9:README.md:82` | `3846b42:README.md:18` and `:60`; also `3846b42` message line 9 | removed from the tree by `b642ed9` |
+| account, the owner's own (`96def1ad`), with the name of the owner's external M1 repository (`88914d09`) in the same links | `0605551:README.md:18` and `:60`; `3d6d0f9:README.md:82` | `3846b42:README.md:18` and `:60`; also `3846b42` message line 9 | removed from the tree by `b642ed9` |
 | account, three persons with a third-party implementation (`84b1c88b`, `77e078ec`, `75c97a53`) | `0605551:README.md:103` | `3846b42:README.md:103` | removed by `55bd30a` |
 | account, an organization with a third-party implementation (`67e5a302`) | `0605551:README.md:103` | `3846b42:README.md:103` | removed by `55bd30a` |
 | account, a person with a mobile runtime wrapper (`2a5d9baa`) | `0605551:README.md:104` | `3846b42:README.md:104` | removed by `55bd30a` |
 | account, a company, in the old ONNX Runtime link (`9fbf261b`) | `72cbb49:THIRD_PARTY.md:64` | `647452c:THIRD_PARTY.md:64` | removed by `1f01fe2` (pair `6c9e803`) |
-| trailer: the footer, which names a person (the owner) and a coding assistant product (`efd01d96`, the whole line) | — | `3846b42` message line 9 | never in a tree; `3846b42` is the only commit with a trailer or footer |
+| trailer: the footer, which names a person, the owner (`8319626b`, the name; `96def1ad`, the account), and a coding assistant product (`a625159d`); `efd01d96` is the whole line | — | `3846b42` message line 9 | never in a tree; `3846b42` is the only commit with a trailer or footer |
 
 Nothing else: 0 e-mail addresses (the matches are the synthetic placeholders), 0 machine paths, 0 secrets, 0 trailers on `main`. The owner's company and client names: 0 hits, by a word-bounded search of the ref set with a list the planner holds outside the repo, so the review cannot rerun that part (`not run` by the review).
 
@@ -4356,7 +4360,8 @@ REFS = ["main", "55f873b"]  # main, and the pre-rewrite chain that GitHub still 
 CHECKS = {
     "email": r"[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}\b",
     "path": r"/home/\w[\w.-]*|/Users/\w[\w.-]*|[A-Za-z]:\\Users\\|-home-\w+-",
-    "secret": r"gh[pousr]_\w{20,}|github_pat_\w+|hf_[A-Za-z0-9]{30,}|sk-[A-Za-z0-9]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|eyJ[\w-]{10,}\.[\w-]{10,}|x-access-token:\w",
+    "secret": r"gh[pousr]_\w{20,}|github_pat_\w+|hf_[A-Za-z0-9]{30,}|sk-[\w-]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|eyJ[\w-]{10,}\.[\w-]{10,}"
+              r"|x-access-token:\w|Bearer\s+[\w.~+/=-]{16,}|[?&](?:token|access_token|api_key|key)=[^&\s\"'<>`]{8,}",
     "account": r"(?:github\.com|huggingface\.co(?:/datasets)?|githubusercontent\.com)/([\w.-]+)",
     "trailer": r"(?i)^\s*(?:co-authored-by|signed-off-by|committed by|assisted by)\b.*",
 }
@@ -4430,7 +4435,7 @@ for c, hs in CLASSES.items():
 | `241f6b2` | `8db8ac4` | `docs(plan): remove from the plan the names T25 treats as a leak` | seven lines of `docs/PLAN.md`: 19, 103, 236, 1511 and 1514 for `7d3194f7`, and 17 and 1311 for `9e66a118` |
 | `42af95d` | `7dc6365` | `docs(plan): record the T25 leak sweep` | adds the T25 record |
 
-Each pair has the same tree, and `830bc55` has the parent `513a226`, as `288c2f9` does. `2e21ec9` corrects the five places of the T25 Status that credited the code to `8db8ac4` and the plan lines to `7dc6365`. The pre-rewrite line of the `--server-url` help is `77c05b3:src/hybrid_voice_kit/pipeline/__main__.py:60`, the same text in `8162aae`.
+Each pair has the same tree, and `830bc55` has the parent `513a226`, as `288c2f9` does. The three old SHAs were never pushed and no branch points at them; on 2026-12-01 the reflog of the round-2 rewording still keeps them, and `git cat-file -t` gives `commit` for each. The checks of this table need them in the local object store. `2e21ec9` corrects the five places of the T25 Status that credited the code to `8db8ac4` and the plan lines to `7dc6365`. The pre-rewrite line of the `--server-url` help is `77c05b3:src/hybrid_voice_kit/pipeline/__main__.py:60`, the same text in `8162aae`.
 
 #### R3-5. Note 5: the FLEURS texts
 
