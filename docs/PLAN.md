@@ -1734,7 +1734,7 @@ The T23b row counts one CLI process per turn and repetition: 3 turns × 1 repeti
 
 ## T24. README state and `THIRD_PARTY.md` audit
 
-- **Status:** reopened for rounds 3, 4 and 5 ("Round 3 of T24", "Round 4 of T24" and "Round 5 of T24"). Rounds 1 and 2 were done, in commits `57e98b4` (the `THIRD_PARTY.md` audit), `d123d51` (the new test) and `3d6d0f9` (the `README.md`), on 2026-11-29 on the local machine (Linux x86_64, 8 CPUs, Python 3.12.3), on top of `231c20d`. They are local commits: this child does not push. Round 2 of the review is in `7fa206f` (the licence table), `1af9e55` (the test), `b642ed9` (the trainer link), `55bd30a` (the generic table and prior art), `8f4713a` (the readiness wait), `646fbe8` (the routed share and the app) and `a91521e` (the M5 link and this record).
+- **Status:** reopened for rounds 3, 4, 5 and 6 ("Round 3 of T24", "Round 4 of T24", "Round 5 of T24" and "Round 6 of T24"). Rounds 1 and 2 were done, in commits `57e98b4` (the `THIRD_PARTY.md` audit), `d123d51` (the new test) and `3d6d0f9` (the `README.md`), on 2026-11-29 on the local machine (Linux x86_64, 8 CPUs, Python 3.12.3), on top of `231c20d`. They are local commits: this child does not push. Round 2 of the review is in `7fa206f` (the licence table), `1af9e55` (the test), `b642ed9` (the trainer link), `55bd30a` (the generic table and prior art), `8f4713a` (the readiness wait), `646fbe8` (the routed share and the app) and `a91521e` (the M5 link and this record).
   - **The audit.** The sources were read from the extras of `pyproject.toml` (base, `dev`, `bench`, `train`, `pipeline` and `wake`), from `colab/m2_bench.sh`, `colab/m3_train.sh` and `colab/m4_run.sh`, and from `BACKEND_FILES` of `bench.stt` and `bench.tts` plus `BACKENDS`, `VOICES` and `BACKBONES`. Every model, voice, dataset, runtime and library they name has a row with its licence and its pinned version or revision. The `PyAV` row was already in, from F-04.
   - **`THIRD_PARTY.md`.** The openWakeWord and TFLite Runtime rows moved to *Runtimes and phonemizers*. The ONNX Runtime "Used for" cell now names sherpa-onnx (`parakeet-v3-int8`, `whisper-small-int8`), kokoro-onnx, Piper, Silero VAD and the openWakeWord ONNX path of the `wake` extra. The four GPL rows (`piper-tts`, `espeak-ng`, `phonemizer`, `espeakng-loader`) say they serve only the measurement runs (the T09 benchmark and the T23 measurement), never shipped. The audit also added the `huggingface_hub` row: `colab/m4_run.sh` imports it for `snapshot_download`; its licence is Apache-2.0, 1.33.0, read from the PyPI JSON on 2026-11-29 without downloading a model. No owner decision was added.
   - **Red, then green.** With the new `tests/test_third_party.py` and the table before the audit, `.venv/bin/python -m pytest -q tests/test_third_party.py` gave 3 failed, 2 passed: the reds were `test_openwakeword_and_tflite_are_runtimes`, `test_onnx_runtime_names_every_user` and `test_gpl_rows_serve_the_measurement_only`. The dependency and backend-id tests were green before and after, because those rows already existed. After the `THIRD_PARTY.md` change, the same command gave 5 passed.
@@ -1765,6 +1765,12 @@ The T23b row counts one CLI process per turn and repetition: 3 turns × 1 repeti
   - **Round 5.** The planner fixed the round-4 review directly ("Round 5 of T24"), on 2026-11-30 on the local machine (Linux x86_64, 8 CPUs, Python 3.12.3), on top of `869cc6f`, in nine commits: `62d4180` (the tables), `a106955` (the workflows), `d60e200` (the pins, URLs and download calls of the scripts), `837cc57` (the installs and the `pyproject.toml` tables), `5998103` (the JSON types), `edb9e25` (the wheel name and the module docstring), `8a18bc5` (R5-0, R4-1 and this record), `11e187a` (the accepted script forms, anchored on both sides) and the commit `docs(plan): record the T24 round-5 anchoring fix` (this record, updated).
     - Red, then green: with the test of `869cc6f` on its tree, the nine mutations of the review and the fifteen of the planner give 11 passed each; with the test of `11e187a` on its tree, each one fails its named test (R5-2). Five of the fifteen (S5, S6, S7, P2 and F1) still gave 11 passed with the test of `edb9e25`, which `11e187a` fixed. The 37 mutations of R4-3 keep the counts of its "New test" column.
     - `.venv/bin/python -m pytest -q` gave 876 passed, `.venv/bin/ruff check .` was clean and `bash -n colab/m4_run.sh` gave 0 before each of the nine commits. Round 5 adds no test function, so each of the nine commits holds 876 tests.
+    - `THIRD_PARTY.md`, `README.md` and `benchmarks/results/installed.json` are byte for byte the files of `869cc6f`.
+    - `not run`: every model, the CI versions (O6), the phone runs, and CI on these commits, which are not pushed.
+  - **Round 6.** The planner fixed the round-5 review directly ("Round 6 of T24"), on 2026-12-01 on the local machine (Linux x86_64, 8 CPUs, Python 3.12.3), on top of `06b64ea`, in five commits: `4c1aeb0` (the `pip` lines), `0c4b253` (the pin of an unrecorded extra), `dd4fffe` (the wheel tags), `c3112d6` (a pipe in a heading) and the commit `docs(plan): record T24 round 6` (R4-1, R5-0, the Round 5 corrections, "Round 6 of T24" and this record).
+    - Red, then green: the five mutations of the review that passed and the four of the planner (G1–G9 of R6-2) give 11 passed with the test of `06b64ea` on its tree, and fail their named test with the test of `c3112d6` on its tree. With the whole suite, G1, G3, G4 and G5 give 876 passed on `06b64ea` and fail at `c3112d6` (R6-2).
+    - The 61 mutations of R4-3 and R5-2 give the counts of their "New test" columns at `c3112d6`, and so do the runs of R6-3.
+    - `.venv/bin/python -m pytest -q` gave 876 passed, `.venv/bin/ruff check .` was clean and `bash -n colab/m4_run.sh` gave 0 before each of the five commits. Round 6 adds no test function, so each of the five commits holds 876 tests.
     - `THIRD_PARTY.md`, `README.md` and `benchmarks/results/installed.json` are byte for byte the files of `869cc6f`.
     - `not run`: every model, the CI versions (O6), the phone runs, and CI on these commits, which are not pushed.
 - **Goal:** the README claims only what ran, and every source is listed with its licence (B5).
@@ -3261,13 +3267,13 @@ Eight tests read `THIRD_PARTY.md`, all through one shared reader, and fail when 
 
 | Test | Reads, and fails on what it cannot read | Compares with `==` |
 |---|---|---|
-| `test_every_pyproject_requirement_has_a_row` | `pyproject.toml` with `tomllib`: `[build-system].requires`, `dependencies` and every extra, each a list of strings; a top-level table other than `[build-system]`, `[project]` and `[tool]` fails. In `colab/*.sh` and the workflows, outside a comment line, every line with the word `pip` and then the word `install` is, from its first `pip` word to its end, `pip install -e '.[<extras>]'` or `pip install --upgrade pip`; every file of `colab/` is a `*.sh` script | the name of each requirement against the first cell of one distribution row: for the four `ALIASES`, the exact cell they give; for any other name, both in PEP 503 form |
+| `test_every_pyproject_requirement_has_a_row` | `pyproject.toml` with `tomllib`: `[build-system].requires`, `dependencies` and every extra, each a list of strings; a top-level table other than `[build-system]`, `[project]` and `[tool]` fails. In `colab/*.sh` and the workflows, the lines with the word `pip`, as the installs item of R5-0 says; every file of `colab/` is a `*.sh` script | the name of each requirement against the first cell of one distribution row: for the four `ALIASES`, the exact cell they give; for any other name, both in PEP 503 form. A requirement of an extra that no run recorded (`UNRECORDED_EXTRAS`, that is `wake`) must be `name==version`, and that version must be the first token, up to its first space, of a `"; "` statement of the version cell of its row |
 | `test_every_backend_id_has_a_row` | `stt.BACKENDS`, `tts.VOICES` and `train.BACKBONES` | each id against a whole first cell of *Backend ids*, without backticks |
 | `test_openwakeword_and_tflite_are_runtimes` | the tables | `openWakeWord` and `TFLite Runtime` against whole first cells of *Runtimes and phonemizers*, and against none of *Models, voices and datasets* |
 | `test_onnx_runtime_names_every_user` | the tables | the whole *Used for* cell of `ONNX Runtime` against `ONNX_RUNTIME_USERS` |
 | `test_gpl_rows_serve_the_measurement_only` | the tables | the whole *Commercial use* cell of `piper-tts`, `espeak-ng`, `phonemizer` and `espeakng-loader` against `GPL_CELLS`, where `espeakng-loader` has its own text |
-| `test_the_manifest_is_well_formed` | the manifest, with `json`: `records` an object, `rule` and each record text strings, `distributions` a list of objects, and `name`, `version` and `record` strings | the top keys against `records`, `rule` and `distributions`; the record names against `RECORDS`; the keys of each entry against `FIELDS`; `wheel` is `null` for `local-dev`, and for `t23b` a wheel file name whose parts hold only the characters that the wheel spec allows (no path separator, no space) and whose PEP 503 distribution and version equal the entry's |
-| `test_the_manifest_holds_every_recorded_requirement` | `pyproject.toml` and the installs, as the first test reads them; a requirement with `==` must be `name==version` | `(name, the whole version after ==)` against a `(name, version)` of the manifest |
+| `test_the_manifest_is_well_formed` | the manifest, with `json`: `records` an object, `rule` and each record text strings, `distributions` a list of objects, and `name`, `version` and `record` strings | the top keys against `records`, `rule` and `distributions`; the record names against `RECORDS`; the keys of each entry against `FIELDS`; `wheel` is `null` for `local-dev`, and for `t23b` a wheel file name whose parts hold only the characters that the wheel spec allows (no path separator, no space), whose three tags are each one or more non-empty components joined by dots, and whose PEP 503 distribution and version equal the entry's |
+| `test_the_manifest_holds_every_recorded_requirement` | `pyproject.toml` and the installs, as the first test reads them, without the requirements of `wake`; a requirement with `==` must be `name==version` | the PEP 503 name of each requirement against a name of the manifest, and `(name, the whole version after ==)` against a `(name, version)` of the manifest |
 | `test_every_installed_distribution_has_its_row_version_and_licence` | the manifest and the tables | the row as in the first test; the version against the first token, up to its first space, of a `"; "` statement of the version cell, where the rest of that statement is exactly ``(local `.venv`)`` for `local-dev` and anything else for `t23b`; and `declared` against the whole Licence cell or a whole backticked span of it |
 | `test_every_run_record_package_is_in_the_manifest` | each result JSON: a `run` object, a `score_run` that is absent, `null` (what the TTS bench writes before it scores) or an object, and in each record a `packages` object of string versions | `(PEP 503 name, version)` against a pair of the manifest |
 | `test_every_pinned_download_has_a_model_row` | `colab/*.sh`, outside comment lines. Every word that ends in `_REPO`, `_REV` or `_RELEASE` is its one `NAME="value"` assignment, at the start of a line, with a value of its kind (`<owner>/<name>`, 40 hex digits, or a tag), or a plain `$NAME` or `${NAME}`. Every word with `://`, `github.com` or `huggingface.co`, in any case, is the `download_hf` URL `https://huggingface.co/$repo/resolve/$revision/$path`, inside the `download_hf` function and once per script, or `https://github.com/<owner>/<repo>/releases/download/$<NAME>_RELEASE/<file>`. Every download call is `download_hf "$<N>_REPO" "$<N>_REV"`, each a whole argument, or `snapshot_download(repo_id='$<N>_REPO', revision='$<N>_REV')`; `hf_hub_download`, `from_pretrained`, `huggingface-cli` and `hf download` fail. Then `fleurs` and `train.BACKBONES` | `(repository, version cell)` of a *Models, voices and datasets* row. The Source link is one `https` URL with no query or fragment, on `huggingface.co` (with `datasets/` for a dataset) or `github.com`, and its repository is that prefix and the next two path segments. The version cell is whole: `` `<revision>` `` or `` tag `<tag>` `` |
@@ -3363,7 +3369,7 @@ Outside the re-check, and not a CHANGES of round 4:
 
 Fixed on 2026-11-30 (UTC) on the local machine (Linux x86_64, 8 CPUs, Python 3.12.3), on top of `869cc6f`. The review of round 4 returned CHANGES on `869cc6f`, with six blocking findings and one note. It confirmed findings 2 to 9 of round 3, the 37 mutations of R4-3, 876 passed at each commit, the PyAV cell against the `METADATA` of its wheel, the Quick start, the hashes and the leak search. The planner fixed round 5 directly, with no implementer.
 
-- **Why round 4 missed these.** R4-1 promised that each test reads its input whole or fails, but each reader found its candidates by the shape of the one form it accepted: `uses` followed by a colon, a `NAME=` line, a release URL with a lower-case `github.com`, a line that starts with `|`. A valid form with another shape was never a candidate, so it was skipped instead of failing: the explicit `? uses` key, `+=`, a second assignment, `GITHUB.COM`, a second leading `|`. The JSON reader turned a value of the wrong type into an empty inventory, and the wheel pattern took any character but `-`. Round 5 changes how a reader finds its candidates: by a token that is wider than every form, as R5-0 writes.
+- **Why round 4 missed these.** R4-1 promised that each test reads its input whole or fails, but each reader found its candidates by the shape of the one form it accepted: `uses` followed by a colon, a `NAME=` line, a release URL with a lower-case `github.com`, a line that starts with `|`. A valid form with another shape was never a candidate, so it was skipped instead of failing: the explicit `? uses` key, `+=`, a second assignment, `GITHUB.COM`, a second leading `|`. The JSON reader turned a value of the wrong type into an empty inventory, and the wheel pattern took any character but `-`. Round 5 changes how a reader finds its candidates: by a token, as R5-0 writes.
 - **Why each round found more.** No one had written which edits the tests must catch, so the implicit goal became "reject any edit an adversary makes to the inputs", which has no end. R5-0 writes the goal, and the re-check rule of round 5 limits a finding to it.
 
 #### R5-0. Threat model of the T24 tests
@@ -3372,16 +3378,16 @@ This scope is recorded as "recomendado, aplicado com a autorização do dono", t
 
 **What the tests must catch.** An honest edit by a later task, a person's or an agent's, that leaves `THIRD_PARTY.md` behind the inputs of R3-1, or that breaks a value of the table that R4-1 compares:
 
-- I1: a requirement added to or re-pinned in `pyproject.toml`, and a distribution that a Colab script or a workflow installs without going through `pyproject.toml`;
+- I1: a requirement added to `pyproject.toml` or its `==` pin changed, and a distribution that a Colab script or a workflow installs with `pip` without going through `pyproject.toml`;
 - I2: a distribution added to or changed in the manifest, and a package of a run record in a result JSON;
 - I3: a backend id added to a registry;
 - I4: a pin added or changed in `colab/*.sh`, a download added there, and a pin of `fleurs` or `train.BACKBONES`;
 - I5: an action added to a workflow, or its ref changed;
 - the table: a row deleted, moved, duplicated, or changed in a cell that R4-1 compares.
 
-Each of these changes a source that a run installs, downloads or executes, and the table is the only record of its licence (B5). The later task picks the form of its edit, so the tests must see it in any form that the tool reading the file accepts: bash, the YAML of the CI host, GFM, JSON or TOML.
+Each of these changes a source that a run installs, downloads or executes, and the table is the only record of its licence (B5).
 
-**What a reader does with a form it does not know: it fails**, and names the file and the line. Each reader finds its candidates by a token, outside a comment line (a line whose first non-blank character is `#`), and accepts one form per token:
+**What a reader does with a form it does not know: it fails.** Each reader finds its candidates by a token and accepts only the forms that this list gives for that token. The readers of `colab/` and `.github/workflows` skip a comment line, a line whose first non-blank character is `#`:
 
 - **`THIRD_PARTY.md`.** Token: a pipe anywhere in a line; an HTML tag, a code fence or an escaped pipe anywhere in the file. Accepted: a row that starts and ends with a pipe, in a run with a blank line before and after it, split as GFM splits it and with the header's cell count. A tag, a fence or an escaped pipe has no accepted form.
 - **`.github/workflows`.** Token: any file of the folder, and the word `uses` in any case. Accepted: a `*.yml` or `*.yaml` file, and one `- uses: <owner>/<repo>@<ref>` line, with optional quotes and an optional ` #` comment.
@@ -3389,11 +3395,11 @@ Each of these changes a source that a run installs, downloads or executes, and t
 - **`colab/`.** Token: any file of the folder. Accepted: a `*.sh` script.
 - **`colab/*.sh`, URLs.** Token: a word with `://`, `github.com` or `huggingface.co`, in any case. Accepted: the `download_hf` URL `https://huggingface.co/$repo/resolve/$revision/$path`, inside the `download_hf` function and once per script, and `https://github.com/<owner>/<repo>/releases/download/$<NAME>_RELEASE/<file>`.
 - **`colab/*.sh`, download calls.** Token: `download_hf`, `snapshot_download`, `hf_hub_download`, `from_pretrained`, `huggingface-cli` and `hf download`. Accepted: the `download_hf() {` definition, `download_hf "$<N>_REPO" "$<N>_REV"` with each a whole argument, `import snapshot_download` followed by `;`, and `snapshot_download(repo_id='$<N>_REPO', revision='$<N>_REV')`. The other four have no accepted form.
-- **`colab/*.sh` and the workflows, installs.** Token: the word `pip`, then the word `install`. Accepted, from the first `pip` word of the line to its end: `pip install -e '.[<extras>]'` and `pip install --upgrade pip`.
+- **`colab/*.sh` and the workflows, installs.** Token: the word `pip` or `pip3`. Accepted, as the whole line after its indentation: `pip install -e '.[<extras>]'`, `pip install --upgrade pip` and `pip uninstall -y <names>`, each with an optional `python -m` before it. In a workflow, that line must also be inside a block whose header line is exactly `run: |` (or `- run: |`), since YAML keeps the line breaks of that block; under `run: |-` it fails. So a command split over two lines, by a `\` or by a folded YAML scalar, fails, and so does a line with the word `pip` that installs nothing, such as `pip list` or `cache: pip`. A command without the word `pip`, such as `pipx install`, is not a candidate.
 - **`pyproject.toml`.** Token: every top-level table, and every requirement list. Accepted: `[build-system]`, `[project]` and `[tool]`, and lists of strings.
 - **The JSON files.** Token: every value that a test iterates. Accepted: the type the test expects. The manifest's `records` is an object, `rule` and the record texts are strings, and its entries are objects with string `name`, `version` and `record`. Each result JSON has a `run` object, a `score_run` that is absent, `null` or an object, and a `packages` object of string versions. A repeated key fails.
 
-A false red on an honest edit costs one rewrite into the accepted form, and the message names the line; a false green costs a source without its licence. So a form outside this list fails even when its tool accepts it, such as a step with `id` before `uses`. The token and the accepted form decide every case: an edit whose token is in this list and whose form is not accepted fails. Each accepted form is matched whole, on both sides, so a prefix or a suffix around it is not that form.
+A false red on an honest edit costs a rewrite into an accepted form, or a reviewed change of the test when no accepted form fits, as for `cache: pip`; a false green costs a source without its licence. So a form outside this list fails even when its tool accepts it, such as a step with `id` before `uses`. The token and the accepted form decide every case: an edit whose token is in this list and whose form is not accepted fails. Each accepted form is matched whole, on both sides, so a prefix or a suffix around it is not that form.
 
 **What stays out, and why.**
 
@@ -3415,13 +3421,13 @@ A false red on an honest edit costs one rewrite into the accepted form, and the 
 | Finding | Commit | What changed |
 |---|---|---|
 | 1 | `a106955` | Every line with the word `uses`, in any case, outside a comment line, must be one `- uses: <owner>/<repo>@<ref>` line, and every file of `.github/workflows` must be `*.yml` or `*.yaml`. CI installs `.[dev]`, that is `pytest` and `ruff`, and no YAML parser, so the reader keeps the one-line form and rejects the others, as the finding allows. |
-| 2 | `d60e200` | Each word that ends in `_REPO`, `_REV` or `_RELEASE` is its one assignment, validated before it is stored, or a plain expansion: a second assignment, `+=` or any other use fails. Every URL, and every `github.com` or `huggingface.co` word in any case, must be the `download_hf` URL or a release URL with a lower-case host. Every download call passes a `*_REPO` and its `*_REV`. |
-| 3 | `62d4180` | A row loses one outer pipe per end and keeps its empty cells, so a second leading pipe changes the cell count and fails. Every line with a pipe must be a row, with a blank line before and after its table, and an HTML tag or an escaped pipe fails. |
+| 2 | `d60e200` | Each word that ends in `_REPO`, `_REV` or `_RELEASE` is its one assignment, validated before it is stored, or a plain expansion: a second assignment, `+=` or any other use fails. Every URL, and every `github.com` or `huggingface.co` word in any case, must be the `download_hf` URL or a release URL with a lower-case host. Every download call passes a `*_REPO` and its `*_REV`. At `d60e200`, S5, S6 and S7 of R5-2 and a second `download_hf` function (R6-3) still gave 11 passed; `11e187a` closes them. |
+| 3 | `62d4180` | A row loses one outer pipe per end and keeps its empty cells, so a second leading pipe changes the cell count and fails. Every line with a pipe, but a `## ` heading, must be a row, with a blank line before and after its table, and an HTML tag or an escaped pipe fails. A pipe in a heading fails from `c3112d6` on (R6-1). |
 | 4 | `5998103` | Each result JSON needs a `run` object; `score_run` is absent, `null` or an object; `packages` is an object of string versions. |
 | 5 | `edb9e25` | Each part of the wheel name takes only the characters that the wheel spec allows, and the build tag starts with a digit, so a `/`, a `\` or a space fails before the distribution and the version are compared. |
 | 6 | `8a18bc5` | The R4-1 paragraph names the eight tests that read `THIRD_PARTY.md` and the three that do not, and says that the shared reader checks the structure of *Host tools* but that no test looks a row up there. The other R4-1 sentences that round 5 made false are rewritten too ("What round 5 supersedes"). |
 | 7 | `5998103` | The manifest's `records` must be an object, so a list of its names fails. `rule`, the record texts and the string fields of each entry are typed too. |
-| — | `837cc57` | Not a finding, but the class of R5-0 I1: a `pip install` of a name in a script or a workflow, and a `[dependency-groups]` table, now fail. |
+| — | `837cc57` | Not a finding, but the class of R5-0 I1: a name after the accepted `pip install` of a line (P1), and a `[dependency-groups]` table (Q1), now fail. A name before it on the line (P2) still gave 11 passed until `11e187a`, and a command split over two lines (G1, R6-2) until `4c1aeb0`. |
 | — | `11e187a` | Found by the planner's own check, after `8a18bc5`. Three accepted forms were matched as a prefix or a suffix: `"$ASR_REV"0` after the accepted `download_hf` prefix (S5), a pin word with a lower-case prefix, which the pin reader did not see while the download call took it (S6), and a named package before an accepted `pip install` at the end of the line (P2). A copy of `download_hf` under another name reused its URL with literal arguments (S7), and a non-`.sh` file in `colab/` was not read (F1). Each accepted form is now matched whole, a pin is any word that ends in `_REPO`, `_REV` or `_RELEASE`, the `download_hf` URL is accepted only inside that function and once per script, and every file of `colab/` must be `.sh`. |
 
 #### R5-2. Mutations
@@ -3431,7 +3437,7 @@ Each mutation was applied to a scratch copy of `git archive` of the tree named, 
 | # | Class | Mutation | Named test | Old test | New test |
 |---|---|---|---|---|---|
 | N5yaml | finding 1 | the `actions/setup-python` step written with the explicit key `- ? uses` and `: actions/setup-python@v7` on the next line, and its row deleted | `ci` | 11 passed | 1 failed, 10 passed |
-| N5dash | finding 1 | the same step written `- id: test-python`, then `uses: actions/setup-python@v7` | `ci` | 11 passed | 1 failed, 10 passed |
+| N5dash | finding 1 | the same step written `- id: test-python`, then `uses: actions/setup-python@v7`, its row kept | `ci` | 11 passed | 1 failed, 10 passed |
 | N5shell | finding 2 | `ASR_REV+="0"` after the `ASR_REV` assignment of `colab/m2_bench.sh` | `pinned` | 11 passed | 1 failed, 10 passed |
 | N5shadow | finding 2 | `ASR_REV="bad"` before that assignment | `pinned` | 11 passed | 1 failed, 10 passed |
 | Nurl | finding 2 | a Kokoro release URL of `colab/m2_bench.sh` with the host `GITHUB.COM` and the repository `example-org/example-model` | `pinned` | 11 passed | 1 failed, 10 passed |
@@ -3455,7 +3461,7 @@ Each mutation was applied to a scratch copy of `git archive` of the tree named, 
 | P2 | anchoring | `pip install example-package && ` before the install of the `colab/m4_run.sh` setup | `pyproject`, `holds` | 11 passed | 2 failed, 9 passed |
 | F1 | anchoring | a new `colab/fetch.py` that calls `hf_hub_download` on `example-org/example-model` | `pinned` | 11 passed | 3 failed, 8 passed: every test that reads `colab/` |
 
-The YAML of N5yaml, N5dash and Y1 is valid: PyYAML 6.0.1 of the system Python, outside the `.venv` and outside the tests, read each one as the same step as the original. Each red was read from its message on the tree of `11e187a`: the line, the word, the URL or the value of that mutation, not another check. S5, S6, S7, P2 and F1 gave 11 passed with the test of `edb9e25` on its tree.
+The YAML of N5yaml, N5dash and Y1 is valid: PyYAML 6.0.1 of the system Python, outside the `.venv` and outside the tests, read each one as a step with the `uses` and the `with` of the original; N5yaml and Y1 add no key, and N5dash adds `id: test-python` (R6-3). S5, S6, S7, P2 and F1 gave 11 passed with the test of `edb9e25` on its tree.
 
 The 37 mutations of R4-3, on the tree of `11e187a`, are all red on their named tests, with the counts of the "New test" column of R4-3. M7 still gives 2 failed, M11 4, B2 2, B3 8, B4 8, C1 2 and C2 4, and each of the others 1 failed, 10 passed.
 
@@ -3473,6 +3479,159 @@ Outside the re-check, and not a CHANGES of round 5:
 - **A new mutation is a finding only if it is a change that R5-0 says the tests catch,** written with a token of its list in a form that is not the accepted one, and the tests stay green. A mutation outside R5-0 is a note: one that "What stays out" lists, or one with no token in the list. A note can go to the orchestrator as a proposal.
 - **The `Author` header** of the commits, by the exception of finding 1 of round 3 ("Round 4 of T24").
 - everything that R3-8 and the re-check rule of round 4 already put outside.
+
+### Round 6 of T24
+
+Fixed on 2026-12-01 (UTC) on the local machine (Linux x86_64, 8 CPUs, Python 3.12.3), on top of `06b64ea`. The review of round 5 returned CHANGES on `06b64ea`, with six blocking findings. It confirmed findings 1 to 6 and note 7 of round 4, the 61 mutations of R4-3 and R5-2, 876 passed at each of the nine round-5 commits, the scope, the leak search and the record of R5-0. The planner fixed round 6 directly, with no implementer. A first round-6 planner was stopped on 2026-11-30 before any commit; its one uncommitted edit, the `pip` reader, was checked here by the mutations of R6-2 and committed as `4c1aeb0`.
+
+- **Two kinds of finding.** Findings 1 and 2 are holes of R5-0: an honest edit left `THIRD_PARTY.md` behind with the whole suite green. Round 6 closes them in the test. Findings 3 to 6 are sentences of R4-1, R5-0 and R5-2 that promised more than the code did. For each one, round 6 took the smaller change that makes the plan true: the code for 3 and 4, where one pattern or one assert does it, and the sentence for 5 and 6.
+- **The sentences.** Every sentence that round 5 wrote in R4-1, R5-0 and "Round 5 of T24" about what a reader does was checked against a run, and so was every sentence that round 6 wrote. The runs are in R6-2 and R6-3; the sentences that changed or went are in R6-4.
+
+#### R6-1. The findings, as edits
+
+| Finding | Commit | What changed |
+|---|---|---|
+| 1 | `4c1aeb0` | The token of the install reader is the word `pip` or `pip3` alone. Each such line, outside a comment line, must be one of three whole forms, and in a workflow it must be inside a `run: \|` block (R5-0). A command split by a `\` or by a folded YAML scalar is none of them, so it fails. |
+| 2 | `0c4b253` | `test_every_pyproject_requirement_has_a_row` requires each requirement of `wake` to be `name==version`, with that version stated in the version cell of its row (R4-1). The manifest comparison still leaves `wake` out, so the dependencies that `openwakeword` pulls in are still not required (O2). |
+| 3 | `dd4fffe` | Each of the three tags of a wheel name is one or more non-empty components joined by dots. Every wheel of the manifest still matches. |
+| 4 | `c3112d6` | A `## ` heading with a pipe fails, so "Any other line with a `\|` fails" of R4-1 holds as written. |
+| 5 | the `docs(plan)` commit of round 6 | R5-0 no longer says that a reader names the file and the line; it says that the reader fails. The same commit corrects the sentences of R6-4. |
+| 6 | the same commit | The PyYAML sentence of R5-2 says that N5dash adds `id: test-python` to the step. |
+
+#### R6-2. Mutations of the findings
+
+The round-5 scripts were not kept. A new script rebuilt the 61 mutations of R4-3 and R5-2 from the words of their rows, and on the tree of `06b64ea` each gave the count of its "New test" column. N5dash keeps its table row: with the row deleted, it gives 1 failed, 10 passed on the tree of `869cc6f`, not the 11 passed of its "Old test" column, and with the row kept it gives 11 passed there.
+
+Each mutation was applied to a scratch copy of `git archive` of the tree named, with `PYTHONPATH` set to the `src` of that copy, and each edit had to match exactly as many times as written. Then `.venv/bin/python -m pytest -q -p no:cacheprovider -rf --tb=line tests/test_third_party.py` ran in that copy, on 2026-12-01 on the local machine. A mutation counts as red only when its named test fails. The old test is the one of `06b64ea` on its tree, and the new test is the one of `c3112d6` on its tree; without a mutation, both give 11 passed. The whole suite is `.venv/bin/python -m pytest -q -p no:cacheprovider` in the same copy. The named tests are those of R5-2.
+
+| # | Finding | Mutation | Named test | Old test | New test | Whole suite, old → new |
+|---|---|---|---|---|---|---|
+| G1 | 1, the review's | in the `Install` step of the workflow, after `python -m pip install -e '.[dev]'`, a `python -m pip \` line and an `install example-package==1.0` line | `pyproject`, `holds` | 11 passed | 2 failed, 9 passed | 876 passed → 2 failed, 874 passed |
+| G2 | 1, the review's | the same two lines in the `setup` of `colab/m2_bench.sh`, after its `pip install -e '.[bench]'` | `pyproject`, `holds` | 11 passed | 2 failed, 9 passed | 3 failed, 873 passed → 5 failed, 871 passed |
+| G3 | 1, the planner's | a new workflow step with `run: >`, then `python -m pip install -e '.[dev]'` and `example-package==1.0` on two lines, which YAML folds into one command | `pyproject`, `holds` | 11 passed | 2 failed, 9 passed | 876 passed → 2 failed, 874 passed |
+| G4 | 2, the review's | `openwakeword==0.6.0` → `openwakeword==0.5.1` in `wake`, and in the expectation of `test_the_wake_extra_holds_openwakeword_and_the_pipeline_extra_does_not` | `pyproject` | 11 passed | 1 failed, 10 passed | 876 passed → 1 failed, 875 passed |
+| G5 | 2, the planner's | the same requirement written `openwakeword~=0.5.1`, in `wake` and in that expectation | `pyproject` | 11 passed | 1 failed, 10 passed | 876 passed → 1 failed, 875 passed |
+| G6 | 3, the review's | `-cp313-cp313-` → `-cp313.-cp313-` in the `torch` wheel of the manifest | `format` | 11 passed | 1 failed, 10 passed | — |
+| G7 | 3, the planner's | `-manylinux_2_28` → `-.manylinux_2_28` in that wheel, an empty first component of the platform tag | `format` | 11 passed | 1 failed, 10 passed | — |
+| G8 | 4, the review's | a `## Audit \| maintenance` section, with one line of text, before `## Notes` | `installed` | 11 passed | 8 failed, 3 passed: every test that reads the table | — |
+| G9 | 4, the planner's | `## Notes` → `## Notes \| audit` | `installed` | 11 passed | 8 failed, 3 passed | — |
+
+The review ran G1 with another package name; that run, repeated here, gives the same counts as G1. G2 breaks three setup tests of `tests/test_colab_scripts.py` with the old test too, because those tests fix the order of the commands of that script.
+
+At `c3112d6`, the 37 mutations of R4-3 give the counts of its "New test" column and the 24 of R5-2 the counts of its "New test" column, each red on its named test. For each red of these 61 and of R6-2 and R6-3, the script printed the line of `tests/test_third_party.py` whose assert failed, and that line is the check that the mutation targets.
+
+#### R6-3. Runs behind the reader sentences
+
+Each row ran as in R6-2, on the tree of `c3112d6` unless a tree is named. The rows marked "review" are the other 13 mutations of the round-5 review, rebuilt from its words; each was red with the test of `06b64ea` too. The `K` rows are probes: they show where a reader stops.
+
+| # | Sentence it backs | Mutation | Named test | Result |
+|---|---|---|---|---|
+| Pfence | a code fence fails (R4-1, R5-0) | a fenced block of one line before `## Notes` | `installed` | 8 failed, 3 passed |
+| Pescape | an escaped pipe fails | a backslash and a pipe between `Piper` and `Silero VAD` in the ONNX Runtime row | `onnx` | 8 failed, 3 passed |
+| E1, review | an HTML tag fails | `<b>` and `</b>` around `Silero VAD` in that row | `onnx` | 8 failed, 3 passed |
+| Pblank | a table has a blank line before it | the blank line above the *Backend ids* table removed | `backend` | 8 failed, 3 passed |
+| Pdelim | the second line of the run is the delimiter row | the delimiter row of *Backend ids* removed | `backend` | 8 failed, 3 passed |
+| Phost | the reader checks the structure of *Host tools* | a second leading pipe in its `adb` row | `installed` | 8 failed, 3 passed |
+| Phostdel | no test looks a row of *Host tools* up | its `CMake` row deleted | none | 11 passed |
+| Pdupbackend | one row per first cell, in *Backend ids* | the `silero-vad` row twice | `backend` | 1 failed, 10 passed |
+| Pdupci | the same, in *CI actions* | the `actions/checkout` row twice | `ci` | 1 failed, 10 passed |
+| P503dup | one row per PEP 503 form in the distribution sections | a copy of the `hf-xet` row whose first cell is `` `hf_xet` `` | `pyproject`, `installed` | 2 failed, 9 passed |
+| P503ok | a name that is not an alias is compared in PEP 503 form | the `faster-whisper` first cell written `faster_whisper` | none | 11 passed |
+| Wext | every file of `.github/workflows` is `*.yml` or `*.yaml` | a `notes.txt` there | `ci` | 3 failed, 8 passed: `ci`, and `pyproject` and `holds`, which read the workflows for their `pip` lines |
+| Wyaml | `*.yaml` is read | `tests.yml` renamed `tests.yaml` | none | 11 passed |
+| WUSES | the word `uses` in any case | `- USES: actions/setup-python@v7` | `ci` | 1 failed, 10 passed |
+| Wcomment | the workflow reader skips a comment line | `# - uses: example-org/example-action@v1` after the checkout step | none | 11 passed |
+| Waddaction | I5, an action added | a step `- uses: example-org/example-action@v1` | `ci` | 1 failed, 10 passed |
+| E2, review | a flow mapping fails | the `actions/setup-python` step as a flow mapping, its row deleted | `ci` | 1 failed, 10 passed |
+| E3, review | I5, a ref changed | `actions/checkout@v7` → `@v8` | `ci` | 1 failed, 10 passed |
+| E4, review | a pin word in another use fails | `readonly` before the `ASR_REV` assignment of `colab/m2_bench.sh` | `pinned` | 1 failed, 10 passed |
+| E5, review | I4, a pin changed | another 40-digit hex `ASR_REV` | `pinned` | 1 failed, 10 passed |
+| Sreponame | a `*_REPO` value of another kind fails | `ASR_REPO="whisper-large-v3"` | `pinned` | 1 failed, 10 passed |
+| Sbrace | `${NAME}` is accepted | `echo "reference ASR at ${ASR_REV}"` in `colab/m2_bench.sh` | none | 11 passed |
+| Saddpin | I4, a pin and a download added | `EXAMPLE_REPO="example-org/example-model"`, an `EXAMPLE_REV` of 40 `1` digits, and a `download_hf` of the two | `pinned` | 1 failed, 10 passed |
+| E7, review | the `download_hf` URL is `https` | `http` in that URL | `pinned` | 1 failed, 10 passed |
+| Stwice | the `download_hf` URL once per script | a second `download_hf` function in `colab/m2_bench.sh` | `pinned` | 1 failed, 10 passed |
+| Shfhub, Shfcli, Shfdl, E8 (review) | `hf_hub_download`, `huggingface-cli`, `hf download` and `from_pretrained` have no accepted form | each one, on the reference ASR or `example-org/example-model`, in a new line of a script | `pinned` | 1 failed, 10 passed each |
+| E6, review | every file of `colab/` is `*.sh` | a `colab/setup.bash` | `pinned` | 3 failed, 8 passed |
+| Sfleurs, Sbackbone | I4, a pin of `fleurs` or `train.BACKBONES` | `DATASET_REVISION`, or the `revision` of the backbone, set to 40 `1` digits | `pinned` | 1 failed, 10 passed each |
+| Sfrag | the Source link has no fragment | `#readme` after the Qwen link | `pinned` | 1 failed, 10 passed |
+| Ipip3 | the token `pip3` | `pip3 install example-package` after the install of the `colab/m4_run.sh` setup | `pyproject`, `holds` | 2 failed, 9 passed |
+| Ipip3ok | `pip3` before an accepted form | that install written with `pip3` | none | 11 passed |
+| K1 | `cache: pip` has no accepted form | `cache: pip` under the `with:` of `actions/setup-python` | `pyproject`, `holds` | 2 failed, 9 passed |
+| K2 | `pip list` has none | `pip list --format=freeze` after the `colab/m4_run.sh` install | `pyproject`, `holds` | 2 failed, 9 passed |
+| K3 | a command without the word `pip` is not a candidate | `pipx install example-package` there | none | 11 passed |
+| K4 | the script reader skips a comment line | `# pip install example-package` there | none | 11 passed |
+| K5 | a `pip` line outside a `run: \|` block fails | the `Install` block replaced by `run: python -m pip install -e '.[dev]'` | `pyproject`, `holds` | 2 failed, 9 passed |
+| K9 | a URL in a workflow `run:` step is read by no reader ("What stays out") | `curl -fsSL https://example.org/model.bin -o model.bin` in the `Install` block | none | 11 passed |
+| K6 | a requirement without `==` has no version compared | `setuptools>=77` → `setuptools>=81`; its row keeps `>= 77` in prose, which "Outside the promise" of R4-1 leaves out | none | 11 passed |
+| K7 | `- run: \|` opens a block | the `Install` step written `- run: \|`, without its `name` | none | 11 passed |
+| K8 | `run: \|-` does not | the `Install` step with `run: \|-` | `pyproject`, `holds` | 2 failed, 9 passed |
+| E9, review | a requirement list holds strings | a `1` in `bench` | `pyproject`, `holds` | 2 failed, 9 passed |
+| Tstr | an extra is a list | `wake = "openwakeword==0.6.0"` | `pyproject`, `holds` | 2 failed, 9 passed |
+| Taddreq | I1, a requirement added | `"example-package>=1.0"` in `bench` | `pyproject`, `holds` | 2 failed, 9 passed |
+| Tpinform | a requirement with `==` is `name==version` | `torch==2.15.0; sys_platform == 'linux'` in `pipeline` | `holds` | 1 failed, 10 passed |
+| E13, review | I3, a backend id added | `example-stt` in `stt.BACKENDS` | `backend` | 1 failed, 10 passed |
+| Jtopkey | the top keys of the manifest | a `note` key | `format` | 1 failed, 10 passed |
+| Jreckey | the record names of `records` against `RECORDS` | a third record, `ci`, in `records` | `format` | 1 failed, 10 passed |
+| E10 (review), Jrectext | `rule` and the record texts are strings | `rule` as an object; the `t23b` record text `1` | `format` | 1 failed, 10 passed each |
+| Jdistobj | `distributions` is a list | `distributions` as an object | `format` | 4 failed, 7 passed: every test that reads the manifest |
+| Jentrylist | each entry is an object | its first entry as a list of its values | `format` | 4 failed, 7 passed |
+| Jvernum | `version` is a string | the `local-dev` `pytest` version as the number `9.2` | `format` | 2 failed, 9 passed: `installed` too |
+| Jrecname | each `record` is one of `RECORDS` | that entry's `record` set to `ci` | `format` | 2 failed, 9 passed: `installed` too |
+| Jlocalwheel | `wheel` is `null` for `local-dev` | a wheel name on that entry | `format` | 1 failed, 10 passed |
+| Jspace | a space in a wheel name fails | a space inside the platform tag of the `torch` wheel | `format` | 1 failed, 10 passed |
+| Jbuild, Jbuildok | the build tag starts with a digit | `-x1-` as the build tag of that wheel; `-1-` | `format` | 1 failed, 10 passed; 11 passed |
+| E11, review | I2, a distribution added | an `example-package` 1.0 entry in the manifest | `installed` | 1 failed, 10 passed |
+| E12, review | I2, a package of a run record | `example-package` 1.0 in `run.packages` of `m4-run.json` | `records` | 1 failed, 10 passed |
+| Jscorelist, Jscorenull | `score_run` is absent, `null` or an object | `score_run` of `tts-piper-pt-faber.json` as a list; as `null` | `records` | 1 failed, 10 passed; 11 passed |
+| Jpkgnum | the versions of `packages` are strings | `torch` as the number `2.15` in `run.packages` of `m4-run.json` | `records` | 1 failed, 10 passed |
+
+The rows of R5-1 describe single commits, so their sentences ran on those trees:
+
+| Tree | Red on the named test | 11 passed |
+|---|---|---|
+| `a106955` | N5yaml, N5dash, Y1, E2, WUSES and Wext, on `ci` | Wyaml, Wcomment |
+| `d60e200` | N5shell, N5shadow, E4, S1, Nurl, E7, S2, S3, S4, Shfhub, Shfcli and Shfdl, on `pinned` | Sbrace; and S5, S6, S7 and Stwice, which `11e187a` closes |
+| `62d4180` | Ntable, T1, Pblank, B3, E1, Pescape and Pfence: 8 failed, 3 passed | G8, which `c3112d6` closes |
+| `837cc57` | P1 and Q1, on `pyproject` and `holds` | P2, which `11e187a` closes, and G1, which `4c1aeb0` closes |
+| `5998103` | J1, Nrecords, Jscorelist and Jpkgnum on `records`; Nschema, E10, Jrectext and Jvernum on `format` | Jscorenull |
+| `edb9e25` | N6path, W1, Jspace and Jbuild, on `format` | Jbuildok; G6, which `dd4fffe` closes; and S5, S6, S7, P2 and F1, as R5-2 says |
+| `11e187a` | the 37 of R4-3 and the 24 of R5-2, with the counts of their "New test" columns | none |
+| `869cc6f` | none | the 24 of R5-2, its "Old test" column |
+
+The YAML of N5yaml, N5dash and Y1 was read again on 2026-12-01 on the local machine, by a script outside the repo run with the system Python 3.12.3 and its PyYAML 6.0.1, outside the `.venv` and outside the tests. `yaml.safe_load` of each variant of `.github/workflows/tests.yml`, against the original: the second step of N5yaml and of Y1 is equal to the original one; that of N5dash has the same `uses` and `with`, and one more key, `id: test-python`.
+
+#### R6-4. The sentences that changed or went
+
+- "Why round 4 missed these": "by a token that is wider than every form" is now "by a token". The `pip` token of round 5 was not wider than a command split over two lines (finding 1).
+- R4-1, `test_every_pyproject_requirement_has_a_row`: its install clause points at R5-0, and its Compares cell adds the pin of `wake` (G4, G5).
+- R4-1, `test_the_manifest_is_well_formed`: the three tags (G6, G7).
+- R4-1, `test_the_manifest_holds_every_recorded_requirement`: it leaves out `wake`, and it compares each name with a name of the manifest (M7 of R4-3, Taddreq). Both were in the code of `06b64ea`, not in the row.
+- R5-0, I1: "added to or re-pinned in" is now "added to `pyproject.toml` or its `==` pin changed", since a floor is not compared (K6), and "installs" is now "installs with `pip`" (K3).
+- R5-0: "The later task picks the form of its edit, so the tests must see it in any form that the tool reading the file accepts: bash, the YAML of the CI host, GFM, JSON or TOML." is gone. An install without the word `pip` (K3) and the evasions of "What stays out" are forms that bash and YAML accept and that no reader sees.
+- R5-0: "it fails, and names the file and the line" is now "it fails" (finding 5): at `c3112d6` the message of Ntable is the section name, and that of Nschema is `assert (False)`. "Each reader finds its candidates by a token, outside a comment line (…), and accepts one form per token" is now "Each reader finds its candidates by a token and accepts only the forms that this list gives for that token", and the comment line belongs to the readers of `colab/` and the workflows (K4, Wcomment). The `THIRD_PARTY.md` reader has no comment line: a `## ` line with a pipe fails (G9). The download calls have four accepted forms.
+- R5-0, installs: rewritten for `4c1aeb0` (G1–G3, P1, P2, Ipip3, Ipip3ok, K1–K5, K7, K8).
+- R5-0: "A false red on an honest edit costs one rewrite into the accepted form, and the message names the line" is now "costs a rewrite into an accepted form, or a reviewed change of the test when no accepted form fits, as for `cache: pip`" (K1).
+- R5-1, rows 2, 3 and `837cc57`: each now names what still passed at its commit, and the commit that closes it (the second table of R6-3).
+- R5-2, N5dash: "its row kept" (R6-2).
+- R5-2, after its table: "read each one as the same step as the original" is now "read each one as a step with the `uses` and the `with` of the original; N5yaml and Y1 add no key, and N5dash adds `id: test-python`" (finding 6, R6-3). "Each red was read from its message on the tree of `11e187a`: the line, the word, the URL or the value of that mutation, not another check." is gone: the message of Ntable names a section, and those of Nschema and E10 name no value. R6-2 says instead which assert failed.
+
+#### What round 6 supersedes
+
+- "What round 5 supersedes", the `tests/test_third_party.py` item: the file is now the one of `c3112d6`, sha256 `07fe72c10d6aa7b121d85ee55b9c3e057738c7fd87ad1e5acbe484393e8b07f0`.
+- R4-1: the rows of `test_every_pyproject_requirement_has_a_row`, `test_the_manifest_is_well_formed` and `test_the_manifest_holds_every_recorded_requirement`; R5-0: I1, the paragraph after that list, "What a reader does", the installs item and the paragraph after the readers; "Why round 4 missed these"; R5-1 rows 2, 3 and `837cc57`; R5-2, the N5dash row and the paragraph after the table. Each is rewritten in place for round 6, and the text of `06b64ea` is in the history.
+- The counts of R4-3 and R5-2 are unchanged at `c3112d6` (R6-2).
+- `THIRD_PARTY.md`, `README.md` and the manifest are byte for byte the files of `869cc6f`, with the sha256 values that "What round 4 supersedes" gives.
+
+#### Re-check rule of the plan fix (round 6)
+
+The next review blocks only in three cases:
+
+1. An honest, plausible edit of a later task that leaves `THIRD_PARTY.md` behind the entries I1–I5 of R3-1 with the whole suite green, shown with the mutation.
+2. A false statement in a line that round 6 changed: the lines of `4c1aeb0`, `0c4b253`, `dd4fffe`, `c3112d6` and of the `docs(plan)` commit of round 6.
+3. A break of AGENTS.md.
+
+Everything else is a note for the orchestrator. The `Author` header of the commits stays out, by the exception of finding 1 of round 3 ("Round 4 of T24").
 
 ## T25. Leak sweep
 
