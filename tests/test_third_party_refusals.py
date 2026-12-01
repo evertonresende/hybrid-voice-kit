@@ -32,7 +32,8 @@ TREE = {
         f"## Models, voices and datasets\n\n{COLUMNS}"
         f"| m | x | MIT | ok | https://huggingface.co/o/m | `{REV}` |\n"
         f"| d | x | MIT | ok | https://huggingface.co/datasets/o/d | `{REV}` |\n"
-        "| k | x | MIT | ok | https://github.com/o/k | tag `v1` |\n\n"
+        f"| v | x | MIT | ok | https://huggingface.co/o/v/blob/main/d/v/c | `{REV}` |\n"
+        "| k | `k.onnx` | MIT | ok | https://github.com/o/k | tag `v1` |\n\n"
         f"## Runtimes and phonemizers\n\n{COLUMNS}"
         f"| ONNX Runtime | {reader.ONNX_RUNTIME_USERS} | MIT | ok | s | 1 |\n"
         "| openWakeWord | x | MIT | ok | s | 1 |\n"
@@ -56,11 +57,14 @@ TREE = {
     "colab/a.sh": (
         'A_REPO="o/m"\n'
         f'A_REV="{REV}"\n'
+        'V_REPO="o/v"\n'
+        f'V_REV="{REV}"\n'
         'K_RELEASE="v1"\n'
         "download_hf() {\n"
         f"{HF_URL}"
         "}\n"
-        'download_hf "$A_REPO" "$A_REV" f f\n'
+        'download_hf "$A_REPO" "$A_REV" "$name" f\n'
+        'download_hf "$V_REPO" "$V_REV" "d/$short/$voice.$suffix"\n'
         'curl -O "https://github.com/o/k/releases/download/$K_RELEASE/k.onnx"\n'
     ),
     "workflows/tests.yml": "jobs:\n  tests:\n    steps:\n      - uses: o/a@v1\n",
@@ -71,7 +75,7 @@ TREE = {
 """The valid inputs, each file at its path in the temporary folder."""
 REGISTRIES = {
     "stt": SimpleNamespace(BACKENDS={"a": None}),
-    "tts": SimpleNamespace(VOICES={"a": None}),
+    "tts": SimpleNamespace(VOICES={"a": None}, PIPER_VOICES={"p-v": None}),
     "train": SimpleNamespace(BACKBONES={"a": {"model_id": "o/m", "revision": REV}}),
     "fleurs": SimpleNamespace(DATASET_REPO="o/d", DATASET_REVISION=REV),
 }
@@ -84,6 +88,7 @@ READERS = (
     "_manifest",
     "_scripts",
     "_pinned_downloads",
+    "_downloaded_files",
     "_ci_actions",
     *sorted(name for name in vars(reader) if name.startswith("test_")),
 )
@@ -102,6 +107,7 @@ RUNTIMES = "test_openwakeword_and_tflite_are_runtimes"
 HOLDS = "test_the_manifest_holds_every_recorded_requirement"
 INSTALLED = "test_every_installed_distribution_has_its_row_version_and_licence"
 PINS = "test_every_pinned_download_has_a_model_row"
+OWN = "test_every_downloaded_file_has_a_row_of_its_own"
 ACTIONS = "test_every_ci_action_has_a_row"
 
 CASES = {
@@ -192,22 +198,31 @@ CASES = {
     "a REPO without its REV": (SCRIPT, APPEND, 'B_REPO="o/b"\n', "_pinned_downloads", "a _REPO without its _REV"),
     "release not assigned": (SCRIPT, "/download/$K_RELEASE/", "/download/$X_RELEASE/", "_pinned_downloads", "X_RELEASE not assigned"),
     # colab/*.sh, each alternative of the download calls
-    "download_hf": (SCRIPT, APPEND, f'download_hf "o/m" "{REV}" f f\n', "_pinned_downloads", "unread call .download_hf"),
+    "download_hf": (SCRIPT, APPEND, f'download_hf "o/m" "{REV}" "f" f\n', "_pinned_downloads", "unread call .download_hf"),
     "snapshot_download": (SCRIPT, APPEND, "snapshot_download(repo_id='o/m')\n", "_pinned_downloads", "unread call .snapshot_download"),
     "hf_hub_download": (SCRIPT, APPEND, "hf_hub_download('o/m', 'f')\n", "_pinned_downloads", "unread call .hf_hub_download"),
     "from_pretrained": (SCRIPT, APPEND, "from_pretrained('o/m')\n", "_pinned_downloads", "unread call .from_pretrained"),
     "huggingface-cli": (SCRIPT, APPEND, "huggingface-cli download o/m\n", "_pinned_downloads", "unread call .huggingface-cli"),
     "hf download": (SCRIPT, APPEND, "hf download o/m\n", "_pinned_downloads", "unread call .hf download"),
     # colab/*.sh, each anchor of the accepted download calls
-    "argument suffix": (SCRIPT, APPEND, 'download_hf "$A_REPO" "$A_REV"0 f f\n', "_pinned_downloads", "unread call"),
-    "REV of another pin": (SCRIPT, APPEND, f'{PIN_B}download_hf "$A_REPO" "$B_REV" f f\n', "_pinned_downloads", "unread call"),
+    "argument suffix": (SCRIPT, APPEND, 'download_hf "$A_REPO" "$A_REV"0 "f" f\n', "_pinned_downloads", "unread call"),
+    "REV of another pin": (SCRIPT, APPEND, f'{PIN_B}download_hf "$A_REPO" "$B_REV" "f" f\n', "_pinned_downloads", "unread call"),
     "revision of another pin": (SCRIPT, APPEND, f"{PIN_B}snapshot_download(repo_id='$A_REPO', revision='$B_REV')\n", "_pinned_downloads", "unread call"),
     "import as": (SCRIPT, APPEND, "from huggingface_hub import snapshot_download as s\n", "_pinned_downloads", "unread call"),
     "bare import": (SCRIPT, APPEND, "snapshot_download;\n", "_pinned_downloads", "unread call"),
     "one-line definition": (SCRIPT, APPEND, "download_hf() { :; }\n", "_pinned_downloads", "unread call"),
-    "download_hf of a bare _REPO": (SCRIPT, APPEND, 'download_hf "$_REPO" "$_REV" f f\n', "_pinned_downloads", "unread call"),
+    "download_hf of a bare _REPO": (SCRIPT, APPEND, 'download_hf "$_REPO" "$_REV" "f" f\n', "_pinned_downloads", "unread call"),
     "snapshot_download of a bare _REPO": (SCRIPT, APPEND, "snapshot_download(repo_id='$_REPO', revision='$_REV')\n", "_pinned_downloads", "unread call"),
-    "valid call after an unread one": (SCRIPT, APPEND, f'download_hf "o/m" "{REV}" f f; download_hf "$A_REPO" "$A_REV" f f\n', "_pinned_downloads", "unread call"),
+    # colab/*.sh, the path of a download_hf call, each rule and each bound
+    "unquoted path": (SCRIPT, APPEND, 'download_hf "$A_REPO" "$A_REV" f f\n', "_downloaded_files", "unread path"),
+    "folder of another variable": (SCRIPT, APPEND, 'download_hf "$A_REPO" "$A_REV" "$x/f" f\n', "_downloaded_files", "unread path"),
+    "empty folder": (SCRIPT, APPEND, 'download_hf "$A_REPO" "$A_REV" "/f" f\n', "_downloaded_files", "unread path"),
+    "bare dollar in a file": (SCRIPT, APPEND, 'download_hf "$A_REPO" "$A_REV" "f$" f\n', "_downloaded_files", "unread path"),
+    "path without a file": (SCRIPT, APPEND, 'download_hf "$A_REPO" "$A_REV" "d/" f\n', "_downloaded_files", "unread path"),
+    "path with a suffix": (SCRIPT, APPEND, 'download_hf "$A_REPO" "$A_REV" "f"x f\n', "_downloaded_files", "unread path"),
+    "path after another argument": (SCRIPT, APPEND, 'download_hf "$A_REPO" "$A_REV" x "f" f\n', "_downloaded_files", "unread path"),
+    "call of an unassigned pin": (SCRIPT, APPEND, 'download_hf "$X_REPO" "$X_REV" "f" f\n', "_downloaded_files", "X_REPO not assigned"),
+    "valid call after an unread one": (SCRIPT, APPEND, f'download_hf "o/m" "{REV}" "f" f; download_hf "$A_REPO" "$A_REV" "f" f\n', "_pinned_downloads", "unread call"),
     # colab/*.sh, each alternative of the URLs
     "scheme": (SCRIPT, APPEND, "curl -O https://example.org/f\n", "_pinned_downloads", "unread URL 'https://example.org/f'"),
     "github.com": (SCRIPT, APPEND, "git clone github.com/o/r\n", "_pinned_downloads", "unread URL 'github.com/o/r'"),
@@ -258,6 +273,13 @@ CASES = {
     "Source link with a query": (TABLES, "/o/m |", "/o/m?x=1 |", PINS, "huggingface.co/o/m `"),
     "Source link with a fragment": (TABLES, "/o/m |", "/o/m#x |", PINS, "huggingface.co/o/m `"),
     "Source link with a space": (TABLES, "/o/m |", "/o/m/ x |", PINS, "huggingface.co/o/m `"),
+    "file in a folder without a row": (SCRIPT, APPEND, 'download_hf "$A_REPO" "$A_REV" "x/f" f\n', OWN, "'x': 0 rows"),
+    "two rows for one folder": (TABLES, "| v | x |", f"| w | x | MIT | ok | https://huggingface.co/o/v/blob/main/d/v/e | `{REV}` |\n| v | x |", OWN, "'d/v': 2 rows"),
+    "file of another repository": (TABLES, "https://huggingface.co/o/m |", "https://huggingface.co/o/n |", OWN, f"o/m `{REV}` '': 0 rows"),
+    "file at another revision": (TABLES, "https://huggingface.co/o/m | `", "https://huggingface.co/o/m | `1", OWN, f"o/m `{REV}` '': 0 rows"),
+    "link to a folder": (TABLES, "/blob/main/d/v/c", "/tree/main/d/v/c", OWN, "'d/v': 0 rows"),
+    "link to a ref": (TABLES, "https://huggingface.co/o/m |", "https://huggingface.co/o/m/blob/main |", OWN, "'': 0 rows"),
+    "release file without its name": (SCRIPT, APPEND, 'curl -O "https://github.com/o/k/releases/download/$K_RELEASE/j.onnx"\n', OWN, "'j.onnx': 0 rows"),
     "action without a row": (WORKFLOW, "o/a@v1", "o/b@v1", ACTIONS, "o/b@v1"),
     "action with another ref": (TABLES, "| `v1` |", "| `v2` |", ACTIONS, "o/a@v1"),
     # the environment that runs the suite

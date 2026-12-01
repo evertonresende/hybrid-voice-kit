@@ -17,7 +17,8 @@ Two rules hold for every test:
   every value that a test iterates must have the type it expects.
 - A value is compared whole, with ``==``: a cell against its approved text, a
   version against the first token of a statement, a licence against the whole
-  cell or a whole backticked span, a link against its host and repository.
+  cell or a whole backticked span, a link against its host and repository, and
+  the folder of a downloaded file against the folder that a link points into.
 """
 
 import json
@@ -96,7 +97,7 @@ HF_URL = "https://huggingface.co/$repo/resolve/$revision/$path"
 """The URL of ``download_hf``, accepted only inside that function and once per script."""
 FUNCTION = re.compile(r"([\w-]+)\(\) \{")
 RELEASE_URL = re.compile(
-    r"https://github\.com/([\w.-]+/[\w.-]+)/releases/download/\$(\w+_RELEASE)/[\w.-]+"
+    r"https://github\.com/([\w.-]+/[\w.-]+)/releases/download/\$(\w+_RELEASE)/([\w.-]+)"
 )
 DOWNLOADER = re.compile(
     r"\b(?:download_hf|snapshot_download|hf_hub_download|from_pretrained|huggingface-cli)\b"
@@ -107,6 +108,8 @@ DOWNLOAD_CALL = re.compile(
     r"""|(?<=import )snapshot_download(?=;)"""
     r"""|snapshot_download\(repo_id='\$(\w+)_REPO', revision='\$\2_REV'\)"""
 )
+DOWNLOAD_PATH = re.compile(r' "((?:(?:[\w.-]+|\$short)/)*)(?:[\w.-]|\$\w+)+"(?=\s|$)')
+"""The path argument of a ``download_hf`` call: folders, each a name or ``$short``, then a file."""
 USES_WORD = re.compile(r"(?<![\w-])uses(?![\w-])", re.IGNORECASE)
 USES_STEP = re.compile(
     r"""\s*-\s+uses:\s+(?:"([^"\s]+)"|'([^'\s]+)'|([^\s"'#]\S*))(?:\s+#.*)?"""
@@ -292,7 +295,7 @@ def _backend_ids():
 
 
 def _script_pins(script):
-    """Return the ``(repository URL, version cell)`` pairs that one Colab script pins.
+    """Return the ``(repository URL, version cell)`` pairs that one Colab script pins, and its files.
 
     Outside a comment line, every word that ends in ``_REPO``, ``_REV`` or
     ``_RELEASE`` is either its one ``NAME="value"`` assignment, at the start of
@@ -300,13 +303,20 @@ def _script_pins(script):
     Every URL, and every word with ``github.com`` or ``huggingface.co`` in any
     case, is the ``download_hf`` URL, inside ``download_hf`` and once, or a
     GitHub release URL of a ``*_RELEASE`` tag. Every download call passes a
-    ``*_REPO`` and its ``*_REV``, each a whole argument. Anything else fails: a
-    reassignment, a ``+=``, an ``export``, an expansion that changes the value,
-    a literal repository, a copy of the ``download_hf`` URL or an unknown host
-    spelling.
+    ``*_REPO`` and its ``*_REV``, each a whole argument, and a ``download_hf``
+    call then a path of ``DOWNLOAD_PATH``, whose ``*_REPO`` is assigned.
+    Anything else fails: a reassignment, a ``+=``, an ``export``, an expansion
+    that changes the value, a literal repository, a copy of the ``download_hf``
+    URL or an unknown host spelling.
+
+    The files are ``(repository URL, version cell, folder, None)`` for each
+    ``download_hf`` folder, with ``$short`` replaced by the part after the last
+    ``-`` of each id of ``tts.PIPER_VOICES`` (``${id##*-}`` in ``m4_run.sh``),
+    and ``(repository URL, version cell, None, file name)`` for each release URL.
     """
     values = {}
     releases = []
+    calls = []
     hf_urls = 0
     function = None
     for line in script.read_text(encoding="utf-8").splitlines():
@@ -328,7 +338,12 @@ def _script_pins(script):
                 )
                 assert plain, f"{script.name}: unread {name[0]} in {line!r}"
         for call in DOWNLOADER.finditer(line):
-            assert DOWNLOAD_CALL.match(line, call.start()), f"{script.name}: unread call {line!r}"
+            match = DOWNLOAD_CALL.match(line, call.start())
+            assert match, f"{script.name}: unread call {line!r}"
+            if match[1]:
+                path = DOWNLOAD_PATH.match(line, match.end())
+                assert path, f"{script.name}: unread path {line!r}"
+                calls.append((match[1], path[1].rstrip("/")))
         for url in URL.findall(line):
             release = RELEASE_URL.fullmatch(url)
             hf_url = url == HF_URL and function == "download_hf"
@@ -342,10 +357,18 @@ def _script_pins(script):
     assert repos.keys() == revisions.keys(), f"{script.name}: a _REPO without its _REV, or the reverse"
     hub = "https://huggingface.co"
     pins = {(f"{hub}/{repo}", f"`{revisions[name]}`") for name, repo in repos.items()}
+    files = set()
+    shorts = [voice_id.rpartition("-")[2] for voice_id in tts.PIPER_VOICES]
+    for name, folder in calls:
+        assert name in repos, f"{script.name}: {name}_REPO not assigned"
+        folders = {folder.replace("$short", short) for short in shorts} if "$short" in folder else {folder}
+        files.update((f"{hub}/{repos[name]}", f"`{revisions[name]}`", each, None) for each in folders)
     for release in releases:
         assert release[2] in values, f"{script.name}: {release[2]} not assigned"
-        pins.add((f"https://github.com/{release[1]}", f"tag `{values[release[2]]}`"))
-    return pins
+        repo, cell = f"https://github.com/{release[1]}", f"tag `{values[release[2]]}`"
+        pins.add((repo, cell))
+        files.add((repo, cell, None, release[3]))
+    return pins, files
 
 
 def _pinned_downloads():
@@ -354,8 +377,13 @@ def _pinned_downloads():
     pins = {(f"{hub}/datasets/{fleurs.DATASET_REPO}", f"`{fleurs.DATASET_REVISION}`")}
     pins.update((f"{hub}/{b['model_id']}", f"`{b['revision']}`") for b in train.BACKBONES.values())
     for script in _scripts():
-        pins.update(_script_pins(script))
+        pins.update(_script_pins(script)[0])
     return sorted(pins)
+
+
+def _downloaded_files():
+    """Return the files of every Colab script, as ``_script_pins`` gives them."""
+    return {file for script in _scripts() for file in _script_pins(script)[1]}
 
 
 def _repository(link):
@@ -377,6 +405,21 @@ def _repository(link):
     if len(parts) < 2 or not all(parts[:2]):
         return None
     return f"{prefix}/{parts[0]}/{parts[1]}"
+
+
+def _location(link):
+    """Return the folder of its repository that a source link points into, or ``None``.
+
+    It is ``""`` for the repository itself and the folder of the file for a
+    ``blob/<ref>/<path>`` link; any other link has no folder.
+    """
+    repository = _repository(link)
+    if repository == link:
+        return ""
+    parts = link[len(repository):].split("/")[1:] if repository else []
+    if len(parts) > 2 and parts[0] == "blob":
+        return "/".join(parts[2:-1])
+    return None
 
 
 def _scripts():
@@ -573,6 +616,28 @@ def test_every_pinned_download_has_a_model_row():
     stated = {(_repository(row[4]), row[5]) for row in _rows(_sections(), MODELS)}
     missing = [f"{repo} {cell}" for repo, cell in _pinned_downloads() if (repo, cell) not in stated]
     assert missing == []
+
+
+def test_every_downloaded_file_has_a_row_of_its_own():
+    """Each file of ``_downloaded_files`` matches one *Models, voices and datasets* row, not two.
+
+    The row has the file's repository and version cell, and a Source link into
+    the file's folder (the repository itself for a file at its root), or, for a
+    release file, the file name as a whole backticked span of its *Used for* cell.
+    """
+    rows = _rows(_sections(), MODELS)
+    problems = []
+    for repo, cell, folder, name in _downloaded_files():
+        own = [
+            row
+            for row in rows
+            if _repository(row[4]) == repo
+            and row[5] == cell
+            and (name in _spans(row[1]) if folder is None else _location(row[4]) == folder)
+        ]
+        if len(own) != 1:
+            problems.append(f"{repo} {cell} {folder if folder is not None else name!r}: {len(own)} rows")
+    assert problems == []
 
 
 def test_every_ci_action_has_a_row():
