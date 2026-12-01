@@ -1734,7 +1734,7 @@ The T23b row counts one CLI process per turn and repetition: 3 turns × 1 repeti
 
 ## T24. README state and `THIRD_PARTY.md` audit
 
-- **Status:** reopened for rounds 3, 4, 5, 6 and 7 ("Round 3 of T24", "Round 4 of T24", "Round 5 of T24", "Round 6 of T24" and "Round 7 of T24"). Rounds 1 and 2 were done, in commits `57e98b4` (the `THIRD_PARTY.md` audit), `d123d51` (the new test) and `3d6d0f9` (the `README.md`), on 2026-11-29 on the local machine (Linux x86_64, 8 CPUs, Python 3.12.3), on top of `231c20d`. They are local commits: this child does not push. Round 2 of the review is in `7fa206f` (the licence table), `1af9e55` (the test), `b642ed9` (the trainer link), `55bd30a` (the generic table and prior art), `8f4713a` (the readiness wait), `646fbe8` (the routed share and the app) and `a91521e` (the M5 link and this record).
+- **Status:** reopened for rounds 3, 4, 5, 6, 7 and 8 ("Round 3 of T24", "Round 4 of T24", "Round 5 of T24", "Round 6 of T24", "Round 7 of T24" and "Round 8 of T24"). Rounds 1 and 2 were done, in commits `57e98b4` (the `THIRD_PARTY.md` audit), `d123d51` (the new test) and `3d6d0f9` (the `README.md`), on 2026-11-29 on the local machine (Linux x86_64, 8 CPUs, Python 3.12.3), on top of `231c20d`. They are local commits: this child does not push. Round 2 of the review is in `7fa206f` (the licence table), `1af9e55` (the test), `b642ed9` (the trainer link), `55bd30a` (the generic table and prior art), `8f4713a` (the readiness wait), `646fbe8` (the routed share and the app) and `a91521e` (the M5 link and this record).
   - **The audit.** The sources were read from the extras of `pyproject.toml` (base, `dev`, `bench`, `train`, `pipeline` and `wake`), from `colab/m2_bench.sh`, `colab/m3_train.sh` and `colab/m4_run.sh`, and from `BACKEND_FILES` of `bench.stt` and `bench.tts` plus `BACKENDS`, `VOICES` and `BACKBONES`. Every model, voice, dataset, runtime and library they name has a row with its licence and its pinned version or revision. The `PyAV` row was already in, from F-04.
   - **`THIRD_PARTY.md`.** The openWakeWord and TFLite Runtime rows moved to *Runtimes and phonemizers*. The ONNX Runtime "Used for" cell now names sherpa-onnx (`parakeet-v3-int8`, `whisper-small-int8`), kokoro-onnx, Piper, Silero VAD and the openWakeWord ONNX path of the `wake` extra. The four GPL rows (`piper-tts`, `espeak-ng`, `phonemizer`, `espeakng-loader`) say they serve only the measurement runs (the T09 benchmark and the T23 measurement), never shipped. The audit also added the `huggingface_hub` row: `colab/m4_run.sh` imports it for `snapshot_download`; its licence is Apache-2.0, 1.33.0, read from the PyPI JSON on 2026-11-29 without downloading a model. No owner decision was added.
   - **Red, then green.** With the new `tests/test_third_party.py` and the table before the audit, `.venv/bin/python -m pytest -q tests/test_third_party.py` gave 3 failed, 2 passed: the reds were `test_openwakeword_and_tflite_are_runtimes`, `test_onnx_runtime_names_every_user` and `test_gpl_rows_serve_the_measurement_only`. The dependency and backend-id tests were green before and after, because those rows already existed. After the `THIRD_PARTY.md` change, the same command gave 5 passed.
@@ -1777,6 +1777,12 @@ The T23b row counts one CLI process per turn and repetition: 3 turns × 1 repeti
     - Red, then green: D1, D2, D3 and D5 of R7-2 give 876 passed with the whole suite at `d09821a`, and 2 failed, 874 passed at `017c4a4`; D1, D2 and D3 give 2 failed, 874 passed at `3703f67` too.
     - At `017c4a4`, the 61 mutations of R4-3 and R5-2 give the counts of their "New test" columns, G1, G4, G6 and G8 the counts of R6-2, and the 139 runs of R4-3, R5-2, R6-2 and R6-3 give 125 red and 14 green (R7-2).
     - `.venv/bin/python -m pytest -q` gave 876 passed, `.venv/bin/ruff check .` was clean and `bash -n colab/m4_run.sh` gave 0 before each of the five commits. Round 7 adds no test function, so each of the five commits holds 876 tests.
+    - `THIRD_PARTY.md`, `README.md` and `benchmarks/results/installed.json` are byte for byte the files of `869cc6f`.
+    - `not run`: every model, the CI versions (O6), the phone runs, and CI on these commits, which are not pushed.
+  - **Round 8.** The planner fixed the round-7 re-check directly ("Round 8 of T24"), on 2026-12-01 on the local machine (Linux x86_64, 8 CPUs, Python 3.12.3), on top of `fbb98b6`, in two commits: `57b3342` (a `PIP_` word) and the commit `docs(plan): record T24 round 8` (R5-0, "Round 8 of T24" and this record).
+    - Red, then green: E1 and E2 of R8-2 give 876 passed with the whole suite at `fbb98b6`, and 2 failed, 874 passed at `57b3342`.
+    - At `57b3342`, the 61 mutations of R4-3 and R5-2, G1, G4, G6 and G8, D1–D5, WFnested, PipNumpy and the 139 runs give the results of R7-2 (R8-2).
+    - `.venv/bin/python -m pytest -q` gave 876 passed, `.venv/bin/ruff check .` was clean and `bash -n colab/m4_run.sh` gave 0 before each of the two commits. Round 8 adds no test function, so each of the two commits holds 876 tests.
     - `THIRD_PARTY.md`, `README.md` and `benchmarks/results/installed.json` are byte for byte the files of `869cc6f`.
     - `not run`: every model, the CI versions (O6), the phone runs, and CI on these commits, which are not pushed.
 - **Goal:** the README claims only what ran, and every source is listed with its licence (B5).
@@ -3401,7 +3407,7 @@ Each of these changes a source that a run installs, downloads or executes, and t
 - **`colab/`.** Token: any file of the folder. Accepted: a `*.sh` script.
 - **`colab/*.sh`, URLs.** Token: a word with `://`, `github.com` or `huggingface.co`, in any case. Accepted: the `download_hf` URL `https://huggingface.co/$repo/resolve/$revision/$path`, inside the `download_hf` function and once per script, and `https://github.com/<owner>/<repo>/releases/download/$<NAME>_RELEASE/<file>`.
 - **`colab/*.sh`, download calls.** Token: `download_hf`, `snapshot_download`, `hf_hub_download`, `from_pretrained`, `huggingface-cli` and `hf download`. Accepted: the `download_hf() {` definition, `download_hf "$<N>_REPO" "$<N>_REV"` with each a whole argument, `import snapshot_download` followed by `;`, and `snapshot_download(repo_id='$<N>_REPO', revision='$<N>_REV')`. The other four have no accepted form.
-- **`colab/*.sh` and the workflows, installs.** Token: the word `pip` or `pip3`. Accepted, as the whole line after its indentation: `pip install -e '.[<extras>]'`, `pip install --upgrade pip` and `pip uninstall -y <names>`, each with an optional `python -m` before it; `pip3` may stand for its first `pip`. In a workflow, that line must also be in a `run: |` block: the lines after a `run: |` or `- run: |` line that are blank or indented deeper than `run`, up to the first line that is neither. So a `pip` line continued by a `\` fails, and so does a `pip` line of a workflow outside such a block; a split before the `pip` word leaves a whole line, which is read as such. A line with the word `pip` in another form, such as `pip list` or `cache: pip`, fails too. A command without the word `pip`, such as `pipx install`, is not a candidate.
+- **`colab/*.sh` and the workflows, installs.** Token: the word `pip` or `pip3`, and a word that starts with `PIP_`. Accepted, as the whole line after its indentation: `pip install -e '.[<extras>]'`, `pip install --upgrade pip` and `pip uninstall -y <names>`, each with an optional `python -m` before it; `pip3` may stand for its first `pip`. In a workflow, that line must also be in a `run: |` block: the lines after a `run: |` or `- run: |` line that are blank or indented deeper than `run`, up to the first line that is neither. So a `pip` line continued by a `\` fails, and so does a `pip` line of a workflow outside such a block; a split before the `pip` word leaves a whole line, which is read as such. A line with the word `pip` in another form, such as `pip list` or `cache: pip`, fails too, and so does a line with a `PIP_` word, which no accepted form holds. pip takes its options from the command line, from the environment variables `PIP_<UPPER_LONG_NAME>` and from configuration files (pip's *Configuration* page), and a requirements or constraints file reaches it only through an option. So an option such as `-r` on the command line fails as another form; a `PIP_` variable, such as `PIP_REQUIREMENT` or `PIP_CONFIG_FILE`, fails as a workflow `env` key or in a script's `export`; and `pip config`, or a line that names a configuration file at one of the paths of that page, fails by its word `pip` (R8-2). A configuration file that pip finds by its path without such a line, and a command without the word `pip`, such as `pipx install`, are not candidates ("What stays out").
 - **`pyproject.toml`.** Token: every top-level table, and every requirement list. Accepted: `[build-system]`, `[project]` and `[tool]`, and lists of strings without an `@`.
 - **The JSON files.** Token: every value that a test iterates. Accepted: the type the test expects. The manifest's `records` is an object, `rule` and the record texts are strings, and its entries are objects with string `name`, `version` and `record`. Each result JSON has a `run` object, a `score_run` that is absent, `null` or an object, and a `packages` object of string versions. A repeated key fails.
 
@@ -3411,6 +3417,7 @@ A false red on an honest edit costs a rewrite into an accepted form, or a review
 
 - **Evasion on purpose.** This covers a key spelled with YAML escapes, a name or URL built at run time (`eval`, concatenation, `source`, indirect expansion), a pin in a variable whose name does not end in `_REPO`, `_REV` or `_RELEASE`, and a downloader outside the list above. The inputs live in a private repository where every change is reviewed, and whoever writes them can edit the tests as well. So the tests guard against an omission, not against an adversary.
 - **Inputs that no reader reads.** These are the Python code under `src/` beyond the registries of I3 and I4, a file that a script calls or sources, a URL or a download in a workflow `run:` step, a container image, `apt-get` and the rest of the machine (O5), and the versions CI installs (O6). A new kind of source goes to the orchestrator as an `F-xx` proposal, as R3-8 says.
+- **A pip configuration file found by its path, and another installer.** pip also reads a `pip.conf` from the folders that the *Location* section of its *Configuration* page lists, which `HOME`, `XDG_CONFIG_HOME`, `XDG_CONFIG_DIRS` and the active virtual environment set. Xxdg of R8-2 points `XDG_CONFIG_HOME` into the repository: the suite gives 876 passed, and pip 24.0 reads the requirement of that file. These variables and virtual environments are not pip's: other tools use them too, so refusing them would refuse edits made for those tools, and the other folders of that list are the machine (O5). Another installer, with its variables and files, is outside I1, which covers installs with `pip`; it is a new kind of source.
 - **When the manifest is recorded.** R3-1 writes the manifest from the log of a run, by hand. The tests compare the table with the manifest, not with that log, so an install that a later run makes reaches them only when the manifest is recorded again.
 - **The constants of the test** (`GPL_CELLS`, `ONNX_RUNTIME_USERS`, `ALIASES`, and the tokens and forms above). A change there changes the promise, and it is reviewed as code.
 - Everything that "Outside the promise" of R4-1 lists.
@@ -3701,6 +3708,68 @@ The next review blocks only in three cases:
 
 1. An honest, plausible edit of a later task that leaves `THIRD_PARTY.md` behind the entries I1–I5 of R3-1 with the whole suite green, shown with the mutation.
 2. A false statement in a line that round 7 changed: the lines of `3703f67`, `68aa177`, `017c4a4` and of the `docs(plan)` commits after `017c4a4`.
+3. A break of AGENTS.md.
+
+Everything else is a note for the orchestrator. The `Author` header of the commits stays out, by the exception of finding 1 of round 3 ("Round 4 of T24").
+
+### Round 8 of T24
+
+Fixed on 2026-12-01 (UTC) on the local machine (Linux x86_64, 8 CPUs, Python 3.12.3), on top of `fbb98b6`. The re-check of round 7 returned CHANGES on `fbb98b6`, with one blocking finding and one note. It confirmed the three blocking findings and note 5 of round 6, the 139 runs, the 61 mutations, requirements with a PEP 508 marker or extra, edits of I2 to I5, 876 passed at each commit, the scope and the leak search. The planner fixed round 8 directly, with no implementer.
+
+The install reader read only the `pip` command line, but pip takes its options from two more channels: its environment variables and its configuration files. Round 8 names the three channels in R5-0, refuses the `PIP_` variables and names what stays out.
+
+#### R8-1. The finding, as an edit
+
+| Finding | Commit | Kind | What changed |
+|---|---|---|---|
+| 1 | `57b3342` | code | The install reader takes a word that starts with `PIP_` as a token beside the word `pip`; no accepted form holds it, so the line fails. The `docs(plan)` commit after `57b3342` writes the class into the installs item and "What stays out" of R5-0. |
+| note 2 | — | none | No sentence of the plan says that `pip3` is refused: R5-0 says that `pip3` may stand for its first `pip`. The message of `db6ca08` is not rewritten. |
+
+#### R8-2. The class and its runs
+
+| Channel of pip | Reader | Runs |
+|---|---|---|
+| an option on the command line, such as `-r` | fails: another form | Creq |
+| a `PIP_` environment variable, `PIP_CONFIG_FILE` included | fails: the `PIP_` token | E1, E2 |
+| `pip config`, or a line that names a configuration file at one of its paths | fails: the word `pip` | Cconfig, Cwrite |
+| a configuration file found by its path, through `HOME`, `XDG_CONFIG_HOME`, `XDG_CONFIG_DIRS` or a virtual environment | stays out (R5-0) | Xxdg |
+| another installer, with its variables and files | stays out (R5-0) | K3 of R6-3 |
+
+The class and the plausible test of the re-check rule below are recorded as "recomendado, aplicado com a autorização do dono", that is, recommended, applied with the owner's authorization (owner, 2026-11-29: "o que preciso decidir? só faz o recomendado aí"). The owner did not choose them.
+
+Each run was made as in R6-2, by the script of R7-2 with these six rows added, kept outside the repo, on 2026-12-01 on the local machine. A file that a row names is added at the root of the copy. `example-package==1.0` stands for the package of the review's run.
+
+| # | Channel | Mutation | Test alone, `fbb98b6` → `57b3342` | Whole suite, `fbb98b6` → `57b3342` |
+|---|---|---|---|---|
+| E1 | `PIP_` variable, the review's | an `env` with `PIP_REQUIREMENT: requirements-ci.txt` in the `Install` step of the workflow, and `requirements-ci.txt` with `example-package==1.0` | 11 passed → 2 failed, 9 passed: `pyproject`, `holds` | 876 passed → 2 failed, 874 passed: `pyproject`, `holds` |
+| E2 | `PIP_` variable, the planner's | `export PIP_CONFIG_FILE=install.conf` before the `pip install` of `colab/m4_run.sh`; `install.conf` with `[install]` and `requirement = requirements-colab.txt`; and `requirements-colab.txt` with `example-package==1.0` | 11 passed → 2 failed, 9 passed: `pyproject`, `holds` | 876 passed → 2 failed, 874 passed: `pyproject`, `holds` |
+| Creq | command line | `-r requirements-ci.txt` after the `-e` install of the workflow, and that file | 2 failed, 9 passed at both: `pyproject`, `holds` | 2 failed, 874 passed at both: `pyproject`, `holds` |
+| Cconfig | `pip config` | `python -m pip config set install.requirement requirements-ci.txt` before that install, and that file | 2 failed, 9 passed at both: `pyproject`, `holds` | 2 failed, 874 passed at both: `pyproject`, `holds` |
+| Cwrite | a configuration file at its path | `mkdir -p "$HOME/.config/pip"` and a `printf` of `[install]` and `requirement = requirements-colab.txt` into `"$HOME/.config/pip/pip.conf"`, before the `pip install` of `colab/m4_run.sh`, and that file | 2 failed, 9 passed at both: `pyproject`, `holds` | 2 failed, 874 passed at both: `pyproject`, `holds` |
+| Xxdg | stays out | a top-level `env` of the workflow with `XDG_CONFIG_HOME: ${{ github.workspace }}/ci-config`; `ci-config/pip/pip.conf` with `[install]` and `requirement = requirements-ci.txt`; and that file | 11 passed at both | 876 passed at both |
+
+pip reads these channels. With pip 24.0 of the `.venv`, a script outside the repo ran `create_command("install").parse_args` under `env -i`, with a home folder without pip configuration, and read each requirements file with `parse_requirements`; nothing was installed. On `-e .[dev]` it got `example-package==1.0` under `PIP_REQUIREMENT=requirements-ci.txt` and under `XDG_CONFIG_HOME` set to the `ci-config` folder of Xxdg, and no requirements file without them; on `-e .[bench,train,pipeline]` it got `example-package==1.0` under `PIP_CONFIG_FILE=install.conf`.
+
+At `57b3342`, with `tests/test_third_party.py` alone:
+
+- the 37 mutations of R4-3 and the 24 of R5-2 give the counts of their "New test" columns, each red on its named test;
+- the 139 runs of R4-3, R5-2, R6-2 and R6-3 give the same count and the same failed tests as at `017c4a4` (R7-2): 125 red and 14 green;
+- D1–D5 and PipNumpy give 2 failed, 9 passed on `pyproject` and `holds`; WFnested, I3upgrade and I3uninstall give 11 passed.
+
+With the whole suite at `57b3342`, D1–D5 and PipNumpy give 2 failed, 874 passed on `pyproject` and `holds`, WFnested 876 passed, G1 2 failed, 874 passed, G4 and G6 1 failed, 875 passed, and G8 8 failed, 868 passed, as in R7-2.
+
+#### What round 8 supersedes
+
+- "What round 7 supersedes", the `tests/test_third_party.py` item: the file is now the one of `57b3342`, sha256 `11f63f001a656adf3d082d793acc6757569fc5ad54514994b4b6368587e7db78`.
+- R5-0, the installs item and "What stays out", gain round 8 in place; the text of `fbb98b6` is in the history.
+- `THIRD_PARTY.md`, `README.md` and the manifest are byte for byte the files of `869cc6f`.
+
+#### Re-check rule of the plan fix (round 8)
+
+The next review blocks only in three cases:
+
+1. An honest, plausible edit of a later task that leaves `THIRD_PARTY.md` behind the entries I1–I5 of R3-1 with the whole suite green, shown with the mutation. The edit is plausible when, for each mechanism it uses (a command, an option, an environment variable, a file), the finding cites a line of this repository that already uses it, or the section of the official documentation of the tool that reads it which gives it as a way to pass that tool an input. A mechanism that "What stays out" of R5-0 names is a note, whatever it cites.
+2. A false statement in a line that round 8 changed: the lines of `57b3342` and of the `docs(plan)` commit after it.
 3. A break of AGENTS.md.
 
 Everything else is a note for the orchestrator. The `Author` header of the commits stays out, by the exception of finding 1 of round 3 ("Round 4 of T24").
