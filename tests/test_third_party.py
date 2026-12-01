@@ -1,10 +1,11 @@
 """The licence table covers every source inside the T24 boundary (B5).
 
-The boundary is "Round 3 of T24" in ``docs/PLAN.md``; what each test reads and
-compares is R4-1 of "Round 4 of T24" there, and what the tests must catch is
-R5-0 of "Round 5 of T24". The table is the one committed in
-``THIRD_PARTY.md``, and the installed set is the committed manifest
-``benchmarks/results/installed.json``.
+The boundary is "Round 3 of T24" in ``docs/PLAN.md``, with I1 as "Round 9 of
+T24" redraws it; what each test reads and compares is R4-1 of "Round 4 of T24"
+there, and what the tests must catch is R5-0 of "Round 5 of T24". The table is
+the one committed in ``THIRD_PARTY.md``; the installed set is the committed
+manifest ``benchmarks/results/installed.json`` and the environment that runs
+the suite.
 
 Two rules hold for every test:
 
@@ -12,9 +13,8 @@ Two rules hold for every test:
   a token, and a token in a form that the reader does not accept fails, never
   skipped: a ``|`` in ``THIRD_PARTY.md``; the word ``uses`` in a workflow; a
   ``*_REPO``, ``*_REV`` or ``*_RELEASE`` word, a URL or a download call in a
-  Colab script; the word ``pip``, or a word that starts with ``PIP_``, in
-  either. JSON and TOML are parsed whole, a repeated JSON key fails, and every
-  value that a test iterates must have the type it expects.
+  Colab script. JSON and TOML are parsed whole, a repeated JSON key fails, and
+  every value that a test iterates must have the type it expects.
 - A value is compared whole, with ``==``: a cell against its approved text, a
   version against the first token of a statement, a licence against the whole
   cell or a whole backticked span, a link against its host and repository.
@@ -22,7 +22,9 @@ Two rules hold for every test:
 
 import json
 import re
+import sys
 import tomllib
+from importlib import metadata
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -36,6 +38,8 @@ RESULTS = ROOT / "benchmarks" / "results"
 MANIFEST = RESULTS / "installed.json"
 COLAB = ROOT / "colab"
 WORKFLOWS = ROOT / ".github" / "workflows"
+ENVIRONMENT = sys.path
+"""Where ``importlib.metadata`` finds the distributions of the environment that runs the suite."""
 
 BACKEND_IDS = "Backend ids"
 MODELS = "Models, voices and datasets"
@@ -103,13 +107,6 @@ DOWNLOAD_CALL = re.compile(
     r"""|(?<=import )snapshot_download(?=;)"""
     r"""|snapshot_download\(repo_id='\$(\w+)_REPO', revision='\$\2_REV'\)"""
 )
-PIP_WORD = re.compile(r"\bpip3?\b|\bPIP_")
-PIP_LINE = re.compile(
-    r"\s*(?:python\s+-m\s+)?pip3?\s+"
-    r"(?:install\s+(?:-e\s+'\.\[[\w,-]+\]'|--upgrade\s+pip)|uninstall\s+-y(?:\s+[\w.-]+)+)\s*"
-)
-"""The forms of a whole line with the word ``pip``: this project, a ``pip`` upgrade, an uninstall."""
-RUN_BLOCK = re.compile(r"(\s*(?:-\s+)?)run: \|")
 USES_WORD = re.compile(r"(?<![\w-])uses(?![\w-])", re.IGNORECASE)
 USES_STEP = re.compile(
     r"""\s*-\s+uses:\s+(?:"([^"\s]+)"|'([^'\s]+)'|([^\s"'#]\S*))(?:\s+#.*)?"""
@@ -232,58 +229,14 @@ def _pin(requirement):
     return match.group(1)
 
 
-def _run_blocks(lines):
-    """Return the numbers of the workflow lines inside a ``run: |`` block.
-
-    A block is the lines after a ``run: |`` or ``- run: |`` line that are
-    blank or indented deeper than ``run``, up to the first line that is neither.
-    """
-    inside, column = set(), None
-    for number, line in enumerate(lines):
-        if column is not None and (not line.strip() or len(line) - len(line.lstrip()) > column):
-            inside.add(number)
-            continue
-        key = RUN_BLOCK.fullmatch(line)
-        column = len(key[1]) if key else None
-    return inside
-
-
-def _check_installs():
-    """Fail on a line of a Colab script or a workflow with the word ``pip`` in another form.
-
-    Outside a comment line, every line with the word ``pip`` or ``pip3``, or a
-    word that starts with ``PIP_``, must be, whole,
-    ``pip install -e '.[<extras>]'`` (this project with its extras),
-    ``pip install --upgrade pip`` or ``pip uninstall -y <names>``, with an
-    optional ``python -m`` before it; in a workflow, that line must also be
-    inside a ``run: |`` block. A ``pip`` line continued by a ``\\`` is not one
-    of these forms, and neither is a line with a ``PIP_`` word, the prefix of
-    the environment variables that pip reads as options.
-    """
-    for path in [*_scripts(), *_workflows()]:
-        lines = path.read_text(encoding="utf-8").splitlines()
-        blocks = _run_blocks(lines) if path.parent == WORKFLOWS else range(len(lines))
-        for number, line in enumerate(lines):
-            if line.lstrip().startswith("#") or not PIP_WORD.search(line):
-                continue
-            where = f"{path.name}:{number + 1}"
-            assert number in blocks, f"{where}: a pip line outside a run: | block: {line!r}"
-            assert PIP_LINE.fullmatch(line), f"{where}: unread {line!r}"
-
-
 def _requirements():
     """Return ``(extra, requirement)`` for every requirement of ``pyproject.toml``.
 
     The build requirements and the dependencies come with the extra ``None``.
     A top-level table other than ``[build-system]``, ``[project]`` and ``[tool]``
     (``[dependency-groups]``, say), a requirement list that is not a list of
-    strings, a requirement with an ``@``, such as ``name @ <url>``,
-    a ``setup.py`` or ``setup.cfg`` beside it, whose ``setup_requires`` the
-    build backend adds to the build requirements,
-    and an install that ``_check_installs`` does not read fail.
+    strings, and a requirement with an ``@``, such as ``name @ <url>``, fail.
     """
-    _check_installs()
-    assert not [name for name in ("setup.py", "setup.cfg") if (ROOT / name).exists()]
     data = tomllib.loads(PYPROJECT.read_text(encoding="utf-8"))
     assert set(data) <= {"build-system", "project", "tool"}, sorted(data)
     groups = [(None, data["build-system"]["requires"]), (None, data["project"]["dependencies"])]
@@ -459,6 +412,22 @@ def _ci_actions():
             assert action, f"{workflow.name}: unread {line!r}"
             actions.append((action[1], action[2]))
     return actions
+
+
+def _unlisted_distributions():
+    """Return the PEP 503 names of the distributions on ``ENVIRONMENT`` that have no row.
+
+    This project is left out. In CI the environment is the hosted Python with
+    what the workflow installed into it before its Test step.
+    """
+    rows = _distribution_rows()
+    found = metadata.distributions(path=ENVIRONMENT)
+    names = {_distribution(dist.metadata["Name"]) for dist in found} - {"hybrid-voice-kit"}
+    return sorted(name for name in names if _row_for(name, rows) is None)
+
+
+def test_every_distribution_of_this_environment_has_a_row():
+    assert _unlisted_distributions() == []
 
 
 def test_every_pyproject_requirement_has_a_row():
