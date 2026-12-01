@@ -115,6 +115,7 @@ flowchart TD
   F03["F-03 Reference ASR on clips over 30 s<br/>none"]
   F04["F-04 Whisper small CT2 audio without PyAV<br/>none"]
   F05["F-05 Refusal of the loop's parser and the whole-log redaction<br/>none"]
+  F06["F-06 Portuguese words of the T25 review in the sweep list<br/>none"]
   T01 --> T02
   T01 --> T04
   T01 --> T05
@@ -199,6 +200,8 @@ flowchart TD
   T23a --> F05
   T23b --> F05
   F05 --> T25
+  T25 --> F06
+  F06 --> T26
 ```
 
 The "Depends on" column below is the source of truth; the graph is drawn from it. The order in which the open tasks run is in "Execution order" below the table.
@@ -242,12 +245,13 @@ The "Depends on" column below is the source of truth; the graph is drawn from it
 | T23c | M4 results into the repo | B4 | none | T23b | 1 h |
 | T24 | README state and `THIRD_PARTY.md` audit | B5 | none | T10, T11, T17, T23c, T27 | 2 h |
 | T25 | Leak sweep | B6 | none | T24, T28, F-05 | 1 h |
-| T26 | Final check of B1–B6 | all | none | T25 | 1 h |
+| T26 | Final check of B1–B6 | all | none | T25, F-06 | 1 h |
 | F-01 | Colab setup without stale torch extensions | B2, B3 | none | T08a, T16a | 1 h |
 | F-02 | Tokenizer config of the reference ASR | B2 | none | T07, T08a, F-01 | 0.5 h |
 | F-03 | Reference ASR on clips over 30 s | B2 | none | T07, F-02 | 0.5 h |
 | F-04 | Whisper small CT2 audio without PyAV | B2 | none | T06, T27 | 0.5 h |
 | F-05 | Refusal of the loop's parser and the whole-log redaction | B4, B6 | none | T23a, T23b | 1 h, plus the review |
+| F-06 | Portuguese words of the T25 review in the sweep list | B6 | none | T25 | 0.5 h, plus the review |
 
 Effort is implementation time. The GPU parts are in hours of a connected Colab runtime, in the estimate below; none of them has been measured.
 
@@ -281,6 +285,7 @@ Done: T01–T07, T11–T15, T18–T22, T28 and T16a. The first T16b attempt (at 
 | 14a | editing child | F-05, review, push. Not during order 13: the T23b executor reads the local checkout until it hands over. Not before order 14 either: if T23b fails, its fix (principle 7) comes first and may edit `measure.py` too, and T23c brings the numbers in while the hand-over is fresh; F-05 changes no number T23b measures. Before order 15, because T24 puts the CLI into the README's Quick start, and before order 16, because the T25 sweep needs this leak class closed. Pushed on 2026-11-29 at `7a1469e`; run `46319719758` on `7a1469e5ab50bbbb039f2395f668439515841dd5` is `success` for both `tests (3.11)` and `tests (3.13)` | green CI on a tip that holds F-05 |
 | 15 | editing child | T24, review, push. Pushed on 2026-12-01 at `1479522`; run `46682159796` on `1479522198ed666b1ec902c7044edaa2a49ffb49` is `success` for both `tests (3.11)` and `tests (3.13)` | green CI |
 | 16 | Reviewer | T25, review, push. Pushed on 2026-12-01 at `41f50b6`; run `46725702047` on `41f50b6fb0d10c495b1794c3d82b49ed9de21fe8` is `success` for both `tests (3.11)` and `tests (3.13)` | the sweep report |
+| 16a | planner | F-06, review, push. After order 16, because `41f50b6`, which order 16 pushed, quoted the final T25 re-check in Portuguese, and the sweep of R3-2 of T25 read 42 of its words as unknown terms. Before order 17, because T26 runs that sweep for B6. Applied directly on 2026-12-01, on top of `fd48b8b`; review, push and CI `not run` | green CI on a tip where the sweep of R3-2 of T25 prints `out 0` |
 | 17 | editing child | T26 | the final check |
 
 Order 8 takes the next free editing slot as soon as the owner answers, so it may come before order 6 or 7. If it comes before order 3, F-02 builds on it, because both touch `colab/m2_bench.sh`. F-03 and T27 touch different files. T16b left the M2 session on 2026-11-28 so that M3 does not wait for T27; this costs one more install, about 6 min (A2). A failure in a run becomes an `F-xx` task (principle 7) before the next run.
@@ -4545,6 +4550,8 @@ The final re-check of T25 (`fd59c2f..75388b4`) returned APPROVED, and by the clo
 > - **B de redação** em `docs/PLAN.md:4050` (`7b47457`). Restringir a afirmação de que tudo já foi publicado aos 19 registros individuais. A classe K também conta uma linha local de `7b47457:docs/PLAN.md:4194`, hash `87f26553`.
 > - **B** em `docs/PLAN.md:4121` (`7b47457`): `OUT` inclui o termo literal. Registrar o limite e usar apenas categoria, hash e local em diagnósticos futuros.
 
+F-06 adds the Portuguese words of this quote to the `pt` list of R3-2, each with its reason. The quote stays as the Reviewer wrote it, because none of its words is a name.
+
 ## T26. Final check of B1–B6
 
 - **Goal:** each item of the definition of done has its evidence (all).
@@ -4556,7 +4563,7 @@ The final re-check of T25 (`fd59c2f..75388b4`) returned APPROVED, and by the clo
   - [ ] `git status` is clean, and `main` equals `origin/main`.
 - **Test command:** the commands above.
 - **Gate:** none
-- **Depends on:** T25
+- **Depends on:** T25, F-06
 
 ## F-01. Colab setup without stale torch extensions
 
@@ -5296,6 +5303,98 @@ The final re-check of T25 (`fd59c2f..75388b4`) returned APPROVED, and by the clo
 - **Gate:** none
 - **Effort:** 1 h, plus the review. The code is one move and two small changes, and the tests are already built (Facts 7).
 - **Depends on:** T23a (the code it changes); T23b (its executor reads the local checkout until it hands over)
+
+## F-06. Portuguese words of the T25 review in the sweep list
+
+- **Status:** applied on 2026-12-01 (UTC) on the local machine (Linux x86_64, 8 CPUs, Python 3.12.3), on top of `fd48b8b`, by the planner, in two commits: `70a5fc1` (the `pt` list of R3-2 of T25 and its reason) and the commit `docs(plan): add F-06 for the Portuguese words of the T25 review` (this section and its rows). recomendado, aplicado com a autorização do dono: open F-06 and fix the sweep, so that B6 stays true at the tip, under the standing rule of 2026-11-29 ("o que preciso decidir? só faz o recomendado aí"). The other option was to close T26 with the red sweep written down. Review, push and CI: `not run`.
+  - **The sweep at the tip.** `python3 -I <scratch>/t25-sweep.py HEAD`, with the script that R3-2 of T25 holds at the tip, prints `HEAD 72 files; api 52; en 163; frag 42; host 8; ident 1920; licence 6; own 73; part 9; parts 316; pt 374; py 31; row 520; stub 4; synthetic 37; tool 26; word 2168 ; out 0` and exits 0.
+  - **The sequence.** The same command on the commits that R3-2 of T25 records, and on the commits after it. The round-4 script is the script of R3-2 at `75388b4`, which is the same at `41f50b6` and `fd48b8b`; the F-06 script is the one of `70a5fc1`, which adds the 42 words to `pt` and changes nothing else. The counts of the nine recorded commits do not change:
+
+    | Commit | `OUT` lines, round-4 script | `OUT` lines, F-06 script |
+    |---|---|---|
+    | `513a226` | 33 | 33 |
+    | `7dc6365` | 31 | 31 |
+    | `5b53197` | 8 | 8 |
+    | `7bb42b1` | 2 | 2 |
+    | `1d39ae7`, `9292691`, `fd59c2f` | 1 | 1 |
+    | `2852b61`, `f2a337f` | 0 | 0 |
+    | `75388b4` | 0 | 0 |
+    | `41f50b6`, `fd48b8b` | 42 | 0 |
+    | `70a5fc1` | 48 | 0 |
+    | the tip of F-06 | 48 | 0 |
+
+    From `70a5fc1` the round-4 script prints six more lines than the 42: the six `cap` words of the quote, which the `pt` line of the script now writes in lower case, as `low` terms.
+
+  - **The history.** `python3 -I <scratch>/t25-history.py` (R3-3 of T25) prints the 19 `IN` lines and the six `CLASS` lines, and no `SPELLING` line, at `70a5fc1` and at the tip of F-06.
+  - **Checks.** Before each of the two commits: `.venv/bin/python -m pytest -q` gave 1044 passed, `.venv/bin/ruff check .` printed `All checks passed!`, `bash -n` exited 0 on `colab/m2_bench.sh`, `colab/m3_train.sh` and `colab/m4_run.sh`, and the sweep of the staged tree, with the script the staged plan holds, printed no `OUT` line. No commit carries a `Co-authored-by` trailer.
+- **Goal:** the sweep of R3-2 of T25 prints `out 0` at the tip that T26 checks, so B6 stays true there.
+- **Cause.** `41f50b6` (`docs(plan): close T25 with its known limits`) came after the final T25 re-check, which approved `75388b4`. It added "Known limits of T25": the class-B findings of that re-check, quoted as the Reviewer wrote them, in Portuguese. The sweep reads every capital (`cap`) and every lowercase word in prose (`low`) of `docs/PLAN.md`, and a word passes when one of the two English aspell lists knows it or when a list of the script holds it. The `pt` list held the Portuguese words of the tree at round 4, and no sweep run of `41f50b6` is recorded. So each word of the quote that `pt` lacked became an `OUT` line: 42 at `41f50b6` and at `fd48b8b` (6 `cap`, 36 `low`), all on `docs/PLAN.md:4541` to `:4546` at `fd48b8b`, the six lines of the quote, and none at `75388b4`.
+- **The 42 lines, classified** (table below). The rule is R3-2 of T24: no name of a company, product, client, person or account, and no e-mail or machine path. The class is the `pt` reason of R3-2 of T25: a Portuguese word of the text of the project (N1), not a name. Each term was read in its line, and the six lines were read whole, because the sweep does not read a word with an accented letter (the second gap below): the quote holds 13 such forms (razão, já, também, Rótulo and rótulo, documentação, é, necessário, retirá, saídas, redação, afirmação and diagnósticos), all common Portuguese words. The other words of the quote are SHAs, hashes, `docs/PLAN.md` lines, Portuguese words that `pt` already held, English technical words (commit, hash, host, runner, substring, workflow), the FLEURS dataset (N3), CI, `api`, the `hyph`, `low` and `OUT` labels of the sweep, and the class letters. **Result: 42 Portuguese words, 0 names.** No term is a leak, so the quote stays byte for byte, with no `[generalized]` note.
+- **Fix.** The 42 words join the `pt` list of the script of R3-2 of T25, in lower case: the script compares a term in lower case, so the six capitals pass too. The `pt` reason now names the Reviewer's findings that "Known limits of T25" quotes. The Regression and output notes of R3-2 point here. `70a5fc1` changes those four lines in place and moves no line; the five rows that this commit adds above T25 move its lines down by five, so the table below gives the lines at `fd48b8b`.
+- **The cause, and the gaps left.** The fix of the cause that the task proposed reads the Portuguese words the way R3-2 reads the English ones, from an aspell list for `pt_BR`. Checked on 2026-12-01 on the local machine: the dictionary list of `aspell` holds English dictionaries only (`en`, `en_US`, `en_GB`, `en_CA`, `en_AU` and their variants), the list of system packages holds one aspell dictionary, the English one, and one other spelling dictionary, for US English, and `/usr/share/dict` holds no word list. So `pt` stays a fixed list, and two gaps stay:
+  1. The next Portuguese text that enters a tracked file, such as a quoted review or an owner quote, turns the sweep red again, one line per new word, until its words join `pt`. The guard is the practice of round 4 of T25, applied to every commit that adds text to a tracked file: run the sweep on the staged tree, with the script that the staged plan holds, and add each Portuguese word to `pt` in that same commit, with its reason.
+  2. The sweep does not see a word with a letter outside ASCII. `low` and `hyph` skip it, and `cap` reads only its part before that letter. A name with an accent would pass unseen; the 13 forms above were read by hand.
+  An aspell step for `pt_BR` is the upgrade path once the machine has that dictionary, with its version in the command as R3-2 gives for English; it is `not run`.
+- **Files:** `docs/PLAN.md` only: in R3-2 of T25, the `pt` line, the `pt` reason, the Regression note and the output note, each changed in place; one line under "Known limits of T25"; this section; the F-06 node and its two edges in the graph; its row in the task table; T26's "Depends on" in the table and in T26; and order 16a of "Execution order".
+- **Not in scope:** the rounds and the Status of T25, which stays closed; the text of the quote; a new dictionary on the machine; the history.
+- **Acceptance:**
+  - [x] Each of the 42 `OUT` lines of `fd48b8b` is classified, with its reason: 42 Portuguese words, 0 names.
+  - [x] The sweep of R3-2 of T25 prints `out 0` and exits 0 at the tip of F-06.
+  - [x] On the nine commits of the R3-2 table, the F-06 script prints the `OUT` counts of the round-4 column; it prints 0 at `75388b4`, `41f50b6` and `fd48b8b`.
+  - [x] Before each commit, `.venv/bin/python -m pytest -q` gave 1044 passed, `.venv/bin/ruff check .` was clean, and `bash -n` exited 0 on the three scripts of `colab/`.
+  - [ ] The Reviewer approves F-06, and the CI run of the pushed tip is `success` for `tests (3.11)` and `tests (3.13)`: `not run`.
+- **Test command:** `python3 -I <scratch>/t25-sweep.py HEAD; echo "exit $?"` (R3-2 of T25).
+- **Gate:** none
+- **Depends on:** T25
+
+### The 42 lines of F-06
+
+The terms as the sweep printed them at `fd48b8b`, with the first 8 hex digits of the sha256 of the term in lower case, as the sweep gives it, and the lines of `docs/PLAN.md` at `fd48b8b`. The six `cap` terms start a sentence of the quote.
+
+| # | Kind | Hash | Term | Lines | Reason |
+|---|---|---|---|---|---|
+| 1 | `cap` | `fe475564` | Assunto | 4541 | Portuguese word: noun, "subject" |
+| 2 | `cap` | `41ef81fe` | Borda | 4544 | Portuguese word: noun, "edge" |
+| 3 | `cap` | `6502919d` | Conferi | 4541 | Portuguese word: verb, "I checked" |
+| 4 | `cap` | `7819960a` | Explicitar | 4542 | Portuguese word: verb, "to make explicit" |
+| 5 | `cap` | `a76e14b3` | Reproduzi | 4544 | Portuguese word: verb, "I reproduced" |
+| 6 | `cap` | `d6eca155` | Restringir | 4545 | Portuguese word: verb, "to restrict" |
+| 7 | `low` | `a3791eb5` | aos | 4545 | Portuguese word: preposition and article, "to the" |
+| 8 | `low` | `edc9d860` | aparece | 4542 | Portuguese word: verb, "appears" |
+| 9 | `low` | `5f593cb7` | apenas | 4542, 4544, 4546 | Portuguese word: adverb, "only" |
+| 10 | `low` | `01da6a6c` | categoria | 4546 | Portuguese word: noun, "category" |
+| 11 | `low` | `31ebc679` | categorias | 4544 | Portuguese word: noun, "categories" |
+| 12 | `low` | `c1904d9c` | citava | 4541 | Portuguese word: verb, "used to cite" |
+| 13 | `low` | `26dcc255` | classe | 4545 | Portuguese word: noun, "class" |
+| 14 | `low` | `76b29b86` | cobertas | 4544 | Portuguese word: participle, "covered" |
+| 15 | `low` | `8bac887b` | crases | 4544 | Portuguese word: noun, "backticks" |
+| 16 | `low` | `f60b8c05` | deles | 4541 | Portuguese word: preposition and pronoun, "of them" |
+| 17 | `low` | `8be5648c` | descritas | 4544 | Portuguese word: participle, "described" |
+| 18 | `low` | `c9ca65d6` | devido | 4541 | Portuguese word: adjective, "due" |
+| 19 | `low` | `15db6e41` | estavam | 4544 | Portuguese word: verb, "were" |
+| 20 | `low` | `fc099ede` | futuros | 4546 | Portuguese word: adjective, "future" |
+| 21 | `low` | `455a26a1` | inclui | 4546 | Portuguese word: verb, "includes" |
+| 22 | `low` | `31396b9c` | individuais | 4545 | Portuguese word: adjective, "individual" |
+| 23 | `low` | `5153e206` | inteira | 4542 | Portuguese word: adjective, "whole" |
+| 24 | `low` | `7e1cd313` | justificativa | 4543 | Portuguese word: noun, "reason" |
+| 25 | `low` | `eb46b0bc` | limite | 4546 | Portuguese word: noun, "limit" |
+| 26 | `low` | `58481525` | mudaria | 4541 | Portuguese word: verb, "would change" |
+| 27 | `low` | `464513c7` | operacional | 4543 | Portuguese word: adjective, "operational" |
+| 28 | `low` | `645932c2` | pelas | 4544 | Portuguese word: preposition and article, "by the" |
+| 29 | `low` | `2f546219` | plano | 4541, 4544 | Portuguese word: noun, "plan" |
+| 30 | `low` | `79895291` | preservar | 4541 | Portuguese word: verb, "to keep" |
+| 31 | `low` | `feb5d195` | publicado | 4545 | Portuguese word: participle, "published" |
+| 32 | `low` | `841227f0` | reescrita | 4541 | Portuguese word: noun, "rewrite" |
+| 33 | `low` | `75393f6d` | registrado | 4541, 4544 | Portuguese word: participle, "recorded" |
+| 34 | `low` | `1b645099` | registram | 4541 | Portuguese word: verb, "record" |
+| 35 | `low` | `dc65a571` | registros | 4545 | Portuguese word: noun, "records" |
+| 36 | `low` | `f28a96eb` | regra | 4544 | Portuguese word: noun, "rule" |
+| 37 | `low` | `3b83bbc5` | restrita | 4543 | Portuguese word: participle, "restricted" |
+| 38 | `low` | `9f1671b3` | retirar | 4544 | Portuguese word: verb, "to remove" |
+| 39 | `low` | `b86cf3df` | termo | 4546 | Portuguese word: noun, "term" |
+| 40 | `low` | `4c0c5e01` | trecho | 4544 | Portuguese word: noun, "passage" |
+| 41 | `low` | `11b62529` | usar | 4546 | Portuguese word: verb, "to use" |
+| 42 | `low` | `699ca7fd` | vezes | 4541 | Portuguese word: noun, "times" |
 
 ## Round 4 of F-03, T16c and T17
 
