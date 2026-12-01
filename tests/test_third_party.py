@@ -9,10 +9,10 @@ R5-0 of "Round 5 of T24". The table is the one committed in
 Two rules hold for every test:
 
 - An input is read whole, or the test fails. Each reader finds what it reads by
-  a token that is wider than the one form it accepts, and a token in any other
-  form fails, never skipped: a ``|`` in ``THIRD_PARTY.md``; the word ``uses``
-  in a workflow; a ``*_REPO``, ``*_REV`` or ``*_RELEASE`` word, a URL or a
-  download call in a Colab script; a ``pip install`` in either. JSON and TOML
+  a token, and a token in a form that the reader does not accept fails, never
+  skipped: a ``|`` in ``THIRD_PARTY.md``; the word ``uses`` in a workflow; a
+  ``*_REPO``, ``*_REV`` or ``*_RELEASE`` word, a URL or a download call in a
+  Colab script; the word ``pip`` in either. JSON and TOML
   are parsed whole, a repeated JSON key fails, and every value that a test
   iterates must have the type it expects.
 - A value is compared whole, with ``==``: a cell against its approved text, a
@@ -99,9 +99,13 @@ DOWNLOAD_CALL = re.compile(
     r"""|(?<=import )snapshot_download(?=;)"""
     r"""|snapshot_download\(repo_id='\$(\w+)_REPO', revision='\$\2_REV'\)"""
 )
-PIP_WORDS = re.compile(r"\bpip3?\b.*\binstall\b")
-PIP_INSTALL = re.compile(r"pip3? install\s+(?:-e\s+'\.\[[\w,-]+\]'|--upgrade\s+pip)\s*")
-"""The one install, matched from the first ``pip`` word of the line to its end."""
+PIP_WORD = re.compile(r"\bpip3?\b")
+PIP_LINE = re.compile(
+    r"\s*(?:python\s+-m\s+)?pip3?\s+"
+    r"(?:install\s+(?:-e\s+'\.\[[\w,-]+\]'|--upgrade\s+pip)|uninstall\s+-y(?:\s+[\w.-]+)+)\s*"
+)
+"""The forms of a whole line with the word ``pip``: this project, a ``pip`` upgrade, an uninstall."""
+RUN_BLOCK = re.compile(r"(\s*(?:-\s+)?)run: \|")
 USES_WORD = re.compile(r"(?<![\w-])uses(?![\w-])", re.IGNORECASE)
 USES_STEP = re.compile(
     r"""\s*-\s+uses:\s+(?:"([^"\s]+)"|'([^'\s]+)'|([^\s"'#]\S*))(?:\s+#.*)?"""
@@ -221,19 +225,42 @@ def _pin(requirement):
     return match.group(1)
 
 
-def _check_installs():
-    """Fail on a ``pip install`` of a Colab script or a workflow that is not of this project.
+def _run_blocks(lines):
+    """Return the numbers of the workflow lines inside a ``run: |`` block.
 
-    Outside a comment line, every line with the word ``pip`` and then the word
-    ``install`` must install this project with its extras (``-e '.[...]'``) or
-    upgrade ``pip``: any other install brings a distribution that
-    ``pyproject.toml`` does not name.
+    A block is the lines after a ``run: |`` line that are blank or indented
+    deeper than ``run``; YAML keeps the line breaks of such a block.
+    """
+    inside, column = set(), None
+    for number, line in enumerate(lines):
+        if column is not None and (not line.strip() or len(line) - len(line.lstrip()) > column):
+            inside.add(number)
+            continue
+        key = RUN_BLOCK.fullmatch(line)
+        column = len(key[1]) if key else None
+    return inside
+
+
+def _check_installs():
+    """Fail on a line of a Colab script or a workflow with the word ``pip`` in another form.
+
+    Outside a comment line, every line with the word ``pip`` or ``pip3`` must
+    be, whole, ``pip install -e '.[<extras>]'`` (this project with its extras),
+    ``pip install --upgrade pip`` or ``pip uninstall -y <names>``, with an
+    optional ``python -m`` before it; in a workflow, that line must also be
+    inside a ``run: |`` block. Any other install brings a distribution that
+    ``pyproject.toml`` does not name, and a command split over two lines, by a
+    ``\\`` or by YAML, is not one of these forms.
     """
     for path in [*_scripts(), *_workflows()]:
-        for line in path.read_text(encoding="utf-8").splitlines():
-            if not line.lstrip().startswith("#") and PIP_WORDS.search(line):
-                first = re.search(r"\bpip3?\b", line).start()
-                assert PIP_INSTALL.fullmatch(line, first), f"{path.name}: unread {line!r}"
+        lines = path.read_text(encoding="utf-8").splitlines()
+        blocks = _run_blocks(lines) if path.parent == WORKFLOWS else range(len(lines))
+        for number, line in enumerate(lines):
+            if line.lstrip().startswith("#") or not PIP_WORD.search(line):
+                continue
+            where = f"{path.name}:{number + 1}"
+            assert number in blocks, f"{where}: a pip line outside a run: | block: {line!r}"
+            assert PIP_LINE.fullmatch(line), f"{where}: unread {line!r}"
 
 
 def _requirements(*, recorded_only=False):
