@@ -53,7 +53,11 @@ ALIASES = {
 """Distributions whose row is named after the project, not the distribution."""
 
 UNRECORDED_EXTRAS = ("wake",)
-"""Extras that no recorded run installed (D2); only their direct requirements count."""
+"""Extras that no recorded run installed (D2); only their direct requirements count.
+
+No manifest entry holds their version, so each of them must be ``name==version``,
+and that version must be stated in its row.
+"""
 
 RECORDS = ("local-dev", "t23b")
 LOCAL_DEV_LABEL = "(local `.venv`)"
@@ -449,13 +453,23 @@ def _ci_actions():
 
 
 def test_every_pyproject_requirement_has_a_row():
+    """Every requirement has a row; one of an unrecorded extra also has its pin stated there.
+
+    A version is stated when it is the first token, up to its first space, of
+    a ``"; "`` statement of the version cell.
+    """
     rows = _distribution_rows()
-    missing = [
-        _package_name(requirement)
-        for requirement in _requirements()
-        if _row_for(_package_name(requirement), rows) is None
-    ]
-    assert missing == []
+    recorded = _requirements(recorded_only=True)
+    problems = []
+    for requirement in _requirements():
+        row = _row_for(_package_name(requirement), rows)
+        if row is None:
+            problems.append(f"{requirement}: no row")
+        elif requirement not in recorded:
+            versions = [statement.partition(" ")[0] for statement in row[5].split("; ")]
+            if _pin(requirement) not in versions:
+                problems.append(f"{requirement}: no == pin stated in {row[5]!r}")
+    assert problems == []
 
 
 def test_every_backend_id_has_a_row():
