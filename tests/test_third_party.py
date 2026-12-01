@@ -235,8 +235,8 @@ def _pin(requirement):
 def _run_blocks(lines):
     """Return the numbers of the workflow lines inside a ``run: |`` block.
 
-    A block is the lines after a ``run: |`` line that are blank or indented
-    deeper than ``run``; YAML keeps the line breaks of such a block.
+    A block is the lines after a ``run: |`` or ``- run: |`` line that are
+    blank or indented deeper than ``run``, up to the first line that is neither.
     """
     inside, column = set(), None
     for number, line in enumerate(lines):
@@ -257,8 +257,7 @@ def _check_installs():
     optional ``python -m`` before it; in a workflow, that line must also be
     inside a ``run: |`` block. Any other install brings a distribution that
     ``pyproject.toml`` does not name. A ``pip`` line continued by a ``\\`` is
-    not one of these forms, and a line that YAML folds into the next one is not
-    inside a ``run: |`` block.
+    not one of these forms.
     """
     for path in [*_scripts(), *_workflows()]:
         lines = path.read_text(encoding="utf-8").splitlines()
