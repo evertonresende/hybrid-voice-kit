@@ -277,7 +277,8 @@ def _requirements():
     The build requirements and the dependencies come with the extra ``None``.
     A top-level table other than ``[build-system]``, ``[project]`` and ``[tool]``
     (``[dependency-groups]``, say), a requirement list that is not a list of
-    strings, and an install that ``_check_installs`` does not read fail.
+    strings, a requirement with an ``@``, such as ``name @ <url>``,
+    and an install that ``_check_installs`` does not read fail.
     """
     _check_installs()
     data = tomllib.loads(PYPROJECT.read_text(encoding="utf-8"))
@@ -288,6 +289,7 @@ def _requirements():
     for extra, requirements in groups:
         assert isinstance(requirements, list), extra
         assert all(isinstance(requirement, str) for requirement in requirements), extra
+        assert all("@" not in requirement for requirement in requirements), extra
         pairs.extend((extra, requirement) for requirement in requirements)
     return pairs
 
