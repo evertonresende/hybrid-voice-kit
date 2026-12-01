@@ -4346,7 +4346,7 @@ Nothing else: 0 e-mail addresses (the matches are the synthetic placeholders), 0
 | B. Consumer brands and products (`7764735c`, `d74d4887`, `a625159d`) | 3 | 4 | `3846b42`:9 (the footer) | 0 | `7b6bf42` |
 | P. Public projects, services, frameworks and research groups (`6aee0e67`, `0316d96c`, `25bf6a1d`, `795076e2`, `4236d626`, `fce41cf0`, `e2e4466a`, `9d3508a8`, `40309695`, `32bd894b`, `2ff9738f`, `29f0134a`) | 12 | 22 | — | 0 | `55bd30a` |
 | I. The decision-model idea (`eeccefa4`, `9e66a118`) | 2 | 15 | `0605551`:5, `55bd30a`:8, and the pair `3846b42`:5 | 0 | `8db8ac4` |
-| K. Package, tool and model names with no row (`9916a5fb`, `a9fb40cf`, `b86cf6d2`, `1ffb5a15`, `a81ffb25`, `7cbd0f5b`, `197b0ff1`, `b9178063`, `a48a1021`, `cebea885`, `da1b470d`, `101fb7fc`, `123250de`, `0e17be51`, `20e2f64f`, `17779b11`, `901cc93e`, `dc4f2e5d`, `3bd2b237`, `29d3f02c`, `11d05719`, `5590facf`, `61b6a805`) | 23 | 39 | — | 1 | — : the 1 line is the release file name of R3-2; the prose left the tree in `8b0c7c0`, `a449fdd` and `7bb42b1` |
+| K. Package, tool and model names with no row (`9916a5fb`, `a9fb40cf`, `b86cf6d2`, `1ffb5a15`, `a81ffb25`, `7cbd0f5b`, `197b0ff1`, `b9178063`, `a48a1021`, `cebea885`, `da1b470d`, `101fb7fc`, `123250de`, `0e17be51`, `20e2f64f`, `17779b11`, `901cc93e`, `dc4f2e5d`, `3bd2b237`, `29d3f02c`, `11d05719`, `5590facf`, `61b6a805`, `87f26553`) | 24 | 50 | `85786ac` and `d9b8c5c` | 1 | — : the 1 line is the release file name of R3-2; the prose left the tree in `8b0c7c0`, `a449fdd`, `7bb42b1` and `1d39ae7` |
 | D. A real domain in an example (`782946aa`) | 1 | 1 | — | 0 | `7bb42b1` |
 
 `0075870f` is not a class term: it is also part of the `nemo_transducer` identifier and of a dataset path in the Parakeet training-data note, so a count would mix the allowed uses with the one prose site that `7bb42b1` changed.
@@ -4371,7 +4371,7 @@ CLASSES = {
     "P": "6aee0e67 0316d96c 25bf6a1d 795076e2 4236d626 fce41cf0 e2e4466a 9d3508a8 40309695 32bd894b 2ff9738f 29f0134a",
     "I": "eeccefa4 9e66a118",
     "K": "9916a5fb a9fb40cf b86cf6d2 1ffb5a15 a81ffb25 7cbd0f5b 197b0ff1 b9178063 a48a1021 cebea885 da1b470d 101fb7fc "
-         "123250de 0e17be51 20e2f64f 17779b11 901cc93e dc4f2e5d 3bd2b237 29d3f02c 11d05719 5590facf 61b6a805",
+         "123250de 0e17be51 20e2f64f 17779b11 901cc93e dc4f2e5d 3bd2b237 29d3f02c 11d05719 5590facf 61b6a805 87f26553",
     "D": "782946aa",
 }
 OF = {h: c for c, hs in CLASSES.items() for h in hs.split()}
