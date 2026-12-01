@@ -1007,6 +1007,17 @@ def test_m4_run_names_every_backend_and_voice():
         assert voice_id in text, f"colab/m4_run.sh does not name {voice_id}"
 
 
+def test_m4_run_accepts_only_the_registered_voices():
+    """``setup`` downloads a voice only for an id of ``TTS_IDS``, which ``check_id`` gates.
+
+    The reader of ``$short`` in ``tests/test_third_party.py`` takes the Piper
+    voices from ``tts.PIPER_VOICES``, so ``TTS_IDS`` holds no other id.
+    """
+    ids = re.search(r"^TTS_IDS=\(([^)]*)\)$", _text(M4_SCRIPT), re.MULTILINE)
+    assert ids, "colab/m4_run.sh has no TTS_IDS line"
+    assert sorted(ids[1].replace('"', "").split()) == sorted(bench_tts.VOICES)
+
+
 def test_m4_run_stops_on_error_and_never_clones_or_commits():
     text = _text(M4_SCRIPT)
     assert "set -euo pipefail" in text
