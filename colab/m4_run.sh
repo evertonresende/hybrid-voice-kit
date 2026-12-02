@@ -368,7 +368,14 @@ while [ "$#" -gt 0 ]; do
         usage >&2
         exit 2
       fi
-      WAKE="$2"
+      case "$2" in
+        real | stub) WAKE="$2" ;;
+        *)
+          echo "colab/m4_run.sh: --wake must be real or stub" >&2
+          usage >&2
+          exit 2
+          ;;
+      esac
       shift 2
       ;;
     *)
@@ -378,15 +385,6 @@ while [ "$#" -gt 0 ]; do
       ;;
   esac
 done
-
-case "$WAKE" in
-  real | stub) ;;
-  *)
-    echo "colab/m4_run.sh: --wake must be real or stub, got $WAKE" >&2
-    usage >&2
-    exit 2
-    ;;
-esac
 
 WAKE_IMPORT=""
 if [ "$WAKE" = real ]; then

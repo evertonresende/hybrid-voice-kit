@@ -41,7 +41,22 @@ if [ "$name" = pip ]; then
   exit "${PIP_EXIT:-0}"
 fi
 if [ "$name" = curl ]; then
-  exit "${CURL_EXIT:-0}"
+  dest=""
+  prev=""
+  for arg in "$@"; do
+    if [ "$prev" = "-o" ]; then
+      dest="$arg"
+    fi
+    prev="$arg"
+  done
+  case "$dest" in
+    *wake_v2*) code="${WAKE_CURL_EXIT:-0}" ;;
+    *) code="${CURL_EXIT:-0}" ;;
+  esac
+  if [ -n "$dest" ]; then
+    printf 'body' > "$dest"
+  fi
+  exit "$code"
 fi
 if [ "$name" = python ]; then
   prev=""
@@ -54,7 +69,7 @@ if [ "$name" = python ]; then
       exit "${SCORE_EXIT:-0}"
     fi
     if [ "$arg" = turns ]; then
-      exit "${TURNS_EXIT:-0}"
+      exit "${TURNS_EXIT:-${PYTHON_EXIT:-0}}"
     fi
   done
 fi
