@@ -491,6 +491,42 @@ def test_run_refuses_a_real_turn_without_a_voice(tmp_path):
         )
 
 
+@pytest.mark.parametrize("voice", [7, {"speaker": "kokoro-pt-pf_dora"}])
+def test_run_refuses_a_real_turn_whose_voice_is_not_a_non_empty_string(tmp_path, voice):
+    """A numeric voice was grouped and written to the document; an object raised."""
+    folder, _digests = _wake_folder(tmp_path / "wake")
+    turn = _real_turn()
+    turn["voice"] = voice
+
+    with pytest.raises(ValueError, match="voice"):
+        measure.run(
+            [turn],
+            1,
+            ["--stt", "x"],
+            tmp_path / "m4-run.json",
+            wake="real",
+            wake_dir=folder,
+            runner=_logs([]),
+        )
+
+
+def test_run_refuses_a_real_turn_whose_voice_is_the_empty_string(tmp_path):
+    folder, _digests = _wake_folder(tmp_path / "wake")
+    turn = _real_turn()
+    turn["voice"] = ""
+
+    with pytest.raises(ValueError, match="voice"):
+        measure.run(
+            [turn],
+            1,
+            ["--stt", "x"],
+            tmp_path / "m4-run.json",
+            wake="real",
+            wake_dir=folder,
+            runner=_logs([]),
+        )
+
+
 def test_run_refuses_real_turns_of_more_than_one_voice(tmp_path):
     folder, _digests = _wake_folder(tmp_path / "wake")
 

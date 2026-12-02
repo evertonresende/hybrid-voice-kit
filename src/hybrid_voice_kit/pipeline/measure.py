@@ -378,9 +378,10 @@ def _check_turns(turns, wake):
     voices = {}
     for turn in turns:
         voice = turn.get("voice")
-        if not voice:
+        if not isinstance(voice, str) or not voice:
             raise ValueError(
-                f"turn {turn['turn']} has no voice; a real turn names the voice that said it"
+                f"turn {turn['turn']} has no voice; a real turn names the voice that "
+                "said it, as a non-empty string"
             )
         voices.setdefault(voice, []).append(turn["turn"])
     if len(voices) > 1:
