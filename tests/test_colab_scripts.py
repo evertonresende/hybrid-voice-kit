@@ -1222,6 +1222,23 @@ def test_m4_run_setup_stops_when_a_download_fails(m4_clone):
 
 
 @pytest.mark.skipif(BASH is None, reason="bash is not installed")
+def test_m4_run_setup_leaves_no_partial_wake_feature_behind(m4_clone):
+    """A failed fetch must not leave a partial file where a later read expects one."""
+    repo, bin_dir = m4_clone
+    _write_wake_artifacts(repo)
+    result, _calls = _run_m4(
+        repo,
+        bin_dir,
+        ["setup", "--stt", M4_STT, "--tts", M4_TTS, "--wake", "real"],
+        extra={"WAKE_CURL_EXIT": "18"},
+    )
+    assert result.returncode == 18
+    assert list((repo / "models").rglob("*.part")) == []
+    wake_folder = repo / "models" / "wake_v2"
+    assert not wake_folder.exists() or list(wake_folder.glob("*.onnx")) == []
+
+
+@pytest.mark.skipif(BASH is None, reason="bash is not installed")
 @pytest.mark.parametrize(
     "order", [("nope", "stub"), ("stub", "nope")], ids=["invalid-first", "invalid-last"]
 )
@@ -1318,8 +1335,17 @@ def test_m4_run_setup_with_real_wake_installs_fetches_and_runs_the_measure(
         if name == "curl"
     }
     release = "https://github.com/dscripka/openWakeWord/releases/download/v0.5.1"
-    assert downloads["models/wake_v2/melspectrogram.onnx"] == f"{release}/melspectrogram.onnx"
-    assert downloads["models/wake_v2/embedding_model.onnx"] == f"{release}/embedding_model.onnx"
+    assert (
+        downloads["models/wake_v2/melspectrogram.onnx.part"]
+        == f"{release}/melspectrogram.onnx"
+    )
+    assert (
+        downloads["models/wake_v2/embedding_model.onnx.part"]
+        == f"{release}/embedding_model.onnx"
+    )
+    assert not list((repo / "models" / "wake_v2").glob("*.part"))
+    assert (repo / "models" / "wake_v2" / "melspectrogram.onnx").read_bytes() == b"body"
+    assert (repo / "models" / "wake_v2" / "embedding_model.onnx").read_bytes() == b"body"
     assert (repo / "models" / "wake_v2" / "head.onnx").read_bytes() == b"head"
     assert (repo / "models" / "wake_v2" / "wake.json").is_file()
     measure = _measure_call(calls, "turns")

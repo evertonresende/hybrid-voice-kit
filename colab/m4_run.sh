@@ -89,9 +89,19 @@ download_hf() {
 }
 
 download_url() {
-  local url="$1" dest="$2"
+  # The bytes land in a temporary beside the destination, and reach it only
+  # after curl reports success, so a failed or truncated transfer never leaves
+  # a partial file where a later read expects a whole one.
+  local url="$1" dest="$2" tmp status=0
   mkdir -p "$(dirname "$dest")"
-  curl -fL --retry 3 --retry-delay 5 -o "$dest" "$url"
+  tmp="$dest.part"
+  curl -fL --retry 3 --retry-delay 5 -o "$tmp" "$url" || status="$?"
+  if [ "$status" -ne 0 ]; then
+    rm -f "$tmp"
+    return "$status"
+  fi
+  cp -f "$tmp" "$dest"
+  rm -f "$tmp"
 }
 
 download_stt() {
