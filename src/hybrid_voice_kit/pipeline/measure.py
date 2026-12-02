@@ -10,10 +10,15 @@ the input turns are synthesized with a benchmark voice:
 * :func:`make_turns` synthesizes each text with a voice of
   :mod:`hybrid_voice_kit.bench.tts` (its loader, not a copy), resamples it to
   16 kHz with that module's resampler, and writes 0.5 s of silence, the speech
-  and 0.5 s of silence as ``turn-<n>.wav``, plus ``turns.json`` with the paths;
+  and 0.5 s of silence as ``turn-<n>.wav``, plus ``turns.json`` with the paths.
+  With ``--wake real`` (D-W1) it first reads the wake folder's manifest, then
+  writes a lead-in long enough to lose the warm-up, the manifest's activation
+  phrase, 0.3 s of silence, the request and the same trailing 0.5 s;
 * :func:`run` runs the CLI of :mod:`hybrid_voice_kit.pipeline` with
-  ``--backends real --wake stub`` once per repetition, and parses its
-  ``stage=<name> ms=<float>`` and ``route=<route> total_ms=<float>`` lines.
+  ``--backends real --wake stub`` once per repetition, or with
+  ``--wake real --wake-dir <folder>`` when the turns were made for the real
+  wake word of D-W1, and parses its ``stage=<name> ms=<float>`` and
+  ``route=<route> total_ms=<float>`` lines.
 
 The expected route is a label, not a promise: :func:`run` records the expected
 and the seen route of every repetition side by side, so a turn that routed in
@@ -40,7 +45,7 @@ import numpy as np
 from hybrid_voice_kit.bench import stt as bench_stt
 from hybrid_voice_kit.bench import tts as bench_tts
 from hybrid_voice_kit.metrics import percentile
-from hybrid_voice_kit.pipeline import audio_io
+from hybrid_voice_kit.pipeline import audio_io, wake_vad
 from hybrid_voice_kit.pipeline.__main__ import RefusingParser
 from hybrid_voice_kit.runinfo import run_record
 
@@ -54,6 +59,9 @@ TURN_TEXTS = (
 PAD_SAMPLES = 8000
 """0.5 s of silence at 16 kHz, before and after the speech of a turn."""
 
+PHRASE_PAUSE_SAMPLES = 4800
+"""0.3 s of silence at 16 kHz between the wake phrase and the request (T30)."""
+
 TURNS_FILE = "turns.json"
 """The manifest :func:`make_turns` writes and :func:`run` reads back."""
 
@@ -61,7 +69,15 @@ AUDIO_DIR = "m4-audio"
 """Where :func:`run` writes the reply wav of each repetition, under the result."""
 
 WAKE_STUB = "stub"
-"""The wake word of every turn (D2 option 2, T23): the real one is ``not run``."""
+WAKE_REAL = "real"
+WAKE_BACKENDS = (WAKE_STUB, WAKE_REAL)
+"""The wake word of the turns: the stub of T20 by default, or the real head of D-W1.
+
+``WAKE_STUB`` keeps the turn and the loop at the stub of D2 option 2, which is
+how round 1 ran. ``WAKE_REAL`` is the wake word of v2 (D-W1): the turn carries a
+synthetic activation from the wake folder's manifest, and the loop runs the real
+head at the operating point that manifest gives.
+"""
 
 REDACTED = "<redacted>"
 """What the run record and the diagnostics show in place of a value that may be a secret."""
@@ -121,8 +137,8 @@ _ROUTE_MESSAGE = re.compile(r"route=(\w+) total_ms=([0-9]+(?:\.[0-9]+)?)\Z")
 _LEVEL_NAMES = frozenset(logging.getLevelNamesMapping())
 """The level names of :mod:`logging`, the first field of every line the CLI logs."""
 
-_RESERVED_FLAGS = ("--backends", "--wake")
-"""The two flags the loop's own measurement sets; a caller must not override them."""
+_RESERVED_FLAGS = ("--backends", "--wake", "--wake-dir")
+"""The flags the loop's own measurement sets; a caller must not override them."""
 
 
 def parse_log(text):
@@ -223,9 +239,9 @@ def _check_reserved(cli_args):
     ``--wake=real`` and the unambiguous prefix ``--back real``, so the loop would
     run the real wake word while the JSON still said ``stub``. Each argument is
     resolved the way the parser resolves it, against the parser's own option
-    table: an exact name, else a unique prefix. A flag that merely starts with
-    the same letters (``--wake-head``) is a different option and passes; an
-    ambiguous prefix (``--wak``) is refused here too, because the loop could not
+    table: an exact name, else a unique prefix. A flag that is not a prefix of a
+    reserved name passes; an ambiguous prefix (``--wak``, which could be
+    ``--wake`` or ``--wake-dir``) is refused here too, because the loop could not
     run it either.
     """
     options = _loop_options()
@@ -324,7 +340,68 @@ def _child_env(fake_server):
     return {name: value for name, value in os.environ.items() if name != API_KEY_ENV}
 
 
-def make_turns(voice_id, out_dir, *, threads=1, load=None):
+def _check_wake(wake):
+    """Return ``wake`` when it names a wake backend, or raise naming the two."""
+    if wake not in WAKE_BACKENDS:
+        raise ValueError(f"unknown wake backend {wake!r}; known: {list(WAKE_BACKENDS)}")
+    return wake
+
+
+def _wake_manifest(wake_dir):
+    """Return the manifest of ``wake_dir``, or fail naming ``--wake-dir`` when it is unset."""
+    if wake_dir is None:
+        raise ValueError(
+            f"{wake_vad.WAKE_DIR_FLAG} is not set; it takes a wake folder with "
+            f"{wake_vad.WAKE_MANIFEST_FILE}"
+        )
+    return wake_vad.read_wake_manifest(wake_dir)
+
+
+def _check_turns(turns, wake):
+    """Return the one voice of a real manifest, or fail on a turn the run cannot use.
+
+    Every turn has to be written for the wake word of the run: a turn without a
+    ``wake`` key reads as :data:`WAKE_STUB`, so a real run refuses it and a stub
+    run refuses a real turn. A real turn names the voice that said it, and the
+    document records that one voice, so real turns of more than one voice are
+    refused instead of one of them being picked.
+    """
+    for turn in turns:
+        mode = turn.get("wake", WAKE_STUB)
+        if mode != wake:
+            raise ValueError(
+                f"turn {turn['turn']} was written for the {mode} wake word, "
+                f"but this run uses {wake}"
+            )
+    if wake != WAKE_REAL:
+        return None
+    voices = {}
+    for turn in turns:
+        voice = turn.get("voice")
+        if not voice:
+            raise ValueError(
+                f"turn {turn['turn']} has no voice; a real turn names the voice that said it"
+            )
+        voices.setdefault(voice, []).append(turn["turn"])
+    if len(voices) > 1:
+        raise ValueError(
+            "the real turns name more than one voice, so the run has no single turn "
+            f"voice: {', '.join(sorted(voices))}"
+        )
+    return next(iter(voices))
+
+
+def _wake_model(manifest):
+    """Return the head's three digests and operating point, as the document holds them."""
+    return {
+        "sha256": dict(manifest.sha256),
+        "threshold": manifest.threshold,
+        "patience": manifest.patience,
+        "warmup_blocks": manifest.warmup_blocks,
+    }
+
+
+def make_turns(voice_id, out_dir, *, threads=1, load=None, wake=WAKE_STUB, wake_dir=None):
     """Synthesize the three turns into ``out_dir`` and return their manifest.
 
     Each text is synthesized with the voice of ``voice_id``, resampled to 16 kHz
@@ -333,11 +410,22 @@ def make_turns(voice_id, out_dir, *, threads=1, load=None):
     energy VAD of a real run has a clean edge to find. ``load`` replaces the
     voice loader, so the tests synthesize with a stub.
 
+    With ``wake=WAKE_REAL`` the folder's manifest is read before the voice
+    loads, so a wrong digest stops the run before it makes a turn. A real turn
+    is the lead-in, the manifest's activation phrase, 0.3 s of silence, the
+    request and the same trailing 0.5 s. The lead-in is at least
+    ``warmup_blocks`` blocks of 80 ms plus 0.5 s, so the model's buffers fill on
+    silence and the warm-up never fires the wake word (T29, T30). The manifest
+    entry of a real turn also carries ``wake``, ``phrase`` and ``voice``.
+
     A voice that returns no samples is a :class:`ValueError`, because a turn with
     no speech would stop the loop before the STT and measure nothing.
     """
     if threads < 1:
         raise ValueError("threads must be one or more")
+    _check_wake(wake)
+    manifest = _wake_manifest(wake_dir) if wake == WAKE_REAL else None
+
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     loader = load if load is not None else partial(
@@ -346,22 +434,48 @@ def make_turns(voice_id, out_dir, *, threads=1, load=None):
     voice = loader()
 
     silence = np.zeros(PAD_SAMPLES, dtype="float32")
-    turns = []
-    for number, (text, expected_route) in enumerate(TURN_TEXTS, start=1):
+    lead_in = None
+    if manifest is not None:
+        lead_in = np.zeros(
+            manifest.warmup_blocks * wake_vad.BLOCK_SAMPLES + PAD_SAMPLES,
+            dtype="float32",
+        )
+    pause = np.zeros(PHRASE_PAUSE_SAMPLES, dtype="float32")
+
+    def speech_of(text, number):
         samples, sample_rate = voice.synthesize(text)
         speech = bench_tts.resample_to_16k(samples, sample_rate)
         if speech.size == 0:
             raise ValueError(f"the voice returned no audio for turn {number}")
+        return speech
+
+    turns = []
+    for number, (text, expected_route) in enumerate(TURN_TEXTS, start=1):
+        if manifest is None:
+            samples = np.concatenate([silence, speech_of(text, number), silence])
+        else:
+            samples = np.concatenate(
+                [
+                    lead_in,
+                    speech_of(manifest.phrase, number),
+                    pause,
+                    speech_of(text, number),
+                    silence,
+                ]
+            )
         path = out_dir / f"turn-{number}.wav"
-        audio_io.write_wav(path, np.concatenate([silence, speech, silence]))
-        turns.append(
-            {
-                "turn": number,
-                "text": text,
-                "expected_route": expected_route,
-                "path": str(path),
-            }
-        )
+        audio_io.write_wav(path, samples)
+        turn = {
+            "turn": number,
+            "text": text,
+            "expected_route": expected_route,
+            "path": str(path),
+        }
+        if manifest is not None:
+            turn["wake"] = WAKE_REAL
+            turn["phrase"] = manifest.phrase
+            turn["voice"] = voice_id
+        turns.append(turn)
 
     write_turns(out_dir / TURNS_FILE, turns)
     return turns
@@ -387,14 +501,21 @@ def run_packages(stt_id, tts_id):
     return tuple(dict.fromkeys(names))
 
 
-def run(turns, reps, cli_args, result_path, *, runner=None):
+def run(turns, reps, cli_args, result_path, *, wake=WAKE_STUB, wake_dir=None, runner=None):
     """Run the CLI once per turn and repetition, and return the result document.
 
     ``turns`` is the manifest of :func:`make_turns`, ``cli_args`` the flags the
     loop needs (``--stt``, ``--tts``, ``--server-url``, ``--server-model`` and
     the thread count), and ``result_path`` where ``m4-run.json`` is written. The
-    two flags of the measurement itself, ``--backends`` and ``--wake``, are set
-    here and refused in ``cli_args``.
+    flags of the measurement itself, ``--backends``, ``--wake`` and
+    ``--wake-dir``, are set here and refused in ``cli_args``.
+
+    With ``wake=WAKE_REAL`` each child gets ``--backends real --wake real
+    --wake-dir <folder>``, the folder's manifest is read before any process, and
+    the document records the head's three digests and operating point in
+    ``wake_model`` and the one ``voice`` of its turns in ``turn_voice`` (T30).
+    A turn written for the other wake word, a real turn with no voice and real
+    turns of more than one voice are refused before a process runs.
 
     ``runner`` replaces the process call: it takes the argv after ``python -m
     hybrid_voice_kit.pipeline`` and returns ``(returncode, log)``, so the tests
@@ -424,6 +545,9 @@ def run(turns, reps, cli_args, result_path, *, runner=None):
     _check_reserved(cli_args)
     if not turns:
         raise ValueError("the run needs at least one turn")
+    _check_wake(wake)
+    manifest = _wake_manifest(wake_dir) if wake == WAKE_REAL else None
+    turn_voice = _check_turns(turns, wake)
 
     result_path = Path(result_path)
     audio_dir = result_path.parent / AUDIO_DIR
@@ -437,11 +561,10 @@ def run(turns, reps, cli_args, result_path, *, runner=None):
         repetitions = []
         for repetition in range(1, reps + 1):
             out_path = audio_dir / f"turn-{turn['turn']}-rep-{repetition}.wav"
-            argv = [
-                "--backends",
-                "real",
-                "--wake",
-                WAKE_STUB,
+            argv = ["--backends", "real", "--wake", wake]
+            if manifest is not None:
+                argv += ["--wake-dir", str(wake_dir)]
+            argv += [
                 *cli_args,
                 "--in",
                 turn["path"],
@@ -485,12 +608,15 @@ def run(turns, reps, cli_args, result_path, *, runner=None):
         )
 
     document = {
-        "wake": WAKE_STUB,
+        "wake": wake,
         "reps": reps,
         "stages": _stage_summary(collected),
         "turns": records,
         "run": _run_record(run_packages(*_ids_from(cli_args))),
     }
+    if manifest is not None:
+        document["wake_model"] = _wake_model(manifest)
+        document["turn_voice"] = turn_voice
     write_result(result_path, document)
     return document
 
@@ -513,7 +639,13 @@ def main(argv=None):
     argv = sys.argv[1:] if argv is None else [str(arg) for arg in argv]
     args = _build_parser().parse_args(argv)
     if args.command == "turns":
-        turns = make_turns(args.tts, args.out, threads=args.threads)
+        turns = make_turns(
+            args.tts,
+            args.out,
+            threads=args.threads,
+            wake=args.wake,
+            wake_dir=args.wake_dir,
+        )
         print(f"wrote {len(turns)} turns to {Path(args.out) / TURNS_FILE}")
         return turns
 
@@ -522,6 +654,8 @@ def main(argv=None):
         args.reps,
         _cli_args(args),
         args.result,
+        wake=args.wake,
+        wake_dir=args.wake_dir,
     )
     print(
         f"wrote {args.result}: {len(document['turns'])} turn(s) x {document['reps']} "
@@ -541,6 +675,7 @@ def _build_parser():
     turns.add_argument("--tts", required=True, help="voice id of hybrid_voice_kit.bench.tts")
     turns.add_argument("--out", required=True, help="directory for the wav files")
     turns.add_argument("--threads", type=int, default=1, help="CPU threads for the voice")
+    _add_wake_arguments(turns)
 
     run_parser = commands.add_parser("run", help="run the loop on the turns")
     run_parser.add_argument("--turns", required=True, help=f"the {TURNS_FILE} of the turns")
@@ -551,8 +686,24 @@ def _build_parser():
     run_parser.add_argument("--server-url", required=True, help="base URL of the text server")
     run_parser.add_argument("--server-model", required=True, help="model name for the text server")
     run_parser.add_argument("--threads", type=int, default=1, help="CPU threads for the loop")
+    _add_wake_arguments(run_parser)
 
     return parser
+
+
+def _add_wake_arguments(parser):
+    """Add ``--wake`` and ``--wake-dir`` to a command of this module's parser."""
+    parser.add_argument(
+        "--wake",
+        choices=WAKE_BACKENDS,
+        default=WAKE_STUB,
+        help="stub wake word, or the real head of the --wake-dir folder",
+    )
+    parser.add_argument(
+        "--wake-dir",
+        default=None,
+        help=f"wake folder with {wake_vad.WAKE_MANIFEST_FILE} and the three model files (real wake)",
+    )
 
 
 def _cli_args(args):

@@ -6,6 +6,7 @@ audio is synthetic, never a recording of a person.
 """
 
 import argparse
+import hashlib
 import json
 import shlex
 import subprocess
@@ -83,6 +84,54 @@ def _turns(out_dir):
     return measure.make_turns(
         "kokoro-pt-pf_dora", out_dir, load=lambda *a, **k: StubVoice()
     )
+
+
+WAKE_PHRASE = "acorda"
+"""A generic activation phrase of the synthetic wake folder; never a real one."""
+
+
+def _wake_folder(folder, *, phrase=WAKE_PHRASE, threshold=0.62, patience=2, warmup_blocks=3):
+    """Write three small model files and their ``wake.json``; return the digests by key."""
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    names = {
+        "head": "head.onnx",
+        "melspec": "melspectrogram.onnx",
+        "embedding": "embedding_model.onnx",
+    }
+    digests = {}
+    for key, name in names.items():
+        path = folder / name
+        path.write_bytes(key.encode())
+        digests[name] = hashlib.sha256(path.read_bytes()).hexdigest()
+    document = {
+        "format": "openwakeword-onnx/1",
+        "sample_rate": 16_000,
+        "block_samples": 1280,
+        "head": names["head"],
+        "melspec": names["melspec"],
+        "embedding": names["embedding"],
+        "threshold": threshold,
+        "patience": patience,
+        "warmup_blocks": warmup_blocks,
+        "phrase": phrase,
+        "sha256": digests,
+    }
+    (folder / "wake.json").write_text(json.dumps(document), encoding="utf-8")
+    return folder, {key: digests[name] for key, name in names.items()}
+
+
+def _real_turn(number=1, voice="kokoro-pt-pf_dora"):
+    """A turn of the real-wake manifest, with the phrase and the voice that said it."""
+    return {
+        "turn": number,
+        "text": "a",
+        "expected_route": "local",
+        "path": f"t{number}.wav",
+        "wake": "real",
+        "phrase": WAKE_PHRASE,
+        "voice": voice,
+    }
 
 
 def test_the_three_request_texts_carry_their_expected_route():
@@ -203,6 +252,75 @@ def test_make_turns_refuses_a_voice_that_returns_no_audio(tmp_path):
         )
 
 
+def test_make_turns_with_a_real_wake_writes_the_lead_in_the_phrase_and_the_pause(tmp_path):
+    """A real turn is the lead-in, the phrase, 0.3 s, the request and the trailing 0.5 s."""
+    folder, _digests = _wake_folder(tmp_path / "wake")
+    out_dir = tmp_path / "turns"
+
+    turns = measure.make_turns(
+        "kokoro-pt-pf_dora",
+        out_dir,
+        load=lambda *a, **k: StubVoice(),
+        wake="real",
+        wake_dir=folder,
+    )
+
+    lead = 3 * 1280 + 8000
+    speech = 16_000
+    pause = 4_800
+    assert [turn["turn"] for turn in turns] == [1, 2, 3]
+    for turn in turns:
+        samples, rate = audio_io.read_wav(out_dir / f"turn-{turn['turn']}.wav")
+        assert rate == 16_000
+        assert samples.size == lead + speech + pause + speech + 8000
+        assert np.all(samples[:lead] == 0.0)
+        assert np.allclose(samples[lead:lead + speech], 0.5)
+        assert np.all(samples[lead + speech:lead + speech + pause] == 0.0)
+        assert np.allclose(samples[lead + speech + pause:lead + 2 * speech + pause], 0.5)
+        assert np.all(samples[-8000:] == 0.0)
+        assert turn["wake"] == "real"
+        assert turn["phrase"] == WAKE_PHRASE
+        assert turn["voice"] == "kokoro-pt-pf_dora"
+    assert measure.read_turns(out_dir / measure.TURNS_FILE) == turns
+
+
+def test_make_turns_with_a_real_wake_stops_on_a_wrong_digest_before_any_turn(tmp_path):
+    folder, _digests = _wake_folder(tmp_path / "wake")
+    document = json.loads((folder / "wake.json").read_text(encoding="utf-8"))
+    document["sha256"]["head.onnx"] = "0" * 64
+    (folder / "wake.json").write_text(json.dumps(document), encoding="utf-8")
+    out_dir = tmp_path / "turns"
+    loaded = []
+
+    def load(*args, **kwargs):
+        loaded.append(True)
+        return StubVoice()
+
+    with pytest.raises(ValueError, match="head.onnx"):
+        measure.make_turns(
+            "kokoro-pt-pf_dora",
+            out_dir,
+            load=load,
+            wake="real",
+            wake_dir=folder,
+        )
+
+    assert loaded == [], "the voice was loaded before the manifest was checked"
+    assert not list(out_dir.glob("turn-*.wav"))
+
+
+def test_make_turns_with_a_real_wake_names_the_folder_when_it_is_missing(tmp_path):
+    with pytest.raises(ValueError, match="--wake-dir"):
+        measure.make_turns(
+            "kokoro-pt-pf_dora",
+            tmp_path / "turns",
+            load=lambda *a, **k: StubVoice(),
+            wake="real",
+        )
+
+    assert not list((tmp_path / "turns").glob("turn-*.wav"))
+
+
 def test_run_writes_the_p50_and_p95_of_each_stage(tmp_path):
     turns = [{"turn": 1, "text": "a", "expected_route": "local", "path": "t1.wav"}]
     runner = _logs([(0, _local_log(stt=stt)) for stt in (1.0, 2.0, 3.0)])
@@ -265,10 +383,132 @@ def test_run_writes_one_process_per_repetition_with_the_fixed_flags(tmp_path):
         assert argv[argv.index("--out") + 1].endswith(f"turn-1-rep-{index}.wav")
 
 
+def test_run_gives_each_child_the_real_wake_flags(tmp_path):
+    folder, _digests = _wake_folder(tmp_path / "wake")
+    seen = []
+
+    def runner(argv):
+        seen.append(argv)
+        return 0, _local_log()
+
+    measure.run(
+        [_real_turn()],
+        1,
+        ["--stt", "x"],
+        tmp_path / "m4-run.json",
+        wake="real",
+        wake_dir=folder,
+        runner=runner,
+    )
+
+    assert seen[0][:6] == ["--backends", "real", "--wake", "real", "--wake-dir", str(folder)]
+    assert seen[0][6] == "--stt"
+
+
+def test_a_real_run_writes_the_wake_model_and_the_turn_voice(tmp_path):
+    folder, digests = _wake_folder(tmp_path / "wake")
+
+    document = measure.run(
+        [_real_turn()],
+        1,
+        ["--stt", "x"],
+        tmp_path / "m4-run.json",
+        wake="real",
+        wake_dir=folder,
+        runner=_logs([(0, _local_log())]),
+    )
+
+    assert set(document) == {
+        "wake",
+        "reps",
+        "stages",
+        "turns",
+        "run",
+        "wake_model",
+        "turn_voice",
+    }
+    assert document["wake"] == "real"
+    assert document["turn_voice"] == "kokoro-pt-pf_dora"
+    assert document["wake_model"] == {
+        "sha256": digests,
+        "threshold": 0.62,
+        "patience": 2,
+        "warmup_blocks": 3,
+    }
+
+
+def test_a_real_run_without_a_folder_names_the_flag(tmp_path):
+    with pytest.raises(ValueError, match="--wake-dir"):
+        measure.run(
+            [_real_turn()],
+            1,
+            ["--stt", "x"],
+            tmp_path / "m4-run.json",
+            wake="real",
+            runner=_logs([]),
+        )
+
+
+def test_run_refuses_a_turn_written_for_the_other_wake_mode(tmp_path):
+    folder, _digests = _wake_folder(tmp_path / "wake")
+    stub_turn = {"turn": 1, "text": "a", "expected_route": "local", "path": "t1.wav"}
+
+    with pytest.raises(ValueError, match="stub wake word"):
+        measure.run(
+            [stub_turn],
+            1,
+            ["--stt", "x"],
+            tmp_path / "m4-run.json",
+            wake="real",
+            wake_dir=folder,
+            runner=_logs([]),
+        )
+    with pytest.raises(ValueError, match="real wake word"):
+        measure.run(
+            [_real_turn()],
+            1,
+            ["--stt", "x"],
+            tmp_path / "m4-run.json",
+            runner=_logs([]),
+        )
+
+
+def test_run_refuses_a_real_turn_without_a_voice(tmp_path):
+    folder, _digests = _wake_folder(tmp_path / "wake")
+    turn = _real_turn()
+    del turn["voice"]
+
+    with pytest.raises(ValueError, match="voice"):
+        measure.run(
+            [turn],
+            1,
+            ["--stt", "x"],
+            tmp_path / "m4-run.json",
+            wake="real",
+            wake_dir=folder,
+            runner=_logs([]),
+        )
+
+
+def test_run_refuses_real_turns_of_more_than_one_voice(tmp_path):
+    folder, _digests = _wake_folder(tmp_path / "wake")
+
+    with pytest.raises(ValueError, match="more than one voice"):
+        measure.run(
+            [_real_turn(1), _real_turn(2, voice="voice-other")],
+            1,
+            ["--stt", "x"],
+            tmp_path / "m4-run.json",
+            wake="real",
+            wake_dir=folder,
+            runner=_logs([]),
+        )
+
+
 def test_run_refuses_to_override_the_backends_or_the_wake_flag(tmp_path):
     turns = [{"turn": 1, "text": "a", "expected_route": "local", "path": "t1.wav"}]
 
-    for flag in ("--backends", "--wake"):
+    for flag in ("--backends", "--wake", "--wake-dir"):
         with pytest.raises(ValueError, match=flag):
             measure.run(turns, 1, [flag, "x"], tmp_path / "m4-run.json", runner=_logs([]))
 
@@ -281,6 +521,8 @@ def test_run_refuses_to_override_the_backends_or_the_wake_flag(tmp_path):
         "--backends=stub",
         "--backends=real",
         "--back=stub",
+        "--wake-dir=x",
+        "--wake-d=x",
         "--backends",
         "--wake",
     ],
@@ -295,16 +537,16 @@ def test_run_refuses_every_spelling_of_the_reserved_flags(tmp_path, arg):
 
 @pytest.mark.parametrize("arg", ["--wak=real", "--wa=real"])
 def test_run_refuses_an_ambiguous_reserved_prefix(tmp_path, arg):
-    """``--wak`` matches four options, so the loop itself would refuse it."""
+    """``--wak`` matches two options, ``--wake`` and ``--wake-dir``, so the loop refuses it too."""
     turns = [{"turn": 1, "text": "a", "expected_route": "local", "path": "t1.wav"}]
 
     with pytest.raises(ValueError, match="ambiguous"):
         measure.run(turns, 1, [arg, "x"], tmp_path / "m4-run.json", runner=_logs([]))
 
 
-@pytest.mark.parametrize("arg", ["--stt=x", "--wake-head", "--wake-head=x"])
+@pytest.mark.parametrize("arg", ["--stt=x"])
 def test_run_accepts_a_flag_that_is_not_reserved(tmp_path, arg):
-    """``--wake-head`` is its own option, not a spelling of ``--wake``."""
+    """``--stt`` is a flag of the loop, not one this measurement sets for itself."""
     turns = [{"turn": 1, "text": "a", "expected_route": "local", "path": "t1.wav"}]
 
     document = measure.run(
@@ -1102,6 +1344,95 @@ def test_the_run_cli_passes_the_server_and_the_ids(tmp_path, monkeypatch):
     assert args[args.index("--stt") + 1] == "parakeet-v3-int8"
     assert args[args.index("--tts") + 1] == "kokoro-pt-pf_dora"
     assert args[args.index("--threads") + 1] == "2"
+
+
+def test_both_commands_default_the_wake_to_the_stub_and_no_folder():
+    turns = measure._build_parser().parse_args(
+        ["turns", "--tts", "kokoro-pt-pf_dora", "--out", "out/x"]
+    )
+    assert turns.wake == "stub"
+    assert turns.wake_dir is None
+
+    run = measure._build_parser().parse_args(
+        [
+            "run",
+            "--turns",
+            "out/turns/turns.json",
+            "--result",
+            "out/results/m4-run.json",
+            "--stt",
+            "parakeet-v3-int8",
+            "--tts",
+            "kokoro-pt-pf_dora",
+            "--server-url",
+            "http://127.0.0.1:8000/v1",
+            "--server-model",
+            "modelo",
+        ]
+    )
+    assert run.wake == "stub"
+    assert run.wake_dir is None
+
+
+def test_the_turns_cli_passes_the_wake_flags(monkeypatch):
+    captured = {}
+
+    def fake_make_turns(voice_id, out_dir, **kwargs):
+        captured.update(kwargs)
+        return []
+
+    monkeypatch.setattr(measure, "make_turns", fake_make_turns)
+    measure.main(
+        [
+            "turns",
+            "--tts",
+            "kokoro-pt-pf_dora",
+            "--out",
+            "out/x",
+            "--wake",
+            "real",
+            "--wake-dir",
+            "out/wake",
+        ]
+    )
+
+    assert captured["wake"] == "real"
+    assert captured["wake_dir"] == "out/wake"
+
+
+def test_the_run_cli_passes_the_wake_flags(monkeypatch):
+    captured = {}
+
+    def fake_run(turns, reps, cli_args, result_path, **kwargs):
+        captured.update(kwargs)
+        return {"turns": [{"turn": 1}], "reps": reps, "wake": kwargs["wake"], "stages": {}}
+
+    monkeypatch.setattr(measure, "run", fake_run)
+    monkeypatch.setattr(measure, "read_turns", lambda path: [{"turn": 1}])
+    measure.main(
+        [
+            "run",
+            "--turns",
+            "out/turns/turns.json",
+            "--result",
+            "out/results/m4-run.json",
+            "--stt",
+            "parakeet-v3-int8",
+            "--tts",
+            "kokoro-pt-pf_dora",
+            "--server-url",
+            "http://127.0.0.1:8000/v1",
+            "--server-model",
+            "modelo",
+            "--wake",
+            "real",
+            "--wake-dir",
+            "out/wake",
+        ]
+    )
+
+    assert captured["wake"] == "real"
+    assert captured["wake_dir"] == "out/wake"
 
 
 def test_importing_measure_loads_no_heavy_library():
