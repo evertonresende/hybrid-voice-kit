@@ -328,7 +328,7 @@ Done: T01–T07, T11–T15, T18–T22, T28 and T16a. The first T16b attempt (at 
 | 16a | planner | F-06, review, push. After order 16, because `41f50b6`, which order 16 pushed, quoted the final T25 re-check in Portuguese, and the sweep of R3-2 of T25 read 42 of its words as unknown terms. Before order 17, because T26 runs that sweep for B6. Applied directly on 2026-12-01, on top of `fd48b8b`; the review returned APPROVED at `75e02c8`. Pushed on 2026-12-01 at `75e02c8`; run `46748291404` on `75e02c8ec98865b8b7dd6fed2935e1b3b10f0734` is `success` for both `tests (3.11)` and `tests (3.13)` | green CI on a tip where the sweep of R3-2 of T25 prints `out 0` |
 | 17 | editing child | T26, review, push. Pushed on 2026-12-01 at `c4f252e`; run `46756668692` on `c4f252e95606242725f0cf35f6503fd89c636918` is `success` for both `tests (3.11)` and `tests (3.13)` | the final check |
 | 18 | planner | the wake word v2 record: "Wake word v2", D-W1–D-W6 and T29–T33 in this plan, review, push. The review returned APPROVED at `43a875f`, after two rounds of correction. Pushed on 2026-12-02 at `43a875f`; run `46782269059` on `43a875fc76eaad28a6d5ecc23251d03cf2411093` is `success` for both `tests (3.11)` and `tests (3.13)` | green CI |
-| 19 | editing child | T29, review, push. It needs nothing from outside this repository | green CI on a tip that holds T29 |
+| 19 | editing child | T29, review, push. It needs nothing from outside this repository. The review returned APPROVED at `ab4be5c`, after 1 round of correction. Pushed on 2026-12-02 at `ab4be5c`; run `46787892141` on `ab4be5c8ce1c4a7dea9c241fb44f3e336ad95265` is `success` for both `tests (3.11)` and `tests (3.13)` | green CI on a tip that holds T29 |
 | 20 | editing child | T30, review, push. After order 19, because it reuses `read_wake_manifest` and the loop's `--wake-dir` of T29 | green CI on a tip that holds T29 and T30 |
 | 21 | editing child | T31, review, push. After order 20, because the script calls the `measure` flags of T30; D-W1 is decided | green CI on a tip that holds T30 and T31 |
 | 22 | editing child | T32a, review, push. It waits for the trainer repo's final head folder | green CI on a tip that holds T31 and T32a |
@@ -4726,7 +4726,7 @@ F-06 adds the Portuguese words of this quote to the `pt` list of R3-2, each with
 
 ## T29. Wake manifest, warm-up and `--wake-dir`
 
-- **Status:** open. It needs nothing from outside this repository and starts after order 18 of "Execution order". No download anywhere.
+- **Status:** done on 2026-12-02 (UTC) on the local machine (Linux x86_64, 8 CPUs, Python 3.12.3). It needs nothing from outside this repository, and no download ran anywhere. The review returned APPROVED at `ab4be5c`, after 1 round of correction, in `7ed156f`, `27af71a`, `11b3e1d`, `7ea5f84` and `ab4be5c`, and all eight acceptance boxes pass. On 2026-12-02, `.venv/bin/python -m pytest -p no:cacheprovider`, with `HOME` set to a new folder under `<scratch>` and `PYTHONDONTWRITEBYTECODE=1`, printed `1112 passed in 28.40s`, `.venv/bin/ruff check --no-cache .` printed `All checks passed!`, and `.venv/bin/python -m pytest -q -p no:cacheprovider tests/test_wake_vad.py tests/test_pipeline_real.py` printed `188 passed in 1.22s`. Pushed on 2026-12-02 at `ab4be5c`; run `46787892141` on `ab4be5c8ce1c4a7dea9c241fb44f3e336ad95265` is `success` for both `tests (3.11)` and `tests (3.13)`.
 - **Goal:** the real wake stage reads its three files and its operating point from one folder in a generic format, so the function defaults (threshold 0.5, patience 1) can no longer reach a real run (wake word v2).
 - **The contract.** A wake folder holds a head in the openWakeWord format, its two feature models and `wake.json`. Any producer may write one; the trainer repo is one of them, and this repository never names it. `wake.json` is one JSON object with exactly these keys:
 
@@ -4764,14 +4764,14 @@ F-06 adds the Portuguese words of this quote to the `pt` list of R3-2, each with
   - `tests/test_pipeline_real.py:49`, `:77-100` (`_record_wake`), `:158-184` (`_wake_files` and `_real_flags`), `:302-335` (`test_the_real_wake_pair_shares_one_signal`) and `:654-747` (`_cli_run` and `test_the_cli_maps_every_real_flag_to_the_loader_it_names`): the three paths become one folder with a synthetic `wake.json`; `:846` (`test_the_parser_defaults_the_wake_backend_to_real_and_the_threads_to_one`) also checks that `wake_dir` defaults to `None`.
   - `tests/test_wake_vad.py:346` (`test_the_scorer_builds_the_model_from_the_three_paths_and_the_threads`) does not change: the scorer still takes three paths.
 - **Acceptance:**
-  - [ ] `read_wake_manifest` accepts a valid synthetic folder (three small files that the test writes, with their digests) and returns its values.
-  - [ ] Each refusal of the contract table, a missing key and an unknown key fail with an error that names the key or the file, one test case each.
-  - [ ] With a score of 1.0 from block 0, `wake_stage` with patience `p` and warm-up `w` fires on the block of index `w + p - 1`, and `signal.offset` is `(w + p) × 1280`, capped at the length of the audio. With `w = 0` every existing test of `wake_stage` passes unchanged.
-  - [ ] With a fake `openwakeword`, the first `reset` of a new scorer does not call `model.reset`, and after one `score` call the next `reset` calls it once.
-  - [ ] With a fake `openwakeword`, `real.wake_stages(wake="real", wake_dir=...)` builds `wake_stage` with the manifest's threshold, patience and warm-up, set in the test to values other than 0.5, 1 and 0.
-  - [ ] The CLI with `--backends real --wake real` and no `--wake-dir` fails before any model load, with an error that names `--wake-dir`; `build_parser()` has no `--wake-head`, `--wake-melspec-model` or `--wake-embedding-model`.
-  - [ ] Importing `pipeline.wake_vad` and `pipeline.real` loads no heavy library.
-  - [ ] `.venv/bin/python -m pytest -q` is green and `.venv/bin/ruff check .` is clean.
+  - [x] `read_wake_manifest` accepts a valid synthetic folder (three small files that the test writes, with their digests) and returns its values.
+  - [x] Each refusal of the contract table, a missing key and an unknown key fail with an error that names the key or the file, one test case each.
+  - [x] With a score of 1.0 from block 0, `wake_stage` with patience `p` and warm-up `w` fires on the block of index `w + p - 1`, and `signal.offset` is `(w + p) × 1280`, capped at the length of the audio. With `w = 0` every existing test of `wake_stage` passes unchanged.
+  - [x] With a fake `openwakeword`, the first `reset` of a new scorer does not call `model.reset`, and after one `score` call the next `reset` calls it once.
+  - [x] With a fake `openwakeword`, `real.wake_stages(wake="real", wake_dir=...)` builds `wake_stage` with the manifest's threshold, patience and warm-up, set in the test to values other than 0.5, 1 and 0.
+  - [x] The CLI with `--backends real --wake real` and no `--wake-dir` fails before any model load, with an error that names `--wake-dir`; `build_parser()` has no `--wake-head`, `--wake-melspec-model` or `--wake-embedding-model`.
+  - [x] Importing `pipeline.wake_vad` and `pipeline.real` loads no heavy library.
+  - [x] `.venv/bin/python -m pytest -q` is green and `.venv/bin/ruff check .` is clean.
 - **Not in scope:** a streaming false-alarm counter; any download; `measure.py` and the report (T30); int8 or TFLite.
 - **Test command:** `.venv/bin/python -m pytest -q tests/test_wake_vad.py tests/test_pipeline_real.py`
 - **Gate:** none
