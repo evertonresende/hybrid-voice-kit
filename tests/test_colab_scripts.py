@@ -2049,110 +2049,79 @@ def test_m4_run_download_keeps_the_callers_signal_handlers(tmp_path):
     assert "GOT_TERM" in stdout
 
 
-_MKTEMP_GATE_STUB = """#!/bin/sh
-dir="."
-prev=""
-for arg in "$@"; do
-  if [ "$prev" = "-p" ]; then
-    dir="$arg"
+_PARK_STUB = """#!/bin/sh
+# The tool PARK names parks once, at its point of a download, until the test
+# opens the gate; the others, and every call of a later run, go straight on.
+park() {
+  if [ "${0##*/}" = "${PARK:-}" ] && [ ! -e "$PARK_READY" ]; then
+    printf '%s\\n' "$$" > "$PARK_READY"
+    read -r _ < "$PARK_GATE"
   fi
-  prev="$arg"
-done
-name="$(command -p mktemp -p "$dir")" || exit 1
-printf '%s\\n' "$name"
-: > "$MKTEMP_READY"
-read -r _ < "$MKTEMP_GATE"
-"""
-"""An allocation that creates the file, reports its name, and then parks.
-
-The name is on stdout, but the shell cannot assign it until this process ends,
-so a term here is the window between the file existing and the name being
-registered.
-"""
-
-
-@pytest.mark.skipif(BASH is None, reason="bash is not installed")
-def test_m4_run_signal_before_the_temporary_is_registered_leaves_nothing(m4_clone):
-    """A term sent to the group with the temporary just created removes it.
-
-    The cleanup is installed before the allocation, and bash defers the handler
-    until the ``mktemp`` assignment completes, so the handler knows the name of
-    the file the group signal found. The old destination stays whole.
-    """
-    repo, bin_dir = m4_clone
-    gate = repo / "mktemp.gate"
-    os.mkfifo(gate)
-    ready = repo / "mktemp.ready"
-    stub = bin_dir / "mktemp"
-    stub.write_text(_MKTEMP_GATE_STUB, encoding="utf-8")
-    stub.chmod(0o755)
-
-    dest = repo / "models" / "stt" / M4_STT / "encoder.int8.onnx"
-    dest.parent.mkdir(parents=True)
-    old = b"the file of a previous run"
-    dest.write_bytes(old)
-
-    argv = ["setup", "--stt", M4_STT, "--tts", M4_TTS]
-    with _running_m4(
-        repo,
-        bin_dir,
-        argv,
-        bin_dir / "python",
-        env_extra={"MKTEMP_GATE": str(gate), "MKTEMP_READY": str(ready)},
-    ) as process:
-        _wait_path(ready)
-        os.killpg(process.pid, signal.SIGTERM)
-        _stdout, stderr = process.communicate(timeout=30)
-        assert process.returncode == 143, stderr
-
-    assert _temporaries(repo) == [], "the interrupted allocation left a temporary"
-    assert dest.read_bytes() == old, "the signal must not touch the old destination"
-
-
-_PROMOTE_GATE_STUB = """#!/bin/sh
-name=${0##*/}
-{
-  printf '%s' "$name"
-  for arg in "$@"; do
-    printf '\\t%s' "$arg"
-  done
-  printf '\\n'
-} >> "$STUB_LOG"
-if [ "$name" = python ]; then
-  case " $* " in
-    *" os.replace("*)
-      printf '%s\\n' "$$" > "$STUB_LOG.replace.pid"
-      read -r _ < "$STUB_GATE"
-      exec "${REAL_PYTHON:-python3}" "$@"
-      ;;
-  esac
-  exit "${PYTHON_EXIT:-0}"
-fi
+}
+case "${0##*/}" in
+  mktemp)
+    name="$(command -p mktemp "$@")" || exit 1
+    printf '%s\\n' "$name"
+    park
+    ;;
+  curl)
+    prev=""
+    for arg in "$@"; do
+      if [ "$prev" = "-o" ]; then
+        dest="$arg"
+      fi
+      prev="$arg"
+    done
+    printf 'body' | head -c 2 > "$dest"
+    park
+    printf 'body' > "$dest"
+    ;;
+  python)
+    case " $* " in
+      *" os.replace("*)
+        park
+        exec "${REAL_PYTHON:-python3}" "$@"
+        ;;
+    esac
+    ;;
+esac
 exit 0
 """
-"""The stub ``python`` that parks immediately before it renames the temporary.
+"""Park a download at one of its three points: the temporary just made, the
+transfer with a prefix written, or the promotion just before the rename.
 
-The ``read`` holds the process in the window the reviewer found: the promotion
-has started, and only a signal that reaches the shell can stop it before the
-rename. ``exec`` keeps the pid, so parking and renaming are one process.
+``mktemp`` has printed the name but has not ended, so the shell has not read it
+yet; ``curl`` has written the first two bytes of ``body``; ``python`` holds the
+rename. The marker holds the pid of the parked process, and ``exec`` keeps that
+pid, so parking and renaming are one process.
 """
 
 
-@pytest.mark.skipif(BASH is None, reason="bash is not installed")
-def test_m4_run_signal_only_to_the_shell_before_the_rename_keeps_the_old_file(m4_clone):
-    """A term sent only to the shell stops the promotion before the rename.
+def _park_stubs(bin_dir):
+    for name in ("mktemp", "curl"):
+        stub = bin_dir / name
+        stub.write_text(_PARK_STUB, encoding="utf-8")
+        stub.chmod(0o755)
 
-    Each child runs in the background, so ``wait`` returns at once for the
-    trapped signal; the handler then kills the active child, waits for it to
-    end and only then removes the temporary. The old destination stays whole
-    and the script reports the cancellation with 128 + 15. The parked promotion
-    must be gone before the shell exits: the wait in the handler is what makes
-    the rename unable to land, and a script that returned without it would
-    leave the child alive here.
+
+@pytest.mark.skipif(BASH is None, reason="bash is not installed")
+@pytest.mark.parametrize("park", ["mktemp", "curl", "python"])
+@pytest.mark.parametrize("signum", [signal.SIGINT, signal.SIGTERM, signal.SIGKILL])
+def test_m4_run_signal_at_any_point_of_a_download_keeps_the_old_file(m4_clone, park, signum):
+    """A signal to the group, at any point of a download, keeps the old file.
+
+    The kill is the case no handler sees, and the one a Colab runtime ends with;
+    the other two are the interrupt and the terminate, which the script does
+    not trap either. The run ends by the signal, and never reports a success.
+    A temporary may stay, in the folder of the destination. It is inert: a
+    later run ends 0 with the whole body in place, and neither reads, moves nor
+    removes it, which its stale bytes show.
     """
     repo, bin_dir = m4_clone
-    gate = repo / "promote.gate"
+    _park_stubs(bin_dir)
+    gate = repo / "park.gate"
     os.mkfifo(gate)
+    ready = repo / "park.ready"
 
     dest = repo / "models" / "stt" / M4_STT / "encoder.int8.onnx"
     dest.parent.mkdir(parents=True)
@@ -2165,16 +2134,95 @@ def test_m4_run_signal_only_to_the_shell_before_the_rename_keeps_the_old_file(m4
         bin_dir,
         argv,
         bin_dir / "python",
-        text=_PROMOTE_GATE_STUB,
-        env_extra={"STUB_GATE": str(gate)},
+        text=_PARK_STUB,
+        env_extra={"PARK": park, "PARK_GATE": str(gate), "PARK_READY": str(ready)},
         output_files=True,
     ) as process:
-        promotion = _wait_for(repo / "stub.log.replace.pid")
-        process.send_signal(signal.SIGTERM)
+        _wait_for(ready)
+        os.killpg(process.pid, signum)
         process.wait(timeout=30)
         stderr = (repo / "run.err").read_text(encoding="utf-8")
-        assert process.returncode == 143, stderr
-        assert not _alive(promotion), "the promotion outlived the interrupted shell"
+        assert process.returncode in (-signum, 128 + signum), stderr
+        with contextlib.suppress(ProcessLookupError):
+            os.killpg(process.pid, signal.SIGKILL)
 
-    assert _temporaries(repo) == [], "the interrupted promotion left a temporary"
-    assert dest.read_bytes() == old, "the interrupted promotion must not replace the old file"
+    assert dest.read_bytes() == old, "the signal must not touch the old destination"
+    leftovers = _temporaries(repo)
+    assert all(path.parent == dest.parent for path in leftovers)
+    if signum == signal.SIGKILL:
+        assert len(leftovers) == 1, "no trap sees a kill, so its temporary stays"
+    for path in leftovers:
+        path.write_bytes(b"stale")
+
+    result, _calls = _run_m4(repo, bin_dir, argv)
+    assert result.returncode == 0, result.stderr
+    assert dest.read_bytes() == b"body"
+    assert _temporaries(repo) == leftovers, "a later run moved, removed or added a temporary"
+    assert all(path.read_bytes() == b"stale" for path in leftovers)
+
+
+@pytest.mark.skipif(BASH is None, reason="bash is not installed")
+def test_m4_run_signal_only_to_the_shell_leaves_the_destination_whole(m4_clone):
+    """A term that reaches only the shell can leave the promotion running.
+
+    No trap can stop a child once the shell is gone, and a kill that no trap
+    sees ends a Colab runtime the same way, so the promotion may land after the
+    shell. Until the rename the destination holds the old bytes, and after it
+    the whole body: never a prefix, and the temporary is gone with the rename.
+    """
+    repo, bin_dir = m4_clone
+    gate = repo / "park.gate"
+    os.mkfifo(gate)
+    ready = repo / "park.ready"
+
+    dest = repo / "models" / "stt" / M4_STT / "encoder.int8.onnx"
+    dest.parent.mkdir(parents=True)
+    old = b"the file of a previous run"
+    dest.write_bytes(old)
+
+    argv = ["setup", "--stt", M4_STT, "--tts", M4_TTS]
+    with _running_m4(
+        repo,
+        bin_dir,
+        argv,
+        bin_dir / "python",
+        text=_PARK_STUB,
+        env_extra={"PARK": "python", "PARK_GATE": str(gate), "PARK_READY": str(ready)},
+        output_files=True,
+    ) as process:
+        promotion = _wait_for(ready)
+        try:
+            process.send_signal(signal.SIGTERM)
+            process.wait(timeout=30)
+            stderr = (repo / "run.err").read_text(encoding="utf-8")
+            assert process.returncode == -signal.SIGTERM, stderr
+            assert _alive(promotion), "the promotion is the child the shell left"
+            assert dest.read_bytes() == old, "the parked promotion has not renamed yet"
+            with open(gate, "w", encoding="utf-8") as release:
+                release.write("\n")
+            assert _wait_dead(promotion), "the released promotion did not end"
+        finally:
+            if _alive(promotion):
+                os.kill(promotion, signal.SIGKILL)
+
+    assert dest.read_bytes() == b"body", "the rename landed the whole body"
+    assert _temporaries(repo) == []
+
+
+@pytest.mark.skipif(BASH is None, reason="bash is not installed")
+def test_m4_run_never_shares_a_temporary_between_two_runs(m4_clone):
+    """Two runs that fetch the same destinations never write one temporary.
+
+    A signal can leave a fetch running after its shell is gone. If a later run
+    wrote the same temporary, that fetch could still write into the file the
+    later run promotes; a fresh name for each fetch keeps the two apart.
+    """
+    repo, bin_dir = m4_clone
+    argv = ["setup", "--stt", M4_STT, "--tts", M4_TTS]
+    written = []
+    for _ in range(2):
+        result, calls = _run_m4(repo, bin_dir, argv)
+        assert result.returncode == 0, result.stderr
+        written.append([args[args.index("-o") + 1] for name, args in calls if name == "curl"])
+    assert len(written[0]) == len(written[1]) > 0
+    assert not set(written[0]) & set(written[1]), "two runs shared a temporary"
