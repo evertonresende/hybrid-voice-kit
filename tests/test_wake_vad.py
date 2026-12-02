@@ -415,6 +415,8 @@ def test_a_wrong_fixed_value_names_its_key(tmp_path, key, value):
         ("head", ""),
         ("head", "sub/head.onnx"),
         ("head", "../head.onnx"),
+        ("head", "head..onnx"),
+        ("head", "..head.onnx"),
         ("melspec", ""),
         ("embedding", ".."),
     ],
@@ -426,6 +428,39 @@ def test_a_file_name_that_escapes_the_folder_names_its_key(tmp_path, key, value)
 
     with pytest.raises(ValueError, match=key):
         wake_vad.read_wake_manifest(tmp_path)
+
+
+def test_a_double_dot_inside_a_name_is_refused_even_with_its_digest(tmp_path):
+    document = _wake_document(tmp_path)
+    stray = tmp_path / "head..onnx"
+    stray.write_bytes(b"head")
+    document["head"] = "head..onnx"
+    document["sha256"]["head..onnx"] = hashlib.sha256(stray.read_bytes()).hexdigest()
+    del document["sha256"]["head.onnx"]
+    _write_wake(tmp_path, document)
+
+    with pytest.raises(ValueError, match="head"):
+        wake_vad.read_wake_manifest(tmp_path)
+
+
+def test_a_symbolic_link_that_leaves_the_folder_names_its_key(
+    tmp_path, tmp_path_factory
+):
+    outside = tmp_path_factory.mktemp("outside")
+    document = _wake_document(tmp_path)
+    target = outside / "head.onnx"
+    target.write_bytes(b"head")
+    link = tmp_path / "head.onnx"
+    link.unlink()
+    link.symlink_to(target)
+    document["sha256"]["head.onnx"] = hashlib.sha256(target.read_bytes()).hexdigest()
+    _write_wake(tmp_path, document)
+
+    with pytest.raises(ValueError) as error:
+        wake_vad.read_wake_manifest(tmp_path)
+
+    assert "head" in str(error.value)
+    assert "head.onnx" in str(error.value)
 
 
 @pytest.mark.parametrize("key", ["head", "melspec", "embedding"])

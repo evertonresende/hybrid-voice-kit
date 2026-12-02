@@ -227,11 +227,23 @@ def _manifest_name(value, *, key, manifest_path):
         raise ValueError(
             f"{manifest_path}: {key} must be a file name inside the folder, got {value!r}"
         )
-    if "/" in value or "\\" in value or ".." in Path(value).parts:
+    if "/" in value or "\\" in value or ".." in value:
         raise ValueError(
             f"{manifest_path}: {key} must be a file name inside the folder, got {value!r}"
         )
     return value
+
+
+def _require_inside(path, *, folder, key):
+    """Return ``path`` when it resolves inside ``folder``, or fail naming both."""
+    root = Path(folder).resolve()
+    resolved = path.resolve()
+    if not resolved.is_relative_to(root):
+        raise ValueError(
+            f"{key}: {path.name!r} resolves outside {root}; "
+            f"the wake folder holds its own files"
+        )
+    return path
 
 
 def read_wake_manifest(folder):
@@ -287,7 +299,10 @@ def read_wake_manifest(folder):
         for key in ("head", "melspec", "embedding")
     }
     paths = {
-        key: _require_file(folder / name, key=key) for key, name in names.items()
+        key: _require_inside(
+            _require_file(folder / name, key=key), folder=folder, key=key
+        )
+        for key, name in names.items()
     }
 
     threshold = document["threshold"]
