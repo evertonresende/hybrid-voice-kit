@@ -35,7 +35,6 @@ paths it is given must point at those.
 
 import hashlib
 import json
-import math
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -73,8 +72,8 @@ _MANIFEST_KEYS = frozenset(
 )
 """Every key a ``wake.json`` must have, and no other key is accepted."""
 
-_SHA256_HEX = re.compile(r"[0-9a-f]{64}\Z")
-"""One lowercase 64-digit hex digest of a file (T29)."""
+_SHA256_HEX = re.compile(r"[0-9a-fA-F]{64}\Z")
+"""One 64-digit hex digest of a file, in either case (T29)."""
 
 
 @dataclass
@@ -318,7 +317,6 @@ def read_wake_manifest(folder):
     if (
         isinstance(threshold, bool)
         or not isinstance(threshold, (int, float))
-        or math.isnan(threshold)
         or not 0.0 <= threshold <= 1.0
     ):
         raise ValueError(
@@ -358,6 +356,7 @@ def read_wake_manifest(folder):
         raise ValueError(
             f"{manifest_path}: sha256 has a digest for the unknown file {name!r}"
         )
+    normalized = {}
     for key in ("head", "melspec", "embedding"):
         name = names[key]
         digest = digests[name]
@@ -365,11 +364,13 @@ def read_wake_manifest(folder):
             raise ValueError(
                 f"{manifest_path}: sha256 for {name!r} is not a 64-digit hex digest"
             )
+        digest = digest.lower()
         actual = hashlib.sha256(paths[key].read_bytes()).hexdigest()
         if actual != digest:
             raise ValueError(
                 f"{manifest_path}: sha256 for {name!r} does not match the file"
             )
+        normalized[key] = digest
 
     return WakeManifest(
         head=paths["head"],
@@ -379,7 +380,7 @@ def read_wake_manifest(folder):
         patience=patience,
         warmup_blocks=warmup_blocks,
         phrase=phrase,
-        sha256={key: digests[names[key]] for key in ("head", "melspec", "embedding")},
+        sha256=normalized,
     )
 
 

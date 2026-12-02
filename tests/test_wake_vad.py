@@ -578,6 +578,39 @@ def test_a_manifest_that_cannot_be_read_names_the_file(tmp_path, monkeypatch):
     assert str(manifest_path) in str(error.value)
 
 
+def test_a_huge_integer_threshold_names_its_key(tmp_path):
+    document = _wake_document(tmp_path)
+    _write_wake(tmp_path, document)
+    manifest_path = tmp_path / wake_vad.WAKE_MANIFEST_FILE
+    text = manifest_path.read_text(encoding="utf-8")
+    manifest_path.write_text(
+        text.replace('"threshold": 0.62', '"threshold": ' + "9" * 400),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError, match="threshold"):
+        wake_vad.read_wake_manifest(tmp_path)
+
+
+@pytest.mark.parametrize("case", ["upper", "mixed"])
+def test_a_digest_in_either_case_is_accepted(tmp_path, case):
+    document = _wake_document(tmp_path)
+    digest = document["sha256"]["head.onnx"]
+    if case == "upper":
+        spelling = digest.upper()
+    else:
+        spelling = "".join(
+            character.upper() if index % 2 else character
+            for index, character in enumerate(digest.swapcase())
+        )
+    document["sha256"]["head.onnx"] = spelling
+    _write_wake(tmp_path, document)
+
+    manifest = wake_vad.read_wake_manifest(tmp_path)
+
+    assert manifest.sha256["head"] == digest
+
+
 @pytest.mark.parametrize(
     "key",
     [
