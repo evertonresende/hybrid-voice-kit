@@ -53,6 +53,9 @@ if [ "$name" = python ]; then
     if [ "$arg" = score ]; then
       exit "${SCORE_EXIT:-0}"
     fi
+    if [ "$arg" = turns ]; then
+      exit "${TURNS_EXIT:-0}"
+    fi
   done
 fi
 exit "${PYTHON_EXIT:-0}"
@@ -184,6 +187,7 @@ def _run_script(repo, bin_dir, argv, *, cwd=None, pip_exit=0, python_exit=0):
         log.unlink()
     env = dict(os.environ)
     env["PATH"] = f"{bin_dir}{os.pathsep}{env.get('PATH', '')}"
+    env["HOME"] = str(repo / "home")
     env["STUB_LOG"] = str(log)
     env["PIP_EXIT"] = str(pip_exit)
     env["PYTHON_EXIT"] = str(python_exit)
@@ -453,6 +457,7 @@ def _run_m2(
         log.unlink()
     env = dict(os.environ)
     env["PATH"] = f"{bin_dir}{os.pathsep}{env.get('PATH', '')}"
+    env["HOME"] = str(repo / "home")
     env["STUB_LOG"] = str(log)
     env["PIP_EXIT"] = str(pip_exit)
     env["CURL_EXIT"] = str(curl_exit)
@@ -969,6 +974,7 @@ def _run_m4(
     ready.write_text("http://127.0.0.1:9999\n", encoding="utf-8")
     env = dict(os.environ)
     env["PATH"] = f"{bin_dir}{os.pathsep}{env.get('PATH', '')}"
+    env["HOME"] = str(repo / "home")
     env["STUB_LOG"] = str(log)
     env["PIP_EXIT"] = str(pip_exit)
     env["CURL_EXIT"] = str(curl_exit)
@@ -1050,6 +1056,7 @@ def test_m4_run_stops_on_error_and_never_clones_or_commits():
         ["setup", "--stt", M4_STT, "--tts", M4_TTS, "--bogus"],
         ["setup", "--stt", "nope", "--tts", M4_TTS],
         ["setup", "--stt", M4_STT, "--tts", "nope"],
+        ["setup", "--stt", M4_STT, "--tts", M4_TTS, "--wake", "nope"],
     ],
 )
 def test_m4_run_rejects_a_bad_argument_list(m4_clone, argv):
@@ -1197,6 +1204,103 @@ def test_m4_run_setup_stops_when_a_download_fails(m4_clone):
         repo, bin_dir, ["setup", "--stt", M4_STT, "--tts", M4_TTS], curl_exit=6
     )
     assert result.returncode == 6
+
+
+def _write_wake_artifacts(repo):
+    """Write the head folder that ``setup --wake real`` copies beside the features."""
+    folder = repo / "artifacts" / "wake_v2"
+    folder.mkdir(parents=True)
+    (folder / "head.onnx").write_bytes(b"head")
+    (folder / "wake.json").write_text("{}\n", encoding="utf-8")
+
+
+def _measure_call(calls, *command):
+    return next(
+        args
+        for name, args in calls
+        if name == "python" and args[: 2 + len(command)] == [
+            "-m",
+            "hybrid_voice_kit.pipeline.measure",
+            *command,
+        ]
+    )
+
+
+@pytest.mark.skipif(BASH is None, reason="bash is not installed")
+def test_m4_run_setup_with_real_wake_installs_fetches_and_runs_the_measure(
+    m4_clone,
+):
+    """D-W1: the runtime, the two feature files, the head and the digest check."""
+    repo, bin_dir = m4_clone
+    _write_wake_artifacts(repo)
+    result, calls = _run_m4(
+        repo,
+        bin_dir,
+        ["setup", "--stt", M4_STT, "--tts", M4_TTS, "--wake", "real"],
+    )
+    assert result.returncode == 0, result.stderr
+    pip_calls = [args for name, args in calls if name == "pip"]
+    assert ["install", "--no-deps", "openwakeword==0.6.0"] in pip_calls
+    assert ["install", "scipy", "scikit-learn", "tqdm", "requests"] in pip_calls
+    import_check = next(call for call in calls if _is_import_check(call, "silero_vad"))
+    assert "openwakeword.model" in import_check[1][1]
+    downloads = {
+        args[args.index("-o") + 1]: args[-1]
+        for name, args in calls
+        if name == "curl"
+    }
+    release = "https://github.com/dscripka/openWakeWord/releases/download/v0.5.1"
+    assert downloads["models/wake_v2/melspectrogram.onnx"] == f"{release}/melspectrogram.onnx"
+    assert downloads["models/wake_v2/embedding_model.onnx"] == f"{release}/embedding_model.onnx"
+    assert (repo / "models" / "wake_v2" / "head.onnx").read_bytes() == b"head"
+    assert (repo / "models" / "wake_v2" / "wake.json").is_file()
+    measure = _measure_call(calls, "turns")
+    assert measure[measure.index("--wake") + 1] == "real"
+    assert measure[measure.index("--wake-dir") + 1] == "models/wake_v2"
+
+
+@pytest.mark.skipif(BASH is None, reason="bash is not installed")
+def test_m4_run_setup_with_real_wake_stops_when_the_measure_fails(m4_clone):
+    """The digest check of T30 runs inside ``measure turns``; a failure stops setup."""
+    repo, bin_dir = m4_clone
+    _write_wake_artifacts(repo)
+    result, calls = _run_m4(
+        repo,
+        bin_dir,
+        ["setup", "--stt", M4_STT, "--tts", M4_TTS, "--wake", "real"],
+        extra={"TURNS_EXIT": "1"},
+    )
+    assert result.returncode == 1
+    assert calls[-1][0] == "python"
+    assert calls[-1][1][:3] == ["-m", "hybrid_voice_kit.pipeline.measure", "turns"]
+    assert [name for name, _args in calls].count("nvidia-smi") == 0
+
+
+@pytest.mark.skipif(BASH is None, reason="bash is not installed")
+def test_m4_run_stub_wake_keeps_the_measure_call_without_wake_flags(m4_clone):
+    repo, bin_dir = m4_clone
+    result, calls = _run_m4(
+        repo, bin_dir, ["setup", "--stt", M4_STT, "--tts", M4_TTS]
+    )
+    assert result.returncode == 0, result.stderr
+    measure = _measure_call(calls, "turns")
+    assert "--wake" not in measure
+    assert "--wake-dir" not in measure
+
+
+@pytest.mark.skipif(BASH is None, reason="bash is not installed")
+@pytest.mark.parametrize("subcommand", ["smoke", "full"])
+def test_m4_run_real_wake_passes_the_wake_folder_to_the_measure(m4_clone, subcommand):
+    repo, bin_dir = m4_clone
+    result, calls = _run_m4(
+        repo,
+        bin_dir,
+        [subcommand, "--stt", M4_STT, "--tts", M4_TTS, "--wake", "real"],
+    )
+    assert result.returncode == 0, result.stderr
+    measure = _measure_call(calls, "run")
+    assert measure[measure.index("--wake") + 1] == "real"
+    assert measure[measure.index("--wake-dir") + 1] == "models/wake_v2"
 
 
 @pytest.mark.skipif(BASH is None, reason="bash is not installed")
@@ -1380,6 +1484,7 @@ def _running_m4(repo, bin_dir, argv, stub, text=INTERRUPT_STUB):
     ready.write_text("http://127.0.0.1:9999\n", encoding="utf-8")
     env = dict(os.environ)
     env["PATH"] = f"{bin_dir}{os.pathsep}{env.get('PATH', '')}"
+    env["HOME"] = str(repo / "home")
     env["STUB_LOG"] = str(repo / "stub.log")
     env["REAL_PYTHON"] = sys.executable
     env.pop("THREADS", None)

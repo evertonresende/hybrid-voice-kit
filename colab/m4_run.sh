@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Measure the reference loop M4 on Colab: the setup, the smoke and the full run
 # (T23). The three turns are synthesized with a benchmark voice, because no
-# recording of a person may be used, and the loop runs with `--wake stub`
-# (owner decision D2, option 2): the real wake word stage is `not run`.
+# recording of a person may be used. The default is `--wake stub` (owner
+# decision D2, option 2); `--wake real` fetches the two shared feature models
+# and runs the head of `artifacts/wake_v2/` (D-W1, T31).
 #
 # Run it from the root of a clone at the SHA under test, on a GPU runtime:
 #
@@ -23,8 +24,10 @@ export HF_HOME="out/hf"
 THREADS="${THREADS:-2}"
 STT=""
 TTS=""
+WAKE="stub"
 
 TURNS_DIR="out/turns"
+WAKE_DIR="models/wake_v2"
 SMOKE_RESULT="out/smoke/m4-run.json"
 FULL_RESULT="out/results/m4-run.json"
 SERVER_READY="out/server-url"
@@ -45,6 +48,7 @@ PIPER_REPO="rhasspy/piper-voices"
 PIPER_REV="5ec43b186ef915a195d3ddbcfd9916e76c503c3f"
 QWEN_REPO="Qwen/Qwen2.5-0.5B-Instruct"
 QWEN_REV="7ae557604adf67be50417f59c2c2f167def9a775"
+WAKE_FEATURES_RELEASE="v0.5.1"
 
 # The ids of bench.stt.BACKENDS and bench.tts.VOICES. A new id there must be
 # added here too, and tests/test_colab_scripts.py fails until it is.
@@ -58,12 +62,14 @@ STT_FILES_whisper_small_int8="small-encoder.int8.onnx small-decoder.int8.onnx sm
 
 usage() {
   cat <<'EOF'
-usage: bash colab/m4_run.sh <setup|smoke|full> --stt <id> --tts <id>
+usage: bash colab/m4_run.sh <setup|smoke|full> --stt <id> --tts <id> [--wake real|stub]
 
   setup  install the benchmark, train and pipeline extras, download the chosen
          STT, the chosen voice and the decision backbone, and write the turns
   smoke  one repetition per turn, into out/smoke/
   full   5 repetitions per turn, into out/results/m4-run.json
+  --wake real  install the wake runtime, fetch the two shared feature models
+               and run the head of artifacts/wake_v2/ (D-W1; default stub)
 EOF
 }
 
@@ -153,6 +159,21 @@ download_backbone() {
   python -c "from huggingface_hub import snapshot_download; snapshot_download(repo_id='$QWEN_REPO', revision='$QWEN_REV')"
 }
 
+download_wake_features() {
+  # The two shared feature models of D-W1, from the release tag the trainer
+  # trained on. They stay under models/, which git ignores, and their digests
+  # are the sha256 entries of wake.json: no digest is pinned here.
+  echo "colab/m4_run.sh: downloading the wake feature models into $WAKE_DIR"
+  download_url \
+    "https://github.com/dscripka/openWakeWord/releases/download/$WAKE_FEATURES_RELEASE/melspectrogram.onnx" \
+    "$WAKE_DIR/melspectrogram.onnx"
+  download_url \
+    "https://github.com/dscripka/openWakeWord/releases/download/$WAKE_FEATURES_RELEASE/embedding_model.onnx" \
+    "$WAKE_DIR/embedding_model.onnx"
+  cp artifacts/wake_v2/head.onnx "$WAKE_DIR/head.onnx"
+  cp artifacts/wake_v2/wake.json "$WAKE_DIR/wake.json"
+}
+
 check_id() {
   local id="$1" kind="$2" valid
   shift 2
@@ -166,29 +187,45 @@ check_id() {
 }
 
 setup() {
+  local args
   check_id "$STT" "STT" "${STT_IDS[@]}"
   check_id "$TTS" "TTS" "${TTS_IDS[@]}"
 
   echo "colab/m4_run.sh: installing the bench, train and pipeline extras"
   pip install -e '.[bench,train,pipeline]'
 
+  if [ "$WAKE" = real ]; then
+    echo "colab/m4_run.sh: installing the real wake word runtime"
+    pip install --no-deps openwakeword==0.6.0
+    pip install scipy scikit-learn tqdm requests
+  fi
+
   # The bench extra replaces the runtime's torch, and the runtime's own
   # torchaudio, torchvision and torchao are built against the old one;
   # transformers imports them when they are present, and no extra needs them.
   pip uninstall -y torchaudio torchvision torchao
-  python -c 'import torch, transformers, transformers.models.qwen2.modeling_qwen2, silero_vad; print("import check: torch", torch.__version__, "cuda", torch.version.cuda, "transformers", transformers.__version__); print("cuda check:", torch.cuda.get_device_name(0), torch.ones(1, device="cuda").add(1).item())'
+  python -c "import torch, transformers, transformers.models.qwen2.modeling_qwen2, silero_vad$WAKE_IMPORT; print(\"import check: torch\", torch.__version__, \"cuda\", torch.version.cuda, \"transformers\", transformers.__version__); print(\"cuda check:\", torch.cuda.get_device_name(0), torch.ones(1, device=\"cuda\").add(1).item())"
 
   echo "colab/m4_run.sh: downloading STT $STT"
   download_stt "$STT"
   echo "colab/m4_run.sh: downloading TTS $TTS"
   download_tts "$TTS"
   download_backbone
+  if [ "$WAKE" = real ]; then
+    download_wake_features
+  fi
 
   echo "colab/m4_run.sh: synthesizing the turns into $TURNS_DIR"
-  python -m hybrid_voice_kit.pipeline.measure turns \
-    --tts "$TTS" \
-    --out "$TURNS_DIR" \
+  args=(
+    -m hybrid_voice_kit.pipeline.measure turns
+    --tts "$TTS"
+    --out "$TURNS_DIR"
     --threads "$THREADS"
+  )
+  if [ "$WAKE" = real ]; then
+    args+=(--wake real --wake-dir "$WAKE_DIR")
+  fi
+  python "${args[@]}"
 
   echo "colab/m4_run.sh: nproc $(nproc)"
   echo "colab/m4_run.sh: cpu $(cpu_model)"
@@ -239,21 +276,27 @@ start_server() {
 }
 
 run_measure() {
-  local reps="$1" result="$2" status=0
+  local reps="$1" result="$2" status=0 args
   # The measurement runs in the background so the INT and TERM traps can reach
   # it: a signal that only stopped the shell would let the measurement finish,
   # the fake be reaped and the script exit 0, reporting an interrupted run as a
   # success. `wait` returns at once when a trapped signal arrives, so the loop
   # keeps waiting for the child to end and collects its real status.
-  python -m hybrid_voice_kit.pipeline.measure run \
-    --turns "$TURNS_DIR/turns.json" \
-    --reps "$reps" \
-    --result "$result" \
-    --stt "$STT" \
-    --tts "$TTS" \
-    --server-url "$SERVER_URL" \
-    --server-model "modelo-de-teste" \
-    --threads "$THREADS" &
+  args=(
+    -m hybrid_voice_kit.pipeline.measure run
+    --turns "$TURNS_DIR/turns.json"
+    --reps "$reps"
+    --result "$result"
+    --stt "$STT"
+    --tts "$TTS"
+    --server-url "$SERVER_URL"
+    --server-model "modelo-de-teste"
+    --threads "$THREADS"
+  )
+  if [ "$WAKE" = real ]; then
+    args+=(--wake real --wake-dir "$WAKE_DIR")
+  fi
+  python "${args[@]}" &
   MEASURE_PID="$!"
   while :; do
     status=0
@@ -319,6 +362,15 @@ while [ "$#" -gt 0 ]; do
       TTS="$2"
       shift 2
       ;;
+    --wake)
+      if [ "$#" -lt 2 ]; then
+        echo "colab/m4_run.sh: --wake needs real or stub" >&2
+        usage >&2
+        exit 2
+      fi
+      WAKE="$2"
+      shift 2
+      ;;
     *)
       echo "colab/m4_run.sh: unknown argument $1" >&2
       usage >&2
@@ -326,6 +378,20 @@ while [ "$#" -gt 0 ]; do
       ;;
   esac
 done
+
+case "$WAKE" in
+  real | stub) ;;
+  *)
+    echo "colab/m4_run.sh: --wake must be real or stub, got $WAKE" >&2
+    usage >&2
+    exit 2
+    ;;
+esac
+
+WAKE_IMPORT=""
+if [ "$WAKE" = real ]; then
+  WAKE_IMPORT=", openwakeword.model"
+fi
 
 if [ -z "$STT" ] || [ -z "$TTS" ]; then
   echo "colab/m4_run.sh: $SUBCOMMAND needs --stt and --tts" >&2

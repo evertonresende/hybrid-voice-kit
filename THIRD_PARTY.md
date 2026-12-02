@@ -61,6 +61,8 @@ These are the short ids that T06, T07 and T22 use in their registries.
 | Qwen2.5-0.5B-Instruct weights | Decision backbone `qwen2.5-0.5b-instruct` | Apache-2.0 | ✅ | https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct | `7ae557604adf67be50417f59c2c2f167def9a775` | 2026-11-28 |
 | Silero VAD | VAD `silero-vad` | MIT (`MIT License` in the wheel metadata) | ✅ | https://github.com/snakers4/silero-vad | 6.3 (PyPI) | 2026-11-28 |
 | FLEURS `pt_br` | Benchmark dataset | CC BY 4.0 | ✅ attribution required | https://huggingface.co/datasets/google/fleurs | `70bb2e84b976b7e960aa89f1c648e09c59f894dd` | 2026-11-28 |
+| openWakeWord feature model (melspec) | Wake word v2 `melspec`: `melspectrogram.onnx`; SHA-256 from the `melspec` entry of `artifacts/wake_v2/wake.json` (T32a writes the value) | No licence file of its own; the upstream README states every pre-trained model it ships, this shared feature model included, is CC BY-NC-SA 4.0 | ⚠️ measuring only, not shipped (owner, 2026-12-01, D-W1) | https://github.com/dscripka/openWakeWord | tag `v0.5.1` | 2026-12-02 |
+| openWakeWord feature model (embedding) | Wake word v2 `embedding`: `embedding_model.onnx`; SHA-256 from the `embedding` entry of `artifacts/wake_v2/wake.json` (T32a writes the value) | No licence file of its own; the upstream README states every pre-trained model it ships, this shared feature model included, is CC BY-NC-SA 4.0 | ⚠️ measuring only, not shipped (owner, 2026-12-01, D-W1) | https://github.com/dscripka/openWakeWord | tag `v0.5.1` | 2026-12-02 |
 
 Training data, where the source states it:
 
@@ -81,7 +83,7 @@ Training data, where the source states it:
 |---|---|---|---|---|---|---|
 | sherpa-onnx | STT `parakeet-v3-int8`, STT `whisper-small-int8`; on-device runtime | Apache-2.0 (`Apache licensed, as found in the LICENSE file` in the wheel metadata) | ✅ | https://github.com/k2-fsa/sherpa-onnx | 2.0.3 (PyPI) | 2026-11-28 |
 | ONNX Runtime | sherpa-onnx (`parakeet-v3-int8`, `whisper-small-int8`), kokoro-onnx, Piper, Silero VAD, and the openWakeWord ONNX path of the `wake` extra | MIT (`MIT License` in the wheel metadata) | ✅ | https://pypi.org/project/onnxruntime/1.32.0/ and https://pypi.org/project/sherpa-onnx-core/2.0.3/ | 1.32.0 (PyPI `onnxruntime`); 1.28.2 in `sherpa_onnx/lib/libonnxruntime.so` of the Linux x86_64 `sherpa-onnx-core` 2.0.3 wheel (`sherpa_onnx_core-2.0.3-py3-none-manylinux2014_x86_64.whl`), which the CPython 3.13 extension of the Linux x86_64 `sherpa-onnx` 2.0.3 wheel (`sherpa_onnx-2.0.3-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.whl`) requires as `VERS_1.28.2`; 1.28.2 for `onnxruntime-android`, which `build-android-arm64-v8a.sh` downloads for an own phone build | 2026-11-28 |
-| openWakeWord | Wake word runtime of T21 (`pipeline/wake_vad.py`); its ONNX path runs through ONNX Runtime | Apache-2.0 | ✅ for the code; its pre-trained weights are ❌, see the note below | https://github.com/dscripka/openWakeWord | 0.6.0 (PyPI) | 2026-11-28 |
+| openWakeWord | Wake word runtime of T21 (`pipeline/wake_vad.py`) and of the wake word v2 (D-W1); its ONNX path runs through ONNX Runtime | Apache-2.0 | ✅ for the code; its six pre-trained heads are ❌; the two shared feature models are ⚠️ measuring only, not shipped (owner, 2026-12-01, D-W1) | https://github.com/dscripka/openWakeWord | 0.6.0 (PyPI) | 2026-11-28 |
 | TFLite Runtime | Not used: openWakeWord's default runtime | Apache-2.0 | ✅ (not used: no wheel past CPython 3.11 while Colab is 3.13, so T21 feeds the ONNX build through ONNX Runtime) | https://pypi.org/project/tflite-runtime/ | 2.14.0 (PyPI; the newest wheel is `cp311`) | 2026-11-28 |
 | huggingface_hub | Decision backbone download (`snapshot_download`) in `colab/m4_run.sh`; installed with `transformers` and the benchmark extras | Apache-2.0 | ✅ | https://pypi.org/project/huggingface-hub/1.33.0/ | 1.33.0 (PyPI; the version the T23b run recorded) | 2026-11-29 |
 | CTranslate2 | STT `whisper-small-ct2` | MIT | ✅ | https://github.com/OpenNMT/CTranslate2 | 4.9.1 (PyPI) | 2026-11-28 |
@@ -273,16 +275,18 @@ dependencies of the package and are not shipped in this repository.
 - **Whisper large-v3 licence wording.** The plan said MIT; the Hugging Face
   model card says Apache-2.0, while the upstream repository is MIT. Both are
   permissive, so this does not change the decision.
-- **Wake word.** The runtime is covered, the weights are not. `openwakeword`
-  0.6.0 is Apache-2.0 and is what T21 feeds blocks through. Its README states
-  that every pre-trained model it ships is CC BY-NC-SA 4.0, because the
-  training data includes datasets with unknown or restrictive terms; that holds
-  for the six pre-trained heads and for both shared feature models. So the
-  module of T21 takes the three files by path and downloads none, and no weight
-  is confirmed here. Which files T23 uses is the owner decision D2: option 1
-  means a private, measuring-only file set, and T24 then adds its ⚠️ row; option
-  2 means the stub wake word and a `not run` stage. T21 itself adds nothing to
-  the repo beyond the Apache-2.0 runtime.
+- **Wake word.** The runtime is covered. `openwakeword` 0.6.0 is Apache-2.0
+  and is what T21 feeds blocks through. Its README states that every
+  pre-trained model it ships is CC BY-NC-SA 4.0, because the training data
+  includes datasets with unknown or restrictive terms. The owner decided D-W1
+  on 2026-12-01 (`Sim, só medição`): the two shared feature models,
+  `melspectrogram.onnx` and `embedding_model.onnx`, are for measuring only, are
+  downloaded inside a Colab run, never go to git, and their rows say
+  "⚠️ measuring only, not shipped". The six pre-trained heads stay not
+  accepted and are not used. The head of the real-wake run is the trainer
+  head of `artifacts/wake_v2/` (D-W2), and nothing that ships bundles it or
+  the two feature models. T21 itself adds nothing to the repo beyond the
+  Apache-2.0 runtime.
 - **Not used.** The Piper `pt_BR-edresson-low` voice is an available alternate
   (dataset CC BY 4.0) but is not in the registry: the four voices above already
   cover two engines.
