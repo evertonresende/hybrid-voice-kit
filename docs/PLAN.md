@@ -330,7 +330,7 @@ Done: T01–T07, T11–T15, T18–T22, T28 and T16a. The first T16b attempt (at 
 | 18 | planner | the wake word v2 record: "Wake word v2", D-W1–D-W6 and T29–T33 in this plan, review, push. The review returned APPROVED at `43a875f`, after two rounds of correction. Pushed on 2026-12-02 at `43a875f`; run `46782269059` on `43a875fc76eaad28a6d5ecc23251d03cf2411093` is `success` for both `tests (3.11)` and `tests (3.13)` | green CI |
 | 19 | editing child | T29, review, push. It needs nothing from outside this repository. The review returned APPROVED at `ab4be5c`, after 1 round of correction. Pushed on 2026-12-02 at `ab4be5c`; run `46787892141` on `ab4be5c8ce1c4a7dea9c241fb44f3e336ad95265` is `success` for both `tests (3.11)` and `tests (3.13)` | green CI on a tip that holds T29 |
 | 20 | editing child | T30, review, push. After order 19, because it reuses `read_wake_manifest` and the loop's `--wake-dir` of T29. The review returned APPROVED at `20dba96`, after 2 rounds of correction. Pushed on 2026-12-02 at `20dba96`; run `46795370684` on `20dba963952a64c45ac60c87280fba64723ab84c` is `success` for both `tests (3.11)` and `tests (3.13)` | green CI on a tip that holds T29 and T30 |
-| 21 | editing child | T31, review, push. After order 20, because the script calls the `measure` flags of T30; D-W1 is decided | green CI on a tip that holds T30 and T31 |
+| 21 | editing child | T31, review, push. After order 20, because the script calls the `measure` flags of T30; D-W1 is decided. The review returned APPROVED at `5951f9b`, after 3 rounds of implementer correction and a 4th round the planner fixed directly. Pushed on 2026-12-02 at `5951f9b`; run `46845417008` on `5951f9ba3a897c16d2e3c95f3bed74a145753a92` is `success` for both `tests (3.11)` and `tests (3.13)` | green CI on a tip that holds T30 and T31 |
 | 22 | editing child | T32a, review, push. It waits for the trainer repo's final head folder | green CI on a tip that holds T31 and T32a |
 | 23 | GPU executor | T32b, in a runtime session of its own, at the tip of order 22. It waits for the owner's approval of its Colab time (D-W6) | the hand-over files and the cell log |
 | 24 | editing child | T32c, review. It is not pushed alone: between orders 24 and 25 the JSON and §6 would say `real` while the README and the §6 prose still say stub | a reviewed commit, pushed with order 25 |
@@ -4815,7 +4815,7 @@ F-06 adds the Portuguese words of this quote to the `pt` list of R3-2, each with
 
 ## T31. Feature-model fetch and their `THIRD_PARTY.md` rows
 
-- **Status:** open. D-W1 is decided, so it starts after T30.
+- **Status:** done on 2026-12-02 (UTC) on the local machine (Linux x86_64, 8 CPUs, Python 3.12.3). It starts after T30, because the script calls the `measure` flags of T30; it needs nothing from outside this repository, and no download ran anywhere. The review returned APPROVED at `5951f9b`, after 3 rounds of implementer correction and a 4th round the planner fixed directly, and all eight acceptance boxes pass. **Decision of round 4.** It is recorded as "recomendado, aplicado com a autorização do dono", that is, **recommended, applied with the owner's authorization** (owner, 2026-11-29: "o que preciso decidir? só faz o recomendado aí"). The owner did not choose it: a download stays whole by the atomic rename alone, so the destination holds either the old bytes or the whole body and never a prefix; a `tmp.*` left behind by a signal or a kill is inert, because no reader opens it and a new run does not touch it; and a signal ends the run by its own signal, with no clean-up. On 2026-12-02, `.venv/bin/python -m pytest -p no:cacheprovider`, with `HOME` set to a new folder under `<scratch>` and `PYTHONDONTWRITEBYTECODE=1`, printed `1167 passed in 34.30s`, and `.venv/bin/ruff check --no-cache .` printed `All checks passed!`. The sweep of R3-2 of T25 on the staged tree printed `out 0`, and the accent scan of F-06 printed `combining 0`. Pushed on 2026-12-02 at `5951f9b`; run `46845417008` on `5951f9ba3a897c16d2e3c95f3bed74a145753a92` is `success` for both `tests (3.11)` and `tests (3.13)`.
 - **Goal:** the M4 script can run the real wake word on Colab: it installs the runtime, fetches the two feature models of D-W1 and assembles the wake folder outside git (wake word v2).
 - **Files:**
   - `colab/m4_run.sh`:
@@ -4830,14 +4830,14 @@ F-06 adds the Portuguese words of this quote to the `pt` list of R3-2, each with
   - `tests/test_colab_scripts.py`.
 - **Tests that change:** the existing `m4_run` tests of `tests/test_colab_scripts.py:995-1582` pass unchanged; the bad-argument list at `:1044-1053` gains a `--wake nope` case, and new tests join them.
 - **Acceptance:**
-  - [ ] `tests/test_third_party.py:628` (`test_every_pinned_download_has_a_model_row`) and `:634` (`test_every_downloaded_file_has_a_row_of_its_own`) are green in the commit that adds the downloads.
-  - [ ] With stubbed tools, `setup --wake real` installs `openwakeword==0.6.0` with `--no-deps`, downloads the two files of the pinned tag, and runs `measure turns --wake real --wake-dir models/wake_v2`.
-  - [ ] With stubbed tools, a failing `measure turns` (the digest check of T30) stops `setup` with a non-zero exit, and nothing runs after it.
-  - [ ] With stubbed tools, `smoke` and `full` with `--wake real` pass `--wake real --wake-dir models/wake_v2`, and an unknown `--wake` value exits 2.
-  - [ ] Every existing `m4_run` test passes unchanged.
-  - [ ] `git check-ignore -q models/wake_v2/melspectrogram.onnx` exits 0 in this repository, so the clone on Colab stays clean, and no feature file is in `git ls-files`.
-  - [ ] A grep of the diff for the trainer repo's name, the owner's account and machine paths prints nothing.
-  - [ ] `bash -n colab/m4_run.sh` exits 0, `.venv/bin/python -m pytest -q` is green and `.venv/bin/ruff check .` is clean.
+  - [x] `tests/test_third_party.py:628` (`test_every_pinned_download_has_a_model_row`) and `:634` (`test_every_downloaded_file_has_a_row_of_its_own`) are green in the commit that adds the downloads.
+  - [x] With stubbed tools, `setup --wake real` installs `openwakeword==0.6.0` with `--no-deps`, downloads the two files of the pinned tag, and runs `measure turns --wake real --wake-dir models/wake_v2`.
+  - [x] With stubbed tools, a failing `measure turns` (the digest check of T30) stops `setup` with a non-zero exit, and nothing runs after it.
+  - [x] With stubbed tools, `smoke` and `full` with `--wake real` pass `--wake real --wake-dir models/wake_v2`, and an unknown `--wake` value exits 2.
+  - [x] Every existing `m4_run` test passes unchanged.
+  - [x] `git check-ignore -q models/wake_v2/melspectrogram.onnx` exits 0 in this repository, so the clone on Colab stays clean, and no feature file is in `git ls-files`.
+  - [x] A grep of the diff for the trainer repo's name, the owner's account and machine paths prints nothing.
+  - [x] `bash -n colab/m4_run.sh` exits 0, `.venv/bin/python -m pytest -q` is green and `.venv/bin/ruff check .` is clean.
 - **Not in scope:** the head (T32a); any Colab run; a change to the stub path.
 - **Test command:** `.venv/bin/python -m pytest -q tests/test_colab_scripts.py tests/test_third_party.py`
 - **Gate:** none
