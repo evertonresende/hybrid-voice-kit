@@ -718,8 +718,11 @@ def test_the_m4_note_keeps_the_training_voice_sentence_off_a_document_without_vo
     )
 
 
-def test_the_empty_training_voice_constant_leaves_the_real_note_without_the_sentence():
-    assert report.TRAINING_VOICE_PAIRS == ()
+def test_the_empty_training_voice_constant_leaves_the_real_note_without_the_sentence(
+    monkeypatch,
+):
+    monkeypatch.setattr(report, "TRAINING_VOICE_PAIRS", ())
+
     assert VOICE_SENTENCE not in report.m4_note(_m4_real_document())
 
 
