@@ -209,6 +209,46 @@ def test_a_patience_that_is_not_a_positive_integer_is_rejected(patience):
         wake_vad.wake_stage(lambda block: 0.5, patience=patience)
 
 
+@pytest.mark.parametrize("warmup", [-1, 1.5, True])
+def test_a_warmup_that_is_not_a_non_negative_integer_is_rejected(warmup):
+    with pytest.raises(ValueError, match="warmup_blocks"):
+        wake_vad.wake_stage(lambda block: 0.5, warmup_blocks=warmup)
+
+
+@pytest.mark.parametrize(
+    ("warmup", "patience"),
+    [(0, 1), (1, 2), (3, 2), (2, 4)],
+)
+def test_the_wake_stage_scores_but_does_not_count_the_warmup(warmup, patience):
+    signal = wake_vad.WakeSignal()
+    wake = wake_vad.wake_stage(
+        lambda block: 1.0,
+        threshold=0.5,
+        patience=patience,
+        warmup_blocks=warmup,
+        signal=signal,
+    )
+    audio = _ramp(wake_vad.BLOCK_SAMPLES * (warmup + patience + 3))
+
+    assert wake(audio) is True
+    assert signal.offset == (warmup + patience) * wake_vad.BLOCK_SAMPLES
+
+
+def test_the_wake_offset_is_capped_at_the_audio_length():
+    warmup, patience = 2, 2
+    signal = wake_vad.WakeSignal()
+    wake = wake_vad.wake_stage(
+        lambda block: 1.0,
+        patience=patience,
+        warmup_blocks=warmup,
+        signal=signal,
+    )
+    audio = _ramp((warmup + patience) * wake_vad.BLOCK_SAMPLES - 100)
+
+    assert wake(audio) is True
+    assert signal.offset == audio.size
+
+
 def test_each_turn_clears_the_offset_and_resets_the_scorer():
     """A reused stage must not carry the previous turn's offset or model buffers."""
     calls = []
@@ -660,7 +700,13 @@ def test_the_scorer_exposes_the_model_reset(tmp_path, monkeypatch):
     score, record = _scorer(tmp_path, monkeypatch)
 
     score.reset()
+    assert record["instances"][0].resets == 0
 
+    score(np.ones(wake_vad.BLOCK_SAMPLES, dtype=np.float32))
+    score.reset()
+    assert record["instances"][0].resets == 1
+
+    score.reset()
     assert record["instances"][0].resets == 1
 
 

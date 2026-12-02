@@ -120,6 +120,13 @@ def _positive_int(value, *, name):
     return int(value)
 
 
+def _non_negative_int(value, *, name):
+    """Return ``value`` as an ``int``, rejecting booleans, fractions and negatives."""
+    if isinstance(value, bool) or int(value) != value or value < 0:
+        raise ValueError(f"{name} must be an integer of zero or more, got {value}")
+    return int(value)
+
+
 def blocks(samples, size=BLOCK_SAMPLES):
     """Yield consecutive blocks of ``size`` samples; the last one may be shorter.
 
@@ -135,7 +142,7 @@ def blocks(samples, size=BLOCK_SAMPLES):
         yield array[start:start + size]
 
 
-def wake_stage(score, *, threshold=0.5, patience=1, signal=None):
+def wake_stage(score, *, threshold=0.5, patience=1, warmup_blocks=0, signal=None):
     """Return a ``wake(audio) -> bool`` over a per-block ``score`` callable.
 
     ``score(block) -> float`` rates one block in ``[0, 1]``; the stage is the
@@ -144,6 +151,13 @@ def wake_stage(score, *, threshold=0.5, patience=1, signal=None):
     single spike does not fire and a block below the threshold starts the count
     again. On a hit, ``signal.offset`` is set to the end of the firing block,
     the first sample the speech after the wake word can occupy.
+
+    The first ``warmup_blocks`` blocks of a turn are scored but never counted:
+    they fill the model's buffers, so a manifest can warm a head up without the
+    warm-up firing the wake word. The offset and the patience count start after
+    them, so a turn with warm-up ``w`` and patience ``p`` fires on block
+    ``w + p - 1`` and sets the offset to ``(w + p) * BLOCK_SAMPLES``, capped at
+    the audio length.
 
     Each ``wake(audio)`` is one turn: it clears ``signal.offset`` and, when the
     ``score`` exposes a ``reset`` callable, calls it before scoring any block.
@@ -154,6 +168,7 @@ def wake_stage(score, *, threshold=0.5, patience=1, signal=None):
     if not 0.0 <= threshold <= 1.0:
         raise ValueError(f"threshold must be in [0, 1], got {threshold}")
     patience = _positive_int(patience, name="patience")
+    warmup_blocks = _non_negative_int(warmup_blocks, name="warmup_blocks")
     reset = getattr(score, "reset", None)
 
     def wake(audio):
@@ -164,7 +179,10 @@ def wake_stage(score, *, threshold=0.5, patience=1, signal=None):
         array = np.asarray(audio)
         above = 0
         for index, block in enumerate(blocks(array)):
-            if score(block) >= threshold:
+            value = score(block)
+            if index < warmup_blocks:
+                continue
+            if value >= threshold:
                 above += 1
                 if above >= patience:
                     if signal is not None:
@@ -355,11 +373,14 @@ def openwakeword_scorer(head, melspec_model, embedding_model, *, threads=1):
     silence to :data:`BLOCK_SAMPLES`, so the model does not repeat its previous
     score on a shorter frame.
 
-    The returned ``score`` carries a ``reset`` callable bound to
-    ``model.reset``: the model keeps streaming buffers across calls, and
-    :func:`wake_stage` calls ``reset`` at the start of every turn.
+    The returned ``score`` carries a ``reset`` callable that calls
+    ``model.reset`` only when ``score`` ran since the last reset: the model
+    keeps streaming buffers across calls, and a reset with no new audio is
+    wasted work. :func:`wake_stage` calls ``reset`` at the start of every turn,
+    so the first reset of a new turn is free and the one after a scored turn
+    clears the buffers once.
 
-    The model files are the owner decision D2 and are never fetched: this
+    The model files are the owner decision D-W1 and are never fetched: this
     function downloads nothing, so the caller has to place them.
     """
     head = _require_file(head, flag=WAKE_HEAD_FLAG)
@@ -377,14 +398,24 @@ def openwakeword_scorer(head, melspec_model, embedding_model, *, threads=1):
         ncpu=threads,
     )
 
+    dirty = False
+
     def score(block):
+        nonlocal dirty
+        dirty = True
         samples = np.asarray(block, dtype=np.float32)
         pcm = np.rint(np.clip(samples, -1.0, 1.0) * 32767.0).astype(np.int16)
         if pcm.size < BLOCK_SAMPLES:
             pcm = np.pad(pcm, (0, BLOCK_SAMPLES - pcm.size))
         return float(max(model.predict(pcm).values()))
 
-    score.reset = model.reset
+    def reset():
+        nonlocal dirty
+        if dirty:
+            model.reset()
+            dirty = False
+
+    score.reset = reset
     return score
 
 
