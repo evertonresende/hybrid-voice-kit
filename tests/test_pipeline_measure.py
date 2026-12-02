@@ -37,14 +37,20 @@ HEAVY_MODULES = (
 
 
 class StubVoice:
-    """A voice that returns ``seconds`` of a constant at ``sample_rate``."""
+    """A voice that returns ``seconds`` of a constant at ``sample_rate``.
+
+    Every text it is asked for is kept in ``texts``, in the order it came, so a
+    test can check which text each position of a turn holds.
+    """
 
     def __init__(self, sample_rate=24000, seconds=1.0, level=0.5):
         self.sample_rate = sample_rate
         self.samples = round(sample_rate * seconds)
         self.level = level
+        self.texts = []
 
     def synthesize(self, text):
+        self.texts.append(text)
         return np.full(self.samples, self.level, dtype="float32"), self.sample_rate
 
 
@@ -256,11 +262,12 @@ def test_make_turns_with_a_real_wake_writes_the_lead_in_the_phrase_and_the_pause
     """A real turn is the lead-in, the phrase, 0.3 s, the request and the trailing 0.5 s."""
     folder, _digests = _wake_folder(tmp_path / "wake")
     out_dir = tmp_path / "turns"
+    voice = StubVoice()
 
     turns = measure.make_turns(
         "kokoro-pt-pf_dora",
         out_dir,
-        load=lambda *a, **k: StubVoice(),
+        load=lambda *a, **k: voice,
         wake="real",
         wake_dir=folder,
     )
@@ -269,6 +276,9 @@ def test_make_turns_with_a_real_wake_writes_the_lead_in_the_phrase_and_the_pause
     speech = 16_000
     pause = 4_800
     assert [turn["turn"] for turn in turns] == [1, 2, 3]
+    assert voice.texts == [
+        text for request, _route in measure.TURN_TEXTS for text in (WAKE_PHRASE, request)
+    ]
     for turn in turns:
         samples, rate = audio_io.read_wav(out_dir / f"turn-{turn['turn']}.wav")
         assert rate == 16_000
