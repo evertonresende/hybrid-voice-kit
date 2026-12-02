@@ -33,6 +33,10 @@ while the Colab runtime is 3.13. ONNX Runtime is already a pinned dependency, so
 paths it is given must point at those.
 """
 
+import hashlib
+import json
+import math
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -48,6 +52,35 @@ WAKE_MELSPEC_FLAG = "--wake-melspec-model"
 WAKE_EMBEDDING_FLAG = "--wake-embedding-model"
 """The flags of the wake word files, named here so a missing file says which one."""
 
+WAKE_DIR_FLAG = "--wake-dir"
+"""The one flag of a wake folder; a missing file names its key and this folder."""
+
+WAKE_MANIFEST_FILE = "wake.json"
+"""The document that names the rest of a wake folder (T29)."""
+
+WAKE_FORMAT = "openwakeword-onnx/1"
+"""The only ``format`` a wake folder may declare (T29)."""
+
+_MANIFEST_KEYS = frozenset(
+    {
+        "format",
+        "sample_rate",
+        "block_samples",
+        "head",
+        "melspec",
+        "embedding",
+        "threshold",
+        "patience",
+        "warmup_blocks",
+        "phrase",
+        "sha256",
+    }
+)
+"""Every key a ``wake.json`` must have, and no other key is accepted."""
+
+_SHA256_HEX = re.compile(r"[0-9a-f]{64}\Z")
+"""One lowercase 64-digit hex digest of a file (T29)."""
+
 
 @dataclass
 class WakeSignal:
@@ -58,6 +91,26 @@ class WakeSignal:
     """
 
     offset: int | None = None
+
+
+@dataclass(frozen=True)
+class WakeManifest:
+    """The validated contents of one wake folder (T29).
+
+    ``sha256`` holds one digest per key, ``head``, ``melspec`` and ``embedding``,
+    the same keys that name the three paths. The format is frozen so a stage
+    that reads a manifest cannot drift from the operating point the producer
+    chose for it.
+    """
+
+    head: Path
+    melspec: Path
+    embedding: Path
+    threshold: float
+    patience: int
+    warmup_blocks: int
+    phrase: str
+    sha256: dict[str, str]
 
 
 def _positive_int(value, *, name):
@@ -151,6 +204,144 @@ def _require_file(path, *, flag):
             f"{path}: not found; set {flag} to an openWakeWord-format model file"
         )
     return path
+
+
+def _manifest_name(value, *, key, manifest_path):
+    """Return one file name of the manifest, or fail naming its key."""
+    if not isinstance(value, str) or not value:
+        raise ValueError(
+            f"{manifest_path}: {key} must be a file name inside the folder, got {value!r}"
+        )
+    if "/" in value or "\\" in value or ".." in Path(value).parts:
+        raise ValueError(
+            f"{manifest_path}: {key} must be a file name inside the folder, got {value!r}"
+        )
+    return value
+
+
+def read_wake_manifest(folder):
+    """Read ``folder/wake.json`` and return the validated :class:`WakeManifest`.
+
+    The folder is generic: any producer may write one, and this module names none
+    of them. The document must be a JSON object with exactly the keys
+    :data:`_MANIFEST_KEYS`; a missing or unknown key is refused by name. The
+    three file names must point at files inside the folder, each with the digest
+    its ``sha256`` entry gives. The threshold is a number in ``[0, 1]``, the
+    patience and the warm-up are integers of one and zero or more, and the
+    phrase is a non-empty string. Every refusal names the key or the file.
+
+    This is standard library only, so importing this module still loads no
+    model and checks no digest outside the files the folder itself points at.
+    """
+    folder = Path(folder)
+    manifest_path = folder / WAKE_MANIFEST_FILE
+    if not manifest_path.is_file():
+        raise FileNotFoundError(
+            f"{WAKE_DIR_FLAG}: {folder} has no {WAKE_MANIFEST_FILE}"
+        )
+    document = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if not isinstance(document, dict):
+        raise ValueError(  # noqa: TRY004 - a bad file, not a bad call: main() maps it to exit 2
+            f"{manifest_path}: expected a JSON object"
+        )
+
+    missing = sorted(_MANIFEST_KEYS - document.keys())
+    if missing:
+        raise ValueError(f"{manifest_path}: missing key {missing[0]!r}")
+    unknown = sorted(document.keys() - _MANIFEST_KEYS)
+    if unknown:
+        raise ValueError(f"{manifest_path}: unknown key {unknown[0]!r}")
+
+    if document["format"] != WAKE_FORMAT:
+        raise ValueError(
+            f"{manifest_path}: format must be {WAKE_FORMAT!r}, got {document['format']!r}"
+        )
+    if isinstance(document["sample_rate"], bool) or document["sample_rate"] != SAMPLE_RATE:
+        raise ValueError(
+            f"{manifest_path}: sample_rate must be {SAMPLE_RATE}, "
+            f"got {document['sample_rate']!r}"
+        )
+    if isinstance(document["block_samples"], bool) or document["block_samples"] != BLOCK_SAMPLES:
+        raise ValueError(
+            f"{manifest_path}: block_samples must be {BLOCK_SAMPLES}, "
+            f"got {document['block_samples']!r}"
+        )
+
+    names = {
+        key: _manifest_name(document[key], key=key, manifest_path=manifest_path)
+        for key in ("head", "melspec", "embedding")
+    }
+    paths = {
+        key: _require_file(folder / name, flag=key) for key, name in names.items()
+    }
+
+    threshold = document["threshold"]
+    if (
+        isinstance(threshold, bool)
+        or not isinstance(threshold, (int, float))
+        or math.isnan(threshold)
+        or not 0.0 <= threshold <= 1.0
+    ):
+        raise ValueError(
+            f"{manifest_path}: threshold must be a number in [0, 1], got {threshold!r}"
+        )
+    patience = document["patience"]
+    if isinstance(patience, bool) or not isinstance(patience, int) or patience < 1:
+        raise ValueError(
+            f"{manifest_path}: patience must be an integer of one or more, "
+            f"got {patience!r}"
+        )
+    warmup_blocks = document["warmup_blocks"]
+    if (
+        isinstance(warmup_blocks, bool)
+        or not isinstance(warmup_blocks, int)
+        or warmup_blocks < 0
+    ):
+        raise ValueError(
+            f"{manifest_path}: warmup_blocks must be an integer of zero or more, "
+            f"got {warmup_blocks!r}"
+        )
+    phrase = document["phrase"]
+    if not isinstance(phrase, str) or not phrase:
+        raise ValueError(
+            f"{manifest_path}: phrase must be a non-empty string, got {phrase!r}"
+        )
+
+    digests = document["sha256"]
+    if not isinstance(digests, dict):
+        raise ValueError(  # noqa: TRY004 - a bad file, not a bad call: main() maps it to exit 2
+            f"{manifest_path}: sha256 must be an object with one digest per file name"
+        )
+    expected = set(names.values())
+    for name in sorted(expected - digests.keys()):
+        raise ValueError(f"{manifest_path}: sha256 has no digest for {name!r}")
+    for name in sorted(digests.keys() - expected):
+        raise ValueError(
+            f"{manifest_path}: sha256 has a digest for the unknown file {name!r}"
+        )
+    for key in ("head", "melspec", "embedding"):
+        name = names[key]
+        digest = digests[name]
+        if not isinstance(digest, str) or not _SHA256_HEX.fullmatch(digest):
+            raise ValueError(
+                f"{manifest_path}: sha256 for {name!r} is not a 64-digit hex digest"
+            )
+        actual = hashlib.sha256(paths[key].read_bytes()).hexdigest()
+        if actual != digest:
+            raise ValueError(
+                f"{manifest_path}: sha256 for {name!r} does not match the file"
+            )
+
+    return WakeManifest(
+        head=paths["head"],
+        melspec=paths["melspec"],
+        embedding=paths["embedding"],
+        threshold=float(threshold),
+        patience=patience,
+        warmup_blocks=warmup_blocks,
+        phrase=phrase,
+        sha256={key: digests[names[key]] for key in ("head", "melspec", "embedding")},
+    )
 
 
 def openwakeword_scorer(head, melspec_model, embedding_model, *, threads=1):

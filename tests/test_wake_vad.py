@@ -6,7 +6,10 @@ callables, and the two loaders are exercised against fake ``openwakeword``,
 synthetic, a constant or a ramp, never a recording.
 """
 
+import dataclasses
+import hashlib
 import inspect
+import json
 import subprocess
 import sys
 import types
@@ -298,6 +301,225 @@ def test_a_wake_thread_count_that_is_not_positive_is_rejected(tmp_path):
 def test_a_bad_vad_setting_is_rejected_before_any_model_is_loaded(name, value):
     with pytest.raises(ValueError, match=name):
         wake_vad.silero_segmenter(**{name: value})
+
+
+def _wake_document(tmp_path):
+    """Write the three small files and return a valid ``wake.json`` document."""
+    names = {
+        "head": "head.onnx",
+        "melspec": "melspectrogram.onnx",
+        "embedding": "embedding_model.onnx",
+    }
+    digests = {}
+    for key, name in names.items():
+        path = tmp_path / name
+        path.write_bytes(key.encode())
+        digests[name] = hashlib.sha256(path.read_bytes()).hexdigest()
+    return {
+        "format": "openwakeword-onnx/1",
+        "sample_rate": 16000,
+        "block_samples": 1280,
+        "head": names["head"],
+        "melspec": names["melspec"],
+        "embedding": names["embedding"],
+        "threshold": 0.62,
+        "patience": 2,
+        "warmup_blocks": 3,
+        "phrase": "acorda",
+        "sha256": digests,
+    }
+
+
+def _write_wake(folder, document):
+    (folder / wake_vad.WAKE_MANIFEST_FILE).write_text(
+        json.dumps(document), encoding="utf-8"
+    )
+
+
+def test_a_valid_wake_folder_is_read(tmp_path):
+    document = _wake_document(tmp_path)
+    _write_wake(tmp_path, document)
+
+    manifest = wake_vad.read_wake_manifest(tmp_path)
+
+    assert manifest.head == tmp_path / "head.onnx"
+    assert manifest.melspec == tmp_path / "melspectrogram.onnx"
+    assert manifest.embedding == tmp_path / "embedding_model.onnx"
+    assert manifest.threshold == pytest.approx(0.62)
+    assert manifest.patience == 2
+    assert manifest.warmup_blocks == 3
+    assert manifest.phrase == "acorda"
+    assert manifest.sha256 == {
+        "head": document["sha256"]["head.onnx"],
+        "melspec": document["sha256"]["melspectrogram.onnx"],
+        "embedding": document["sha256"]["embedding_model.onnx"],
+    }
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        manifest.threshold = 0.5
+
+
+def test_the_manifest_format_and_file_name_are_named_in_the_module():
+    assert wake_vad.WAKE_FORMAT == "openwakeword-onnx/1"
+    assert wake_vad.WAKE_MANIFEST_FILE == "wake.json"
+
+
+def test_a_folder_without_a_manifest_names_the_flag_and_the_folder(tmp_path):
+    with pytest.raises(FileNotFoundError) as error:
+        wake_vad.read_wake_manifest(tmp_path)
+
+    assert wake_vad.WAKE_DIR_FLAG in str(error.value)
+    assert str(tmp_path) in str(error.value)
+
+
+@pytest.mark.parametrize(
+    ("key", "value"),
+    [
+        ("format", "outro/1"),
+        ("sample_rate", 8000),
+        ("block_samples", 160),
+    ],
+)
+def test_a_wrong_fixed_value_names_its_key(tmp_path, key, value):
+    document = _wake_document(tmp_path)
+    document[key] = value
+    _write_wake(tmp_path, document)
+
+    with pytest.raises(ValueError, match=key):
+        wake_vad.read_wake_manifest(tmp_path)
+
+
+@pytest.mark.parametrize(
+    ("key", "value"),
+    [
+        ("head", ""),
+        ("head", "sub/head.onnx"),
+        ("head", "../head.onnx"),
+        ("melspec", ""),
+        ("embedding", ".."),
+    ],
+)
+def test_a_file_name_that_escapes_the_folder_names_its_key(tmp_path, key, value):
+    document = _wake_document(tmp_path)
+    document[key] = value
+    _write_wake(tmp_path, document)
+
+    with pytest.raises(ValueError, match=key):
+        wake_vad.read_wake_manifest(tmp_path)
+
+
+@pytest.mark.parametrize("key", ["head", "melspec", "embedding"])
+def test_a_named_file_that_is_not_there_names_its_key_and_folder(tmp_path, key):
+    document = _wake_document(tmp_path)
+    document[key] = "missing.onnx"
+    _write_wake(tmp_path, document)
+
+    with pytest.raises(FileNotFoundError) as error:
+        wake_vad.read_wake_manifest(tmp_path)
+
+    assert key in str(error.value)
+    assert str(tmp_path) in str(error.value)
+
+
+@pytest.mark.parametrize("value", [True, False, float("nan"), -0.1, 1.1, "0.5"])
+def test_a_bad_threshold_names_its_key(tmp_path, value):
+    document = _wake_document(tmp_path)
+    document["threshold"] = value
+    _write_wake(tmp_path, document)
+
+    with pytest.raises(ValueError, match="threshold"):
+        wake_vad.read_wake_manifest(tmp_path)
+
+
+@pytest.mark.parametrize("value", [True, 1.5, 0, -1, "2"])
+def test_a_bad_patience_names_its_key(tmp_path, value):
+    document = _wake_document(tmp_path)
+    document["patience"] = value
+    _write_wake(tmp_path, document)
+
+    with pytest.raises(ValueError, match="patience"):
+        wake_vad.read_wake_manifest(tmp_path)
+
+
+@pytest.mark.parametrize("value", [True, 1.5, -1, "2"])
+def test_a_bad_warmup_names_its_key(tmp_path, value):
+    document = _wake_document(tmp_path)
+    document["warmup_blocks"] = value
+    _write_wake(tmp_path, document)
+
+    with pytest.raises(ValueError, match="warmup_blocks"):
+        wake_vad.read_wake_manifest(tmp_path)
+
+
+@pytest.mark.parametrize("value", ["", 3, None])
+def test_a_bad_phrase_names_its_key(tmp_path, value):
+    document = _wake_document(tmp_path)
+    document["phrase"] = value
+    _write_wake(tmp_path, document)
+
+    with pytest.raises(ValueError, match="phrase"):
+        wake_vad.read_wake_manifest(tmp_path)
+
+
+def test_a_missing_digest_names_its_file(tmp_path):
+    document = _wake_document(tmp_path)
+    del document["sha256"]["head.onnx"]
+    _write_wake(tmp_path, document)
+
+    with pytest.raises(ValueError, match="head.onnx"):
+        wake_vad.read_wake_manifest(tmp_path)
+
+
+def test_an_extra_digest_names_its_file(tmp_path):
+    document = _wake_document(tmp_path)
+    document["sha256"]["extra.onnx"] = "0" * 64
+    _write_wake(tmp_path, document)
+
+    with pytest.raises(ValueError, match="extra.onnx"):
+        wake_vad.read_wake_manifest(tmp_path)
+
+
+@pytest.mark.parametrize("digest", ["0" * 64, "not-a-digest"])
+def test_a_wrong_digest_names_its_file(tmp_path, digest):
+    document = _wake_document(tmp_path)
+    document["sha256"]["head.onnx"] = digest
+    _write_wake(tmp_path, document)
+
+    with pytest.raises(ValueError, match="head.onnx"):
+        wake_vad.read_wake_manifest(tmp_path)
+
+
+@pytest.mark.parametrize(
+    "key",
+    [
+        "format",
+        "sample_rate",
+        "block_samples",
+        "head",
+        "melspec",
+        "embedding",
+        "threshold",
+        "patience",
+        "warmup_blocks",
+        "phrase",
+        "sha256",
+    ],
+)
+def test_a_missing_key_names_itself(tmp_path, key):
+    document = _wake_document(tmp_path)
+    del document[key]
+    _write_wake(tmp_path, document)
+
+    with pytest.raises(ValueError, match=key):
+        wake_vad.read_wake_manifest(tmp_path)
+
+
+def test_an_unknown_key_names_itself(tmp_path):
+    document = _wake_document(tmp_path)
+    document["extra"] = 1
+    _write_wake(tmp_path, document)
+
+    with pytest.raises(ValueError, match="extra"):
+        wake_vad.read_wake_manifest(tmp_path)
 
 
 def _install_fake_openwakeword(monkeypatch, *, scores=None):
