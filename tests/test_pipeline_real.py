@@ -9,6 +9,7 @@ and VAD loaders are replaced by plain callables. The audio is synthetic: a tone
 and silence, never a recording of a person.
 """
 
+import hashlib
 import json
 import subprocess
 import sys
@@ -47,6 +48,11 @@ HEAVY_MODULES = (
 STT_ID = "whisper-small-ct2"
 TTS_ID = "piper-pt-faber"
 WAKE_FILES = ("head", "melspec", "embedding")
+WAKE_NAMES = {
+    "head": "head.onnx",
+    "melspec": "melspectrogram.onnx",
+    "embedding": "embedding_model.onnx",
+}
 
 
 def _record_loaders(monkeypatch):
@@ -155,15 +161,33 @@ def _fake_backbone(monkeypatch, features=(1.0, 0.0, 0.0), calls=None):
     return calls
 
 
-def _wake_files(tmp_path):
-    paths = {name: tmp_path / f"{name}.onnx" for name in WAKE_FILES}
-    for path in paths.values():
-        path.write_bytes(b"")
-    return paths
+def _wake_folder(tmp_path, *, threshold=0.5, patience=1, warmup_blocks=0):
+    """Write a synthetic wake folder with its three files and their digests."""
+    digests = {}
+    for key in WAKE_FILES:
+        name = WAKE_NAMES[key]
+        path = tmp_path / name
+        path.write_bytes(key.encode())
+        digests[name] = hashlib.sha256(path.read_bytes()).hexdigest()
+    document = {
+        "format": "openwakeword-onnx/1",
+        "sample_rate": 16000,
+        "block_samples": 1280,
+        "head": WAKE_NAMES["head"],
+        "melspec": WAKE_NAMES["melspec"],
+        "embedding": WAKE_NAMES["embedding"],
+        "threshold": threshold,
+        "patience": patience,
+        "warmup_blocks": warmup_blocks,
+        "phrase": "acorda",
+        "sha256": digests,
+    }
+    (tmp_path / "wake.json").write_text(json.dumps(document), encoding="utf-8")
+    return tmp_path
 
 
 def _real_flags(tmp_path, *, extra=()):
-    paths = _wake_files(tmp_path)
+    folder = _wake_folder(tmp_path)
     return [
         "--backends",
         "real",
@@ -173,12 +197,8 @@ def _real_flags(tmp_path, *, extra=()):
         TTS_ID,
         "--decision-dir",
         str(_write_head(tmp_path / "head")),
-        "--wake-head",
-        str(paths["head"]),
-        "--wake-melspec-model",
-        str(paths["melspec"]),
-        "--wake-embedding-model",
-        str(paths["embedding"]),
+        "--wake-dir",
+        str(folder),
         *extra,
     ]
 
@@ -322,11 +342,9 @@ def test_the_real_wake_pair_shares_one_signal(tmp_path, monkeypatch):
 
     monkeypatch.setattr(wake_vad, "openwakeword_scorer", fake_scorer)
     monkeypatch.setattr(wake_vad, "silero_segmenter", fake_segmenter)
-    paths = _wake_files(tmp_path)
+    folder = _wake_folder(tmp_path)
 
-    wake, vad = real.wake_stages(
-        head=paths["head"], melspec_model=paths["melspec"], embedding_model=paths["embedding"]
-    )
+    wake, vad = real.wake_stages(wake=real.WAKE_REAL, wake_dir=folder)
 
     assert wake(spoken) is True
     speech = vad(spoken)
@@ -686,7 +704,7 @@ def test_the_cli_maps_every_real_flag_to_the_loader_it_names(tmp_path, monkeypat
         return original(audio, stages, tau, **kwargs)
 
     monkeypatch.setattr(cli.core, "run_turn", recording)
-    paths = _wake_files(tmp_path)
+    folder = _wake_folder(tmp_path)
     head = _write_head(tmp_path / "head", tau=0.42, revision="a-revision")
 
     status = cli.main(
@@ -709,12 +727,8 @@ def test_the_cli_maps_every_real_flag_to_the_loader_it_names(tmp_path, monkeypat
             str(head),
             "--wake",
             real.WAKE_REAL,
-            "--wake-head",
-            str(paths["head"]),
-            "--wake-melspec-model",
-            str(paths["melspec"]),
-            "--wake-embedding-model",
-            str(paths["embedding"]),
+            "--wake-dir",
+            str(folder),
             "--threads",
             "3",
             "--tau",
@@ -732,9 +746,9 @@ def test_the_cli_maps_every_real_flag_to_the_loader_it_names(tmp_path, monkeypat
     assert calls["vad"] == [True]
     assert calls["wake"] == [
         {
-            "head": str(paths["head"]),
-            "melspec": str(paths["melspec"]),
-            "embedding": str(paths["embedding"]),
+            "head": folder / WAKE_NAMES["head"],
+            "melspec": folder / WAKE_NAMES["melspec"],
+            "embedding": folder / WAKE_NAMES["embedding"],
             "threads": 3,
         }
     ]
@@ -853,7 +867,51 @@ def test_the_parser_defaults_the_wake_backend_to_real_and_the_threads_to_one():
     assert args.wake_backend == real.WAKE_REAL
     assert args.threads == 1
     assert args.tau is None
+    assert args.wake_dir is None
     assert args.stt is None and args.tts is None and args.decision_dir is None
+
+
+def test_the_parser_has_one_wake_dir_and_no_three_file_flags():
+    actions = cli.build_parser()._option_string_actions
+
+    assert "--wake-dir" in actions
+    for flag in ("--wake-head", "--wake-melspec-model", "--wake-embedding-model"):
+        assert flag not in actions
+
+
+def test_the_cli_fails_before_a_model_when_the_wake_dir_is_absent(
+    tmp_path, monkeypatch, capsys
+):
+    calls = _record_loaders(monkeypatch)
+    _record_wake(monkeypatch, calls)
+    _fake_backbone(monkeypatch)
+    in_path = audio_io.write_wav(tmp_path / "entrada.wav", np.ones(4800, np.float32) * 0.2)
+    argv = [
+        "--in",
+        str(in_path),
+        "--out",
+        str(tmp_path / "saida.wav"),
+        "--server-url",
+        "http://127.0.0.1:1/v1",
+        "--server-model",
+        "modelo-de-teste",
+        "--backends",
+        "real",
+        "--stt",
+        STT_ID,
+        "--tts",
+        TTS_ID,
+        "--decision-dir",
+        str(_write_head(tmp_path / "head")),
+        "--wake",
+        real.WAKE_REAL,
+    ]
+
+    status = cli.main(argv)
+
+    assert status == 2
+    assert "--wake-dir" in capsys.readouterr().err
+    assert calls["stt"] == [] and calls["tts"] == [] and calls["wake"] == []
 
 
 def test_the_stub_path_still_defaults_its_tau(tmp_path, monkeypatch):

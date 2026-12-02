@@ -17,7 +17,7 @@ import types
 import numpy as np
 import pytest
 
-from hybrid_voice_kit.pipeline import audio_io, wake_vad
+from hybrid_voice_kit.pipeline import audio_io, real, wake_vad
 
 HEAVY_MODULES = (
     "ctranslate2",
@@ -293,30 +293,11 @@ def test_two_turns_through_one_stage_do_not_leak_the_wake_offset():
     assert signal.offset is None
 
 
-@pytest.mark.parametrize(
-    ("flag", "absent"),
-    [
-        (wake_vad.WAKE_HEAD_FLAG, "head"),
-        (wake_vad.WAKE_MELSPEC_FLAG, "melspec_model"),
-        (wake_vad.WAKE_EMBEDDING_FLAG, "embedding_model"),
-    ],
-)
-def test_a_missing_wake_model_file_names_the_flag_to_set(tmp_path, flag, absent):
-    paths = {name: tmp_path / f"{name}.onnx" for name in ("head", "melspec_model", "embedding_model")}
-    for name, path in paths.items():
-        if name != absent:
-            path.write_bytes(b"")
-
-    with pytest.raises(FileNotFoundError, match=flag):
-        wake_vad.openwakeword_scorer(
-            paths["head"], paths["melspec_model"], paths["embedding_model"]
-        )
-
-
-def test_every_wake_flag_is_named_in_the_module():
-    assert wake_vad.WAKE_HEAD_FLAG == "--wake-head"
-    assert wake_vad.WAKE_MELSPEC_FLAG == "--wake-melspec-model"
-    assert wake_vad.WAKE_EMBEDDING_FLAG == "--wake-embedding-model"
+def test_the_wake_dir_flag_is_named_in_the_module():
+    assert wake_vad.WAKE_DIR_FLAG == "--wake-dir"
+    assert not hasattr(wake_vad, "WAKE_HEAD_FLAG")
+    assert not hasattr(wake_vad, "WAKE_MELSPEC_FLAG")
+    assert not hasattr(wake_vad, "WAKE_EMBEDDING_FLAG")
 
 
 def test_a_wake_thread_count_that_is_not_positive_is_rejected(tmp_path):
@@ -636,25 +617,9 @@ def test_a_wake_thread_count_that_is_not_an_integer_is_rejected(
         )
 
 
-@pytest.mark.parametrize(
-    ("flag", "absent"),
-    [
-        (wake_vad.WAKE_HEAD_FLAG, "head"),
-        (wake_vad.WAKE_MELSPEC_FLAG, "melspec"),
-        (wake_vad.WAKE_EMBEDDING_FLAG, "embedding"),
-    ],
-)
-def test_a_wake_model_flag_left_unset_names_itself(tmp_path, flag, absent):
-    paths = {name: None if name == absent else tmp_path / f"{name}.onnx" for name in
-             ("head", "melspec", "embedding")}
-    for path in paths.values():
-        if path is not None:
-            path.write_bytes(b"")
-
-    with pytest.raises(FileNotFoundError, match=flag):
-        wake_vad.openwakeword_scorer(
-            paths["head"], paths["melspec"], paths["embedding"]
-        )
+def test_an_unset_wake_dir_names_itself_on_the_real_path():
+    with pytest.raises(ValueError, match="--wake-dir"):
+        real.wake_stages(wake=real.WAKE_REAL, wake_dir=None)
 
 
 def test_the_scorer_takes_the_highest_score_and_converts_to_int16_pcm(
@@ -784,11 +749,38 @@ def test_the_vad_defaults_are_the_documented_ones():
     assert signature.parameters["speech_pad_ms"].default == 30
 
 
-def test_the_wake_defaults_are_one_block_at_a_threshold_of_one_half():
+def test_the_wake_stage_keeps_its_defaults_for_the_rule_tests():
     signature = inspect.signature(wake_vad.wake_stage)
 
     assert signature.parameters["threshold"].default == 0.5
     assert signature.parameters["patience"].default == 1
+    assert signature.parameters["warmup_blocks"].default == 0
+
+
+def test_the_real_path_never_uses_the_wake_stage_defaults(tmp_path, monkeypatch):
+    document = _wake_document(tmp_path)
+    document["threshold"] = 0.83
+    document["patience"] = 3
+    document["warmup_blocks"] = 4
+    _write_wake(tmp_path, document)
+    _install_fake_openwakeword(monkeypatch)
+    monkeypatch.setattr(
+        wake_vad, "silero_segmenter", lambda **kwargs: (lambda samples: None)
+    )
+    seen = {}
+    original = wake_vad.wake_stage
+
+    def recording(score, **kwargs):
+        seen.update(kwargs)
+        return original(score, **kwargs)
+
+    monkeypatch.setattr(wake_vad, "wake_stage", recording)
+
+    real.wake_stages(wake=real.WAKE_REAL, wake_dir=tmp_path)
+
+    assert seen["threshold"] == pytest.approx(0.83)
+    assert seen["patience"] == 3
+    assert seen["warmup_blocks"] == 4
 
 
 def test_importing_the_module_loads_no_heavy_library():

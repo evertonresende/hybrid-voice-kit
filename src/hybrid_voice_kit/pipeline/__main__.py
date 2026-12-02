@@ -134,12 +134,10 @@ def build_parser():
         default=WAKE_REAL,
         help="real wake word and VAD, or the stub wake word with the real VAD",
     )
-    parser.add_argument("--wake-head", default=None, help="openWakeWord-format head file")
     parser.add_argument(
-        "--wake-melspec-model", default=None, help="openWakeWord melspec model file"
-    )
-    parser.add_argument(
-        "--wake-embedding-model", default=None, help="openWakeWord embedding model file"
+        "--wake-dir",
+        default=None,
+        help="wake folder with wake.json and the three model files (real wake word)",
     )
     parser.add_argument(
         "--threads",
@@ -161,9 +159,7 @@ def build_stages(
     decision_dir=None,
     wake=None,
     threads=None,
-    wake_head=None,
-    wake_melspec_model=None,
-    wake_embedding_model=None,
+    wake_dir=None,
     config=None,
 ):
     """Return the :class:`core.Stages` the flags name, or raise ``ValueError``.
@@ -185,9 +181,7 @@ def build_stages(
             decision_dir=decision_dir,
             wake=wake,
             threads=threads,
-            wake_head=wake_head,
-            wake_melspec_model=wake_melspec_model,
-            wake_embedding_model=wake_embedding_model,
+            wake_dir=wake_dir,
             config=config,
         )
     if backends != STUB_BACKENDS:
@@ -215,9 +209,7 @@ def run(
     decision_dir=None,
     wake=None,
     threads=None,
-    wake_head=None,
-    wake_melspec_model=None,
-    wake_embedding_model=None,
+    wake_dir=None,
 ):
     """Run one turn end to end, write the reply wav and return the ``TurnResult``.
 
@@ -257,9 +249,7 @@ def run(
         decision_dir=decision_dir,
         wake=wake,
         threads=threads,
-        wake_head=wake_head,
-        wake_melspec_model=wake_melspec_model,
-        wake_embedding_model=wake_embedding_model,
+        wake_dir=wake_dir,
         config=config,
     )
     result = core.run_turn(audio, stages, tau)
@@ -316,9 +306,7 @@ def main(argv=None):
             decision_dir=args.decision_dir,
             wake=args.wake_backend,
             threads=args.threads,
-            wake_head=args.wake_head,
-            wake_melspec_model=args.wake_melspec_model,
-            wake_embedding_model=args.wake_embedding_model,
+            wake_dir=args.wake_dir,
         )
     except (OSError, ValueError) as error:
         print(f"{PROG}: {error}", file=sys.stderr)

@@ -21,10 +21,10 @@ The pieces that hold the rules are pure Python and tested locally with stubs:
 Only the two loaders touch a model, and every heavy import sits inside them:
 :func:`silero_segmenter` loads Silero VAD at the version pinned in
 ``THIRD_PARTY.md``, and :func:`openwakeword_scorer` loads an openWakeWord-format
-head plus its two shared feature models, all given by path. No model is
-downloaded here: a path that is not on disk is an error that names the flag to
-set. The model files themselves are the owner decision D2; this module makes no
-choice about them.
+head plus its two shared feature models. No model is downloaded here: the three
+files come from one folder whose ``wake.json`` :func:`read_wake_manifest`
+validates. The model files themselves are the owner decision D-W1; this module
+makes no choice about them.
 
 The wake word is fed through ONNX Runtime rather than TFLite. openWakeWord asks
 for TFLite by default, but ``tflite-runtime`` has no wheel past CPython 3.11
@@ -46,11 +46,6 @@ from hybrid_voice_kit.pipeline.audio_io import SAMPLE_RATE
 
 BLOCK_SAMPLES = 1280
 """80 ms at 16 kHz: the block size openWakeWord is trained and fed on."""
-
-WAKE_HEAD_FLAG = "--wake-head"
-WAKE_MELSPEC_FLAG = "--wake-melspec-model"
-WAKE_EMBEDDING_FLAG = "--wake-embedding-model"
-"""The flags of the wake word files, named here so a missing file says which one."""
 
 WAKE_DIR_FLAG = "--wake-dir"
 """The one flag of a wake folder; a missing file names its key and this folder."""
@@ -212,14 +207,16 @@ def vad_stage(segmenter, *, signal=None):
     return vad
 
 
-def _require_file(path, *, flag):
-    """Return ``path`` as a :class:`Path`, or fail naming the flag that sets it."""
+def _require_file(path, *, key):
+    """Return ``path`` as a :class:`Path`, or fail naming ``key`` and its folder."""
     if path is None:
-        raise FileNotFoundError(f"{flag} is not set; it takes an openWakeWord-format model file")
+        raise FileNotFoundError(
+            f"{key}: no file given; set {WAKE_DIR_FLAG} to the wake folder"
+        )
     path = Path(path)
     if not path.is_file():
         raise FileNotFoundError(
-            f"{path}: not found; set {flag} to an openWakeWord-format model file"
+            f"{key}: {path.name!r} is not a file in {path.parent}"
         )
     return path
 
@@ -290,7 +287,7 @@ def read_wake_manifest(folder):
         for key in ("head", "melspec", "embedding")
     }
     paths = {
-        key: _require_file(folder / name, flag=key) for key, name in names.items()
+        key: _require_file(folder / name, key=key) for key, name in names.items()
     }
 
     threshold = document["threshold"]
@@ -368,10 +365,10 @@ def openwakeword_scorer(head, melspec_model, embedding_model, *, threads=1):
     ``head`` is the trained head; ``melspec_model`` and ``embedding_model`` are
     the two shared feature models it sits on. All three are read from the paths
     given, and each missing one fails before any library is imported, naming its
-    flag. The audio crosses as ``float32`` in ``[-1, 1]`` and is converted to the
-    16-bit PCM the models take here. A block shorter than 80 ms is padded with
-    silence to :data:`BLOCK_SAMPLES`, so the model does not repeat its previous
-    score on a shorter frame.
+    key and the folder it is expected in. The audio crosses as ``float32`` in
+    ``[-1, 1]`` and is converted to the 16-bit PCM the models take here. A block
+    shorter than 80 ms is padded with silence to :data:`BLOCK_SAMPLES`, so the
+    model does not repeat its previous score on a shorter frame.
 
     The returned ``score`` carries a ``reset`` callable that calls
     ``model.reset`` only when ``score`` ran since the last reset: the model
@@ -383,9 +380,9 @@ def openwakeword_scorer(head, melspec_model, embedding_model, *, threads=1):
     The model files are the owner decision D-W1 and are never fetched: this
     function downloads nothing, so the caller has to place them.
     """
-    head = _require_file(head, flag=WAKE_HEAD_FLAG)
-    melspec_model = _require_file(melspec_model, flag=WAKE_MELSPEC_FLAG)
-    embedding_model = _require_file(embedding_model, flag=WAKE_EMBEDDING_FLAG)
+    head = _require_file(head, key="head")
+    melspec_model = _require_file(melspec_model, key="melspec")
+    embedding_model = _require_file(embedding_model, key="embedding")
     threads = _positive_int(threads, name="threads")
 
     from openwakeword.model import Model

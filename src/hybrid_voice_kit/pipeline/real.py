@@ -20,14 +20,15 @@ stages in it:
   calibrated one of T14, the scale tau was picked on;
 * the wake word and the VAD are the two stages of
   :mod:`hybrid_voice_kit.pipeline.wake_vad`; ``--wake stub`` replaces the wake
-  word alone and keeps the real Silero VAD, which is the path of T23 if the D2
-  option 2 leaves only the wake word out of round 1.
+  word alone and keeps the real Silero VAD, which is the path of T23 if D-W1
+  leaves only the wake word out of round 1.
 
 Every heavy import stays inside the loaders of those three modules, so
 importing this module loads none of them. Nothing is downloaded here: the STT
 and TTS loaders read the pinned directories under ``models/``, and the wake
-word reads the three files the flags name. The one thing that can come from the
-Hub is the decision backbone, through
+word reads the files of the ``--wake-dir`` folder after its ``wake.json``
+validates them. The one thing that can come from the Hub is the decision
+backbone, through
 :func:`hybrid_voice_kit.decision.train.load_backbone`, when its pinned revision
 is not cached yet.
 
@@ -53,8 +54,8 @@ WAKE_STUB = "stub"
 WAKE_BACKENDS = (WAKE_REAL, WAKE_STUB)
 """The wake word choice: the openWakeWord stage, or the stub of T20.
 
-The VAD is the real Silero segmenter either way: D2 option 2 and T23 leave only
-the wake word out of round 1, and the VAD stage already reads from sample zero
+The VAD is the real Silero segmenter either way: D-W1 and T23 leave only the
+wake word out of round 1, and the VAD stage already reads from sample zero
 without a :class:`wake_vad.WakeSignal`.
 """
 
@@ -282,33 +283,45 @@ def wake_stages(
     *,
     wake=WAKE_REAL,
     threads=DEFAULT_THREADS,
-    head=None,
-    melspec_model=None,
-    embedding_model=None,
+    wake_dir=None,
 ):
     """Return the ``(wake, vad)`` pair of the loop for the chosen wake backend.
 
-    ``WAKE_REAL`` builds the two stages of
-    :mod:`hybrid_voice_kit.pipeline.wake_vad` from the three model files and
-    shares one :class:`wake_vad.WakeSignal` between them, so the VAD slices from
-    the end of the block that fired.
+    ``WAKE_REAL`` reads the manifest of ``wake_dir`` and builds the two stages
+    of :mod:`hybrid_voice_kit.pipeline.wake_vad` from the three files it names,
+    handing the manifest's threshold, patience and warm-up to
+    :func:`wake_vad.wake_stage` and sharing one :class:`wake_vad.WakeSignal`
+    between the stages, so the VAD slices from the end of the block that fired.
+    A real wake word with no folder names ``--wake-dir``.
 
     ``WAKE_STUB`` replaces the wake word alone, with the stub of T20: the VAD
-    stays the real Silero segmenter, because D2 option 2 and T23 leave only the
-    wake word out of round 1. Without a signal the VAD reads from sample zero,
+    stays the real Silero segmenter, because D-W1 and T23 leave only the wake
+    word out of round 1. Without a signal the VAD reads from sample zero,
     which is the plain ``vad(audio)`` contract, so the pair stays coherent.
     """
     if wake == WAKE_STUB:
         return stubs.wake_stage(), wake_vad.vad_stage(wake_vad.silero_segmenter())
     if wake != WAKE_REAL:
         raise ValueError(f"unknown wake backend {wake!r}; known: {list(WAKE_BACKENDS)}")
+    if wake_dir is None:
+        raise ValueError(
+            f"{wake_vad.WAKE_DIR_FLAG} is not set; it takes a wake folder with "
+            f"{wake_vad.WAKE_MANIFEST_FILE}"
+        )
 
+    manifest = wake_vad.read_wake_manifest(wake_dir)
     signal = wake_vad.WakeSignal()
     score = wake_vad.openwakeword_scorer(
-        head, melspec_model, embedding_model, threads=threads
+        manifest.head, manifest.melspec, manifest.embedding, threads=threads
     )
     return (
-        wake_vad.wake_stage(score, signal=signal),
+        wake_vad.wake_stage(
+            score,
+            threshold=manifest.threshold,
+            patience=manifest.patience,
+            warmup_blocks=manifest.warmup_blocks,
+            signal=signal,
+        ),
         wake_vad.vad_stage(wake_vad.silero_segmenter(), signal=signal),
     )
 
@@ -322,9 +335,7 @@ def build_stages(
     decision_dir=None,
     wake=None,
     threads=None,
-    wake_head=None,
-    wake_melspec_model=None,
-    wake_embedding_model=None,
+    wake_dir=None,
     config=None,
 ):
     """Return the :class:`core.Stages` of ``--backends real``, or raise ``ValueError``.
@@ -350,9 +361,7 @@ def build_stages(
     wake_stage, vad_stage = wake_stages(
         wake=wake,
         threads=threads,
-        head=wake_head,
-        melspec_model=wake_melspec_model,
-        embedding_model=wake_embedding_model,
+        wake_dir=wake_dir,
     )
     return core.Stages(
         wake=wake_stage,
