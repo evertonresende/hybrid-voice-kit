@@ -59,6 +59,18 @@ if [ "$name" = curl ]; then
   exit "$code"
 fi
 if [ "$name" = python ]; then
+  case " $* " in
+    *" os.replace("*)
+      wake=""
+      for arg in "$@"; do
+        case "$arg" in *wake_v2*) wake=1 ;; esac
+      done
+      if [ -n "$wake" ] && [ -n "${WAKE_PROMOTE_EXIT:-}" ]; then
+        exit "$WAKE_PROMOTE_EXIT"
+      fi
+      exec "${REAL_PYTHON:-python3}" "$@"
+      ;;
+  esac
   prev=""
   for arg in "$@"; do
     if [ "$prev" = "--ready-file" ]; then
@@ -994,6 +1006,7 @@ def _run_m4(
     env["PIP_EXIT"] = str(pip_exit)
     env["CURL_EXIT"] = str(curl_exit)
     env["PYTHON_EXIT"] = str(python_exit)
+    env["REAL_PYTHON"] = sys.executable
     env.pop("THREADS", None)
     if extra:
         env.update(extra)
@@ -1223,7 +1236,7 @@ def test_m4_run_setup_stops_when_a_download_fails(m4_clone):
 
 @pytest.mark.skipif(BASH is None, reason="bash is not installed")
 def test_m4_run_setup_leaves_no_partial_wake_feature_behind(m4_clone):
-    """A failed fetch must not leave a partial file where a later read expects one."""
+    """A failed fetch must not leave a temporary where a later read expects one."""
     repo, bin_dir = m4_clone
     _write_wake_artifacts(repo)
     result, _calls = _run_m4(
@@ -1233,7 +1246,7 @@ def test_m4_run_setup_leaves_no_partial_wake_feature_behind(m4_clone):
         extra={"WAKE_CURL_EXIT": "18"},
     )
     assert result.returncode == 18
-    assert list((repo / "models").rglob("*.part")) == []
+    assert _temporaries(repo) == []
     wake_folder = repo / "models" / "wake_v2"
     assert not wake_folder.exists() or list(wake_folder.glob("*.onnx")) == []
 
@@ -1246,8 +1259,111 @@ def test_m4_run_setup_leaves_no_partial_stt_file_behind(m4_clone):
         repo, bin_dir, ["setup", "--stt", M4_STT, "--tts", M4_TTS], curl_exit=18
     )
     assert result.returncode == 18
-    assert list((repo / "models").rglob("*.part")) == []
+    assert _temporaries(repo) == []
     assert list((repo / "models").rglob("*.onnx")) == []
+
+
+@pytest.mark.skipif(BASH is None, reason="bash is not installed")
+def test_m4_run_keeps_a_valid_destination_when_the_promotion_fails(m4_clone):
+    """A failed rename leaves the old file whole, and the temporary goes away."""
+    repo, bin_dir = m4_clone
+    _write_wake_artifacts(repo)
+    old = b"the file of a previous run"
+    dest = repo / "models" / "wake_v2" / "melspectrogram.onnx"
+    dest.parent.mkdir(parents=True)
+    dest.write_bytes(old)
+    result, _calls = _run_m4(
+        repo,
+        bin_dir,
+        ["setup", "--stt", M4_STT, "--tts", M4_TTS, "--wake", "real"],
+        extra={"WAKE_PROMOTE_EXIT": "1"},
+    )
+    assert result.returncode == 1
+    assert dest.read_bytes() == old, "the failed promotion must not touch the old file"
+    assert _temporaries(repo) == []
+
+
+@pytest.mark.skipif(BASH is None, reason="bash is not installed")
+def test_m4_run_keeps_a_valid_destination_when_the_fetch_fails(m4_clone):
+    """A failed fetch keeps the old file and reports curl's own status."""
+    repo, bin_dir = m4_clone
+    _write_wake_artifacts(repo)
+    old = b"the file of a previous run"
+    dest = repo / "models" / "wake_v2" / "melspectrogram.onnx"
+    dest.parent.mkdir(parents=True)
+    dest.write_bytes(old)
+    result, _calls = _run_m4(
+        repo,
+        bin_dir,
+        ["setup", "--stt", M4_STT, "--tts", M4_TTS, "--wake", "real"],
+        extra={"WAKE_CURL_EXIT": "22"},
+    )
+    assert result.returncode == 22
+    assert dest.read_bytes() == old, "a failed fetch must not touch the old file"
+    assert _temporaries(repo) == []
+
+
+@pytest.mark.skipif(BASH is None, reason="bash is not installed")
+def test_m4_run_promotes_the_whole_body_over_an_older_file(m4_clone):
+    """The success path replaces an older file whole, and leaves no temporary."""
+    repo, bin_dir = m4_clone
+    dest = repo / "models" / "stt" / M4_STT / "encoder.int8.onnx"
+    dest.parent.mkdir(parents=True)
+    dest.write_bytes(b"the file of a previous run")
+    result, _calls = _run_m4(repo, bin_dir, ["setup", "--stt", M4_STT, "--tts", M4_TTS])
+    assert result.returncode == 0, result.stderr
+    assert dest.read_bytes() == b"body"
+    assert _temporaries(repo) == []
+
+
+@pytest.mark.skipif(BASH is None, reason="bash is not installed")
+def test_m4_run_gives_each_download_a_temporary_of_its_own(m4_clone):
+    """Two fetches into one folder never share a temporary.
+
+    A fixed name, or one outside the folder of the destination, would make the
+    second fetch read or overwrite the bytes of the first; neither may happen.
+    """
+    repo, bin_dir = m4_clone
+    result, calls = _run_m4(repo, bin_dir, ["setup", "--stt", M4_STT, "--tts", M4_TTS])
+    assert result.returncode == 0, result.stderr
+    written = [args[args.index("-o") + 1] for name, args in calls if name == "curl"]
+    tts = [path for path in written if path.startswith("models/tts/")]
+    assert len(tts) == 2
+    assert tts[0] != tts[1], "two fetches of one folder shared a temporary"
+    assert all((repo / path).parent == repo / "models" / "tts" for path in tts)
+    assert _temporaries(repo) == []
+
+
+@pytest.mark.skipif(BASH is None, reason="bash is not installed")
+def test_m4_run_never_exposes_the_destination_to_a_copy(m4_clone):
+    """A copy that fails part-way must not be what writes the destination.
+
+    The reviewer's run had a write limit: `cp` returned 1 after it had already
+    put a prefix over the valid file. A fetch that renames cannot do that,
+    because it never writes the destination in place.
+    """
+    repo, bin_dir = m4_clone
+    dest = repo / "models" / "stt" / M4_STT / "encoder.int8.onnx"
+    dest.parent.mkdir(parents=True)
+    old = b"the whole file of a previous run"
+    dest.write_bytes(old)
+    stub = bin_dir / "cp"
+    stub.write_text(_CP_STUB, encoding="utf-8")
+    stub.chmod(0o755)
+    result, _calls = _run_m4(repo, bin_dir, ["setup", "--stt", M4_STT, "--tts", M4_TTS])
+    assert result.returncode == 0, result.stderr
+    assert dest.read_bytes() == b"body", "the promotion wrote the whole body"
+    assert _temporaries(repo) == []
+
+
+_CP_STUB = """#!/bin/sh
+for arg in "$@"; do
+  last="$arg"
+done
+printf 'a prefix' > "$last"
+exit 1
+"""
+"""A copy that fails after it has already written a prefix, as under a write limit."""
 
 
 @pytest.mark.skipif(BASH is None, reason="bash is not installed")
@@ -1303,6 +1419,11 @@ def test_the_stub_turns_falls_back_to_python_exit(tmp_path):
     assert override.returncode == 3
 
 
+def _temporaries(repo):
+    """Return every temporary that a fetch of this run left under ``models/``."""
+    return sorted((repo / "models").rglob("tmp.*"))
+
+
 def _write_wake_artifacts(repo):
     """Write the head folder that ``setup --wake real`` copies beside the features."""
     folder = repo / "artifacts" / "wake_v2"
@@ -1341,25 +1462,25 @@ def test_m4_run_setup_with_real_wake_installs_fetches_and_runs_the_measure(
     assert ["install", "scipy", "scikit-learn", "tqdm", "requests"] in pip_calls
     import_check = next(call for call in calls if _is_import_check(call, "silero_vad"))
     assert "openwakeword.model" in import_check[1][1]
+    release = "https://github.com/dscripka/openWakeWord/releases/download/v0.5.1"
+    wake_folder = repo / "models" / "wake_v2"
     downloads = {
         args[args.index("-o") + 1]: args[-1]
         for name, args in calls
-        if name == "curl"
+        if name == "curl" and "wake_v2" in args[args.index("-o") + 1]
     }
-    release = "https://github.com/dscripka/openWakeWord/releases/download/v0.5.1"
-    assert (
-        downloads["models/wake_v2/melspectrogram.onnx.part"]
-        == f"{release}/melspectrogram.onnx"
-    )
-    assert (
-        downloads["models/wake_v2/embedding_model.onnx.part"]
-        == f"{release}/embedding_model.onnx"
-    )
-    assert not list((repo / "models" / "wake_v2").glob("*.part"))
-    assert (repo / "models" / "wake_v2" / "melspectrogram.onnx").read_bytes() == b"body"
-    assert (repo / "models" / "wake_v2" / "embedding_model.onnx").read_bytes() == b"body"
-    assert (repo / "models" / "wake_v2" / "head.onnx").read_bytes() == b"head"
-    assert (repo / "models" / "wake_v2" / "wake.json").is_file()
+    assert sorted(downloads.values()) == [
+        f"{release}/embedding_model.onnx",
+        f"{release}/melspectrogram.onnx",
+    ]
+    assert all(
+        (repo / written).parent == wake_folder for written in downloads
+    ), "the temporary must live beside the destination"
+    assert not list(wake_folder.glob("tmp.*")), "a finished fetch leaves no temporary"
+    assert (wake_folder / "melspectrogram.onnx").read_bytes() == b"body"
+    assert (wake_folder / "embedding_model.onnx").read_bytes() == b"body"
+    assert (wake_folder / "head.onnx").read_bytes() == b"head"
+    assert (wake_folder / "wake.json").is_file()
     measure = _measure_call(calls, "turns")
     assert measure[measure.index("--wake") + 1] == "real"
     assert measure[measure.index("--wake-dir") + 1] == "models/wake_v2"

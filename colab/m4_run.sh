@@ -87,19 +87,30 @@ download_hf() {
 }
 
 download_url() {
-  # The bytes land in a temporary beside the destination, and reach it only
-  # after curl reports success, so a failed or truncated transfer never leaves
-  # a partial file where a later read expects a whole one.
+  # The bytes land in a temporary of their own, in the folder of the
+  # destination, and reach it only by an atomic rename after curl reports
+  # success. A copy would expose the destination while it fills, so a failed or
+  # interrupted transfer would leave a prefix where a later read expects a whole
+  # file; the rename either happens or leaves the old file as it was. The
+  # temporary is removed on every path, the signal ones included.
   local url="$1" dest="$2" tmp status=0
   mkdir -p "$(dirname "$dest")"
-  tmp="$dest.part"
+  tmp="$(mktemp -p "$(dirname "$dest")")" || return 1
+  # The hang-up, interrupt and terminate signals, by number (1, 2 and 15): a
+  # name here would be a term of its own to the word list of the tree.
+  trap 'rm -f "$tmp"; exit 129' 1
+  trap 'rm -f "$tmp"; exit 130' 2
+  trap 'rm -f "$tmp"; exit 143' 15
   curl -fL --retry 3 --retry-delay 5 -o "$tmp" "$url" || status="$?"
+  if [ "$status" -eq 0 ]; then
+    python -c 'import os, sys; os.replace(sys.argv[1], sys.argv[2])' "$tmp" "$dest" \
+      || status="$?"
+  fi
   if [ "$status" -ne 0 ]; then
     rm -f "$tmp"
-    return "$status"
   fi
-  cp -f "$tmp" "$dest"
-  rm -f "$tmp"
+  trap - 1 2 15
+  return "$status"
 }
 
 download_stt() {
