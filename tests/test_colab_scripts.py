@@ -1702,8 +1702,16 @@ def _wait_dead(pid, timeout=10.0):
 
 
 @contextlib.contextmanager
-def _running_m4(repo, bin_dir, argv, stub, text=INTERRUPT_STUB):
-    """Start the script with an interrupting stub, and yield its ``Popen``."""
+def _running_m4(
+    repo, bin_dir, argv, stub, text=INTERRUPT_STUB, env_extra=None, output_files=False
+):
+    """Start the script with an interrupting stub, and yield its ``Popen``.
+
+    With ``output_files`` the streams go to files under the clone instead of
+    pipes: a child that outlives the script would keep a pipe open and turn a
+    wrong exit into a timeout, and the test would then fail on the clock instead
+    of on the condition it checks.
+    """
     stub.write_text(text, encoding="utf-8")
     stub.chmod(0o755)
     ready = repo / "out" / "server-url"
@@ -1715,24 +1723,37 @@ def _running_m4(repo, bin_dir, argv, stub, text=INTERRUPT_STUB):
     env["STUB_LOG"] = str(repo / "stub.log")
     env["REAL_PYTHON"] = sys.executable
     env.pop("THREADS", None)
-    process = subprocess.Popen(
-        [BASH, str(repo / "colab" / "m4_run.sh"), *argv],
-        cwd=str(repo),
-        env=env,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        text=True,
-        start_new_session=True,
-    )
-    try:
-        yield process
-    finally:
-        if process.poll() is None:
-            try:
-                os.killpg(process.pid, signal.SIGKILL)
-            except OSError:
-                process.kill()
-        process.wait(timeout=10)
+    if env_extra:
+        env.update(env_extra)
+    with contextlib.ExitStack() as stack:
+        if output_files:
+            streams = {
+                "stdout": stack.enter_context(
+                    open(repo / "run.out", "w", encoding="utf-8")
+                ),
+                "stderr": stack.enter_context(
+                    open(repo / "run.err", "w", encoding="utf-8")
+                ),
+            }
+        else:
+            streams = {"stdout": subprocess.PIPE, "stderr": subprocess.PIPE}
+        process = subprocess.Popen(
+            [BASH, str(repo / "colab" / "m4_run.sh"), *argv],
+            cwd=str(repo),
+            env=env,
+            text=True,
+            start_new_session=True,
+            **streams,
+        )
+        try:
+            yield process
+        finally:
+            if process.poll() is None:
+                try:
+                    os.killpg(process.pid, signal.SIGKILL)
+                except OSError:
+                    process.kill()
+            process.wait(timeout=10)
 
 
 @pytest.mark.skipif(BASH is None, reason="bash is not installed")
@@ -1912,3 +1933,248 @@ def test_m4_run_reaps_the_fake_server_it_started(m4_clone, python_exit):
         time.sleep(0.1)
     assert not _alive(pid), "the fake text server outlived the script"
     assert result.returncode == python_exit
+
+
+def _script_function(path, name):
+    """Return the source of the shell function ``name`` as the script writes it."""
+    lines = _text(path).splitlines()
+    start = next(
+        index
+        for index, line in enumerate(lines)
+        if line.startswith(f"{name}() {{")
+    )
+    body = []
+    for line in lines[start:]:
+        body.append(line)
+        if line == "}":
+            break
+    return "\n".join(body) + "\n"
+
+
+def _wait_path(path, timeout=20.0):
+    """Wait until ``path`` exists, and return it."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if path.exists():
+            return path
+        time.sleep(0.05)
+    raise AssertionError(f"{path} never appeared")
+
+
+_CURL_BODY_STUB = """#!/bin/sh
+prev=""
+for arg in "$@"; do
+  if [ "$prev" = "-o" ]; then
+    dest="$arg"
+  fi
+  prev="$arg"
+done
+printf 'body' > "$dest"
+exit 0
+"""
+"""A fetch that writes a whole body, so a download in the tests succeeds."""
+
+_DOWNLOAD_TRAPS_DRIVER = """#!/usr/bin/env bash
+set -euo pipefail
+{function}
+trap 'echo GOT_HUP; exit 129' 1
+trap 'echo GOT_INT; exit 130' 2
+trap 'echo GOT_TERM; exit 143' 15
+download_url "http://example.invalid/x" "$1"
+printf 'BODY=%s\\n' "$(cat "$1")"
+trap -p 1 2 15 > "$2"
+: > "$2.ready"
+read -r _ < "$3"
+"""
+"""Call ``download_url`` with a synthetic handler on each of the three signals.
+
+The handler text is fixed, so the report of ``trap -p`` names exactly what the
+caller installed: a download that resets the traps to the default leaves the
+report empty, and a later term runs no handler.
+"""
+
+
+@pytest.mark.skipif(BASH is None, reason="bash is not installed")
+def test_m4_run_download_keeps_the_callers_signal_handlers(tmp_path):
+    """A download must not touch the hang-up, interrupt and terminate traps.
+
+    The handlers are installed before a download that succeeds, and the script
+    reads ``trap -p`` after it; the three lines of the caller stay, and a term
+    that arrives later runs the handler the caller had, and not the default.
+    """
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    curl = bin_dir / "curl"
+    curl.write_text(_CURL_BODY_STUB, encoding="utf-8")
+    curl.chmod(0o755)
+    (bin_dir / "python").symlink_to(sys.executable)
+
+    dest = tmp_path / "models" / "file.bin"
+    report = tmp_path / "traps.txt"
+    gate = tmp_path / "gate"
+    os.mkfifo(gate)
+    driver = tmp_path / "driver.sh"
+    driver.write_text(
+        _DOWNLOAD_TRAPS_DRIVER.format(function=_script_function(M4_SCRIPT, "download_url")),
+        encoding="utf-8",
+    )
+    env = dict(os.environ)
+    env["PATH"] = f"{bin_dir}{os.pathsep}{env.get('PATH', '')}"
+    env["HOME"] = str(tmp_path / "home")
+    process = subprocess.Popen(
+        [BASH, str(driver), str(dest), str(report), str(gate)],
+        cwd=str(tmp_path),
+        env=env,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        start_new_session=True,
+    )
+    try:
+        _wait_path(Path(f"{report}.ready"))
+        traps = report.read_text(encoding="utf-8")
+        process.send_signal(signal.SIGTERM)
+        stdout, stderr = process.communicate(timeout=30)
+        assert process.returncode == 143, stderr
+    finally:
+        if process.poll() is None:
+            process.kill()
+            process.wait(timeout=10)
+
+    assert dest.read_bytes() == b"body"
+    assert f"trap -- 'echo GOT_HUP; exit 129' {signal.SIGHUP.name}" in traps
+    assert "trap -- 'echo GOT_INT; exit 130' SIGINT" in traps
+    assert "trap -- 'echo GOT_TERM; exit 143' SIGTERM" in traps
+    assert "GOT_TERM" in stdout
+
+
+_MKTEMP_GATE_STUB = """#!/bin/sh
+dir="."
+prev=""
+for arg in "$@"; do
+  if [ "$prev" = "-p" ]; then
+    dir="$arg"
+  fi
+  prev="$arg"
+done
+name="$(command -p mktemp -p "$dir")" || exit 1
+printf '%s\\n' "$name"
+: > "$MKTEMP_READY"
+read -r _ < "$MKTEMP_GATE"
+"""
+"""An allocation that creates the file, reports its name, and then parks.
+
+The name is on stdout, but the shell cannot assign it until this process ends,
+so a term here is the window between the file existing and the name being
+registered.
+"""
+
+
+@pytest.mark.skipif(BASH is None, reason="bash is not installed")
+def test_m4_run_signal_before_the_temporary_is_registered_leaves_nothing(m4_clone):
+    """A term sent to the group with the temporary just created removes it.
+
+    The cleanup is installed before the allocation, and bash defers the handler
+    until the ``mktemp`` assignment completes, so the handler knows the name of
+    the file the group signal found. The old destination stays whole.
+    """
+    repo, bin_dir = m4_clone
+    gate = repo / "mktemp.gate"
+    os.mkfifo(gate)
+    ready = repo / "mktemp.ready"
+    stub = bin_dir / "mktemp"
+    stub.write_text(_MKTEMP_GATE_STUB, encoding="utf-8")
+    stub.chmod(0o755)
+
+    dest = repo / "models" / "stt" / M4_STT / "encoder.int8.onnx"
+    dest.parent.mkdir(parents=True)
+    old = b"the file of a previous run"
+    dest.write_bytes(old)
+
+    argv = ["setup", "--stt", M4_STT, "--tts", M4_TTS]
+    with _running_m4(
+        repo,
+        bin_dir,
+        argv,
+        bin_dir / "python",
+        env_extra={"MKTEMP_GATE": str(gate), "MKTEMP_READY": str(ready)},
+    ) as process:
+        _wait_path(ready)
+        os.killpg(process.pid, signal.SIGTERM)
+        _stdout, stderr = process.communicate(timeout=30)
+        assert process.returncode == 143, stderr
+
+    assert _temporaries(repo) == [], "the interrupted allocation left a temporary"
+    assert dest.read_bytes() == old, "the signal must not touch the old destination"
+
+
+_PROMOTE_GATE_STUB = """#!/bin/sh
+name=${0##*/}
+{
+  printf '%s' "$name"
+  for arg in "$@"; do
+    printf '\\t%s' "$arg"
+  done
+  printf '\\n'
+} >> "$STUB_LOG"
+if [ "$name" = python ]; then
+  case " $* " in
+    *" os.replace("*)
+      printf '%s\\n' "$$" > "$STUB_LOG.replace.pid"
+      read -r _ < "$STUB_GATE"
+      exec "${REAL_PYTHON:-python3}" "$@"
+      ;;
+  esac
+  exit "${PYTHON_EXIT:-0}"
+fi
+exit 0
+"""
+"""The stub ``python`` that parks immediately before it renames the temporary.
+
+The ``read`` holds the process in the window the reviewer found: the promotion
+has started, and only a signal that reaches the shell can stop it before the
+rename. ``exec`` keeps the pid, so parking and renaming are one process.
+"""
+
+
+@pytest.mark.skipif(BASH is None, reason="bash is not installed")
+def test_m4_run_signal_only_to_the_shell_before_the_rename_keeps_the_old_file(m4_clone):
+    """A term sent only to the shell stops the promotion before the rename.
+
+    Each child runs in the background, so ``wait`` returns at once for the
+    trapped signal; the handler then kills the active child, waits for it to
+    end and only then removes the temporary. The old destination stays whole
+    and the script reports the cancellation with 128 + 15. The parked promotion
+    must be gone before the shell exits: the wait in the handler is what makes
+    the rename unable to land, and a script that returned without it would
+    leave the child alive here.
+    """
+    repo, bin_dir = m4_clone
+    gate = repo / "promote.gate"
+    os.mkfifo(gate)
+
+    dest = repo / "models" / "stt" / M4_STT / "encoder.int8.onnx"
+    dest.parent.mkdir(parents=True)
+    old = b"the file of a previous run"
+    dest.write_bytes(old)
+
+    argv = ["setup", "--stt", M4_STT, "--tts", M4_TTS]
+    with _running_m4(
+        repo,
+        bin_dir,
+        argv,
+        bin_dir / "python",
+        text=_PROMOTE_GATE_STUB,
+        env_extra={"STUB_GATE": str(gate)},
+        output_files=True,
+    ) as process:
+        promotion = _wait_for(repo / "stub.log.replace.pid")
+        process.send_signal(signal.SIGTERM)
+        process.wait(timeout=30)
+        stderr = (repo / "run.err").read_text(encoding="utf-8")
+        assert process.returncode == 143, stderr
+        assert not _alive(promotion), "the promotion outlived the interrupted shell"
+
+    assert _temporaries(repo) == [], "the interrupted promotion left a temporary"
+    assert dest.read_bytes() == old, "the interrupted promotion must not replace the old file"

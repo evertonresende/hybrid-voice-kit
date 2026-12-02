@@ -91,25 +91,52 @@ download_url() {
   # destination, and reach it only by an atomic rename after curl reports
   # success. A copy would expose the destination while it fills, so a failed or
   # interrupted transfer would leave a prefix where a later read expects a whole
-  # file; the rename either happens or leaves the old file as it was. The
-  # temporary is removed on every path, the signal ones included.
-  local url="$1" dest="$2" tmp status=0
-  mkdir -p "$(dirname "$dest")"
-  tmp="$(mktemp -p "$(dirname "$dest")")" || return 1
+  # file; the rename either happens or leaves the old file as it was.
+  #
+  # The cleanup is installed before the temporary exists, so a signal that
+  # arrives with the file just created still removes it: bash defers the trap
+  # until the `mktemp` assignment completes, so the name is known when it fires.
+  # Each child runs in the background and `wait` returns at once when a trapped
+  # signal arrives; the handler kills the active child, waits for it to end and
+  # only then removes the temporary, so a pending promotion never reaches the
+  # old destination. The `jobs -p` loop also covers the one instruction between
+  # a background launch and its `$!`, where `child` is still empty. The trap the
+  # caller had is saved and restored on every normal return, so a download
+  # leaves the shell as it found it.
+  local url="$1" dest="$2" dir tmp="" child="" status=0 saved action
+  dir="$(dirname "$dest")"
+  mkdir -p "$dir" || return 1
+  saved="$(trap -p 1 2 15)"
   # The hang-up, interrupt and terminate signals, by number (1, 2 and 15): a
   # name here would be a term of its own to the word list of the tree.
-  trap 'rm -f "$tmp"; exit 129' 1
-  trap 'rm -f "$tmp"; exit 130' 2
-  trap 'rm -f "$tmp"; exit 143' 15
-  curl -fL --retry 3 --retry-delay 5 -o "$tmp" "$url" || status="$?"
-  if [ "$status" -eq 0 ]; then
-    python -c 'import os, sys; os.replace(sys.argv[1], sys.argv[2])' "$tmp" "$dest" \
-      || status="$?"
+  action='trap "" 1 2 15; if [ -n "$child" ]; then kill -15 "$child" 2>/dev/null || true; fi; for p in $(jobs -p); do kill -15 "$p" 2>/dev/null || true; done; wait 2>/dev/null || true; if [ -n "$tmp" ]; then rm -f "$tmp"; fi; exit'
+  trap "$action 129" 1
+  trap "$action 130" 2
+  trap "$action 143" 15
+  if ! tmp="$(mktemp -p "$dir")"; then
+    trap - 1 2 15
+    eval "$saved"
+    return 1
   fi
-  if [ "$status" -ne 0 ]; then
+  curl -fL --retry 3 --retry-delay 5 -o "$tmp" "$url" &
+  child="$!"
+  wait "$child" || status="$?"
+  child=""
+  if [ "$status" -eq 0 ]; then
+    python -c 'import os, sys; os.replace(sys.argv[1], sys.argv[2])' "$tmp" "$dest" &
+    child="$!"
+    status=0
+    wait "$child" || status="$?"
+    child=""
+    if [ "$status" -eq 0 ]; then
+      tmp=""
+    fi
+  fi
+  if [ -n "$tmp" ]; then
     rm -f "$tmp"
   fi
   trap - 1 2 15
+  eval "$saved"
   return "$status"
 }
 
