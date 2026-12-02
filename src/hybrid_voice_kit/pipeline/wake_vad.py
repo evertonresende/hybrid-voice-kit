@@ -266,7 +266,16 @@ def read_wake_manifest(folder):
         raise FileNotFoundError(
             f"{WAKE_DIR_FLAG}: {folder} has no {WAKE_MANIFEST_FILE}"
         )
-    document = json.loads(manifest_path.read_text(encoding="utf-8"))
+    try:
+        raw = manifest_path.read_bytes()
+    except OSError as error:
+        raise ValueError(f"{manifest_path}: cannot read the manifest: {error}") from error
+    try:
+        document = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError) as error:
+        raise ValueError(
+            f"{manifest_path}: the manifest is not valid UTF-8 JSON: {error}"
+        ) from error
     if not isinstance(document, dict):
         raise ValueError(  # noqa: TRY004 - a bad file, not a bad call: main() maps it to exit 2
             f"{manifest_path}: expected a JSON object"

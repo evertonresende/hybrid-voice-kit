@@ -545,6 +545,40 @@ def test_a_wrong_digest_names_its_file(tmp_path, digest):
 
 
 @pytest.mark.parametrize(
+    "raw",
+    [
+        b"",
+        b"[1, 2]",
+        b'{"format": ',
+        b'{"format": "\xc3("}',
+    ],
+    ids=["empty", "array", "malformed", "not-utf8"],
+)
+def test_a_manifest_that_does_not_load_names_the_file(tmp_path, raw):
+    (tmp_path / wake_vad.WAKE_MANIFEST_FILE).write_bytes(raw)
+
+    with pytest.raises(ValueError) as error:
+        wake_vad.read_wake_manifest(tmp_path)
+
+    assert str(tmp_path / wake_vad.WAKE_MANIFEST_FILE) in str(error.value)
+
+
+def test_a_manifest_that_cannot_be_read_names_the_file(tmp_path, monkeypatch):
+    _write_wake(tmp_path, _wake_document(tmp_path))
+    manifest_path = tmp_path / wake_vad.WAKE_MANIFEST_FILE
+
+    def refuse(self, *args, **kwargs):
+        raise OSError("permission denied")
+
+    monkeypatch.setattr(type(manifest_path), "read_bytes", refuse)
+
+    with pytest.raises(ValueError) as error:
+        wake_vad.read_wake_manifest(tmp_path)
+
+    assert str(manifest_path) in str(error.value)
+
+
+@pytest.mark.parametrize(
     "key",
     [
         "format",
