@@ -1221,6 +1221,59 @@ def test_m4_run_setup_stops_when_a_download_fails(m4_clone):
     assert result.returncode == 6
 
 
+@pytest.mark.skipif(BASH is None, reason="bash is not installed")
+@pytest.mark.parametrize(
+    "order", [("nope", "stub"), ("stub", "nope")], ids=["invalid-first", "invalid-last"]
+)
+def test_m4_run_checks_every_wake_occurrence(m4_clone, order):
+    """Every ``--wake`` is checked, not only the last one the loop assigns."""
+    repo, bin_dir = m4_clone
+    argv = ["setup", "--stt", M4_STT, "--tts", M4_TTS]
+    for value in order:
+        argv += ["--wake", value]
+    result, calls = _run_m4(repo, bin_dir, argv)
+    assert result.returncode == 2
+    assert "must be real or stub" in result.stderr
+    invalid = next(value for value in order if value == "nope")
+    assert invalid not in result.stderr
+    assert calls == []
+
+
+@pytest.mark.skipif(BASH is None, reason="bash is not installed")
+@pytest.mark.parametrize("value", ["nope", "REAL", "real,stub", "$(id)"])
+def test_m4_run_reports_a_bad_wake_value_without_echoing_it(m4_clone, value):
+    """The fixed message names the allowed values and never repeats the argument."""
+    repo, bin_dir = m4_clone
+    result, calls = _run_m4(
+        repo, bin_dir, ["setup", "--stt", M4_STT, "--tts", M4_TTS, "--wake", value]
+    )
+    assert result.returncode == 2
+    assert "must be real or stub" in result.stderr
+    assert value not in result.stderr
+    assert calls == []
+
+
+@pytest.mark.skipif(BASH is None, reason="bash is not installed")
+def test_the_stub_turns_falls_back_to_python_exit(tmp_path):
+    """A lone ``PYTHON_EXIT`` still reaches ``turns``: ``TURNS_EXIT`` only overrides it."""
+    stub = tmp_path / "python"
+    stub.write_text(_STUB, encoding="utf-8")
+    stub.chmod(0o755)
+    log = tmp_path / "stub.log"
+    env = dict(os.environ)
+    env["STUB_LOG"] = str(log)
+    env.pop("TURNS_EXIT", None)
+    env["PYTHON_EXIT"] = "9"
+    turns = [str(stub), "-m", "hybrid_voice_kit.pipeline.measure", "turns"]
+
+    fallback = subprocess.run([BASH, *turns], env=env, capture_output=True, check=False)
+    env["TURNS_EXIT"] = "3"
+    override = subprocess.run([BASH, *turns], env=env, capture_output=True, check=False)
+
+    assert fallback.returncode == 9
+    assert override.returncode == 3
+
+
 def _write_wake_artifacts(repo):
     """Write the head folder that ``setup --wake real`` copies beside the features."""
     folder = repo / "artifacts" / "wake_v2"
