@@ -234,6 +234,34 @@ def test_the_wake_stage_scores_but_does_not_count_the_warmup(warmup, patience):
     assert signal.offset == (warmup + patience) * wake_vad.BLOCK_SAMPLES
 
 
+def test_the_wake_stage_records_every_block_up_to_the_firing_one():
+    """Every block until the hit, the warm-up blocks included, reached the scorer."""
+    seen = []
+
+    def score(block):
+        seen.append(block.copy())
+        return 1.0
+
+    warmup, patience = 3, 2
+    signal = wake_vad.WakeSignal()
+    wake = wake_vad.wake_stage(
+        score,
+        threshold=0.5,
+        patience=patience,
+        warmup_blocks=warmup,
+        signal=signal,
+    )
+    audio = _ramp(wake_vad.BLOCK_SAMPLES * (warmup + patience) + 17)
+
+    assert wake(audio) is True
+
+    fired = warmup + patience - 1
+    assert len(seen) == fired + 1
+    for index, block in enumerate(seen):
+        start = index * wake_vad.BLOCK_SAMPLES
+        assert np.array_equal(block, audio[start:start + wake_vad.BLOCK_SAMPLES])
+
+
 def test_the_wake_offset_is_capped_at_the_audio_length():
     warmup, patience = 2, 2
     signal = wake_vad.WakeSignal()
