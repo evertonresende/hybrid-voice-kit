@@ -430,6 +430,15 @@ def test_a_file_name_that_escapes_the_folder_names_its_key(tmp_path, key, value)
         wake_vad.read_wake_manifest(tmp_path)
 
 
+def test_a_backslash_in_a_file_name_names_its_key(tmp_path):
+    document = _wake_document(tmp_path)
+    document["head"] = "sub" + chr(92) + "head.onnx"
+    _write_wake(tmp_path, document)
+
+    with pytest.raises(ValueError, match="head"):
+        wake_vad.read_wake_manifest(tmp_path)
+
+
 def test_a_double_dot_inside_a_name_is_refused_even_with_its_digest(tmp_path):
     document = _wake_document(tmp_path)
     stray = tmp_path / "head..onnx"
