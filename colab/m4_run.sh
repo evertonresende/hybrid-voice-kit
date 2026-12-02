@@ -83,9 +83,7 @@ cpu_model() {
 
 download_hf() {
   local repo="$1" revision="$2" path="$3" dest="$4"
-  mkdir -p "$(dirname "$dest")"
-  curl -fL --retry 3 --retry-delay 5 -o "$dest" \
-    "https://huggingface.co/$repo/resolve/$revision/$path"
+  download_url "https://huggingface.co/$repo/resolve/$revision/$path" "$dest"
 }
 
 download_url() {

@@ -1239,6 +1239,18 @@ def test_m4_run_setup_leaves_no_partial_wake_feature_behind(m4_clone):
 
 
 @pytest.mark.skipif(BASH is None, reason="bash is not installed")
+def test_m4_run_setup_leaves_no_partial_stt_file_behind(m4_clone):
+    """``download_hf`` shares the temporary rule, so a failed STT fetch leaves nothing either."""
+    repo, bin_dir = m4_clone
+    result, _calls = _run_m4(
+        repo, bin_dir, ["setup", "--stt", M4_STT, "--tts", M4_TTS], curl_exit=18
+    )
+    assert result.returncode == 18
+    assert list((repo / "models").rglob("*.part")) == []
+    assert list((repo / "models").rglob("*.onnx")) == []
+
+
+@pytest.mark.skipif(BASH is None, reason="bash is not installed")
 @pytest.mark.parametrize(
     "order", [("nope", "stub"), ("stub", "nope")], ids=["invalid-first", "invalid-last"]
 )
