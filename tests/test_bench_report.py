@@ -720,6 +720,14 @@ def test_the_empty_training_voice_constant_leaves_the_real_note_without_the_sent
     assert VOICE_SENTENCE not in report.m4_note(_m4_real_document())
 
 
+def test_the_m4_note_keeps_the_whole_threshold_it_stored():
+    """A threshold with more than six decimals must not be rounded in the note."""
+    document = _m4_real_document()
+    document["wake_model"]["threshold"] = 0.1234567
+
+    assert "threshold 0.1234567," in report.m4_note(document)
+
+
 def test_m4_is_loaded_from_the_committed_result_or_none(tmp_path):
     assert report.load_m4(tmp_path) is None
 

@@ -289,7 +289,7 @@ def m4_note(m4):
     head = str(model["sha256"]["head"])[:12]
     note = stamp + (
         f"The wake word is real (`{m4['wake']}`, D-W1): its head is `{head}`, at "
-        f"threshold {_num(model['threshold'])}, patience {model['patience']} and "
+        f"threshold {_exact_num(model['threshold'])}, patience {model['patience']} and "
         f"warm-up {model['warmup_blocks']} blocks. The run is latency and integration "
         f"evidence, not accuracy. {tail}"
     )
@@ -679,6 +679,19 @@ def _measured(value, *, missing=NO_RUN):
 def _num(value):
     """Format a measured number with at most six decimals and no trailing zeros."""
     return f"{value:.6f}".rstrip("0").rstrip(".")
+
+
+def _exact_num(value):
+    """Format a number as the shortest decimal that reads back as the same value.
+
+    The threshold of a real run is an operating point, not a table cell: the
+    page must keep the value the manifest stored, so a threshold of
+    ``0.1234567`` is written with its seven decimals and not rounded to six.
+    """
+    text = repr(value)
+    if "." in text and "e" not in text and "E" not in text:
+        text = text.rstrip("0").rstrip(".")
+    return text
 
 
 if __name__ == "__main__":
