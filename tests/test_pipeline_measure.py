@@ -435,6 +435,7 @@ def test_a_real_run_writes_the_wake_model_and_the_turn_voice(tmp_path):
         "patience": 2,
         "warmup_blocks": 3,
     }
+    assert "openwakeword" in document["run"]["packages"]
 
 
 def test_a_real_run_without_a_folder_names_the_flag(tmp_path):
@@ -762,6 +763,15 @@ def test_run_packages_names_the_backends_and_the_decision_stack():
     assert "kokoro-onnx" in packages
     assert "silero-vad" in packages
     assert len(packages) == len(set(packages))
+
+
+def test_run_packages_adds_openwakeword_only_for_a_real_wake():
+    stub = measure.run_packages("parakeet-v3-int8", "kokoro-pt-pf_dora")
+    real = measure.run_packages("parakeet-v3-int8", "kokoro-pt-pf_dora", wake="real")
+
+    assert "openwakeword" not in stub
+    assert "openwakeword" in real
+    assert len(real) == len(set(real))
 
 
 SECRET_URL = "https://texto.private.invalid/v1/marcador-sintetico-de-segredo"

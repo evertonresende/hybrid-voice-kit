@@ -493,11 +493,17 @@ def read_turns(path):
     return json.loads(Path(path).read_text(encoding="utf-8"))
 
 
-def run_packages(stt_id, tts_id):
-    """Return the package names the run's record stamps, in a stable order."""
+def run_packages(stt_id, tts_id, *, wake=WAKE_STUB):
+    """Return the package names the run's record stamps, in a stable order.
+
+    A real wake word (D-W1) adds ``openwakeword``, the runtime of the head;
+    the stub adds nothing.
+    """
     names = list(bench_stt.BACKEND_PACKAGES.get(stt_id, ()))
     names += list(bench_tts.BACKEND_PACKAGES.get(tts_id, ()))
     names += list(PIPELINE_PACKAGES)
+    if wake == WAKE_REAL:
+        names.append("openwakeword")
     return tuple(dict.fromkeys(names))
 
 
@@ -612,7 +618,7 @@ def run(turns, reps, cli_args, result_path, *, wake=WAKE_STUB, wake_dir=None, ru
         "reps": reps,
         "stages": _stage_summary(collected),
         "turns": records,
-        "run": _run_record(run_packages(*_ids_from(cli_args))),
+        "run": _run_record(run_packages(*_ids_from(cli_args), wake=wake)),
     }
     if manifest is not None:
         document["wake_model"] = _wake_model(manifest)
