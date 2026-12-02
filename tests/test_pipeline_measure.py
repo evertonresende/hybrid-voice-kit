@@ -417,12 +417,13 @@ def test_run_gives_each_child_the_real_wake_flags(tmp_path):
 
 def test_a_real_run_writes_the_wake_model_and_the_turn_voice(tmp_path):
     folder, digests = _wake_folder(tmp_path / "wake")
+    result = tmp_path / "m4-run.json"
 
     document = measure.run(
         [_real_turn()],
         1,
-        ["--stt", "x"],
-        tmp_path / "m4-run.json",
+        ["--stt", "x", "--tts", "voice-reply"],
+        result,
         wake="real",
         wake_dir=folder,
         runner=_logs([(0, _local_log())]),
@@ -439,6 +440,7 @@ def test_a_real_run_writes_the_wake_model_and_the_turn_voice(tmp_path):
     }
     assert document["wake"] == "real"
     assert document["turn_voice"] == "kokoro-pt-pf_dora"
+    assert document["turn_voice"] != "voice-reply"
     assert document["wake_model"] == {
         "sha256": digests,
         "threshold": 0.62,
@@ -446,6 +448,8 @@ def test_a_real_run_writes_the_wake_model_and_the_turn_voice(tmp_path):
         "warmup_blocks": 3,
     }
     assert "openwakeword" in document["run"]["packages"]
+    written = json.loads(result.read_text(encoding="utf-8"))
+    assert written["turn_voice"] == "kokoro-pt-pf_dora"
 
 
 def test_a_real_run_without_a_folder_names_the_flag(tmp_path):
