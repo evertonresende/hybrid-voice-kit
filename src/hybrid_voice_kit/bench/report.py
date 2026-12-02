@@ -64,6 +64,20 @@ M4_FILE = "m4-run.json"
 
 M4_REQUIRED = ("wake", "reps", "stages", "turns", "run")
 
+WAKE_STUB = "stub"
+WAKE_REAL = "real"
+"""The wake word of an M4 document: the stub of T20, or the real head of D-W1."""
+
+TRAINING_VOICE_PAIRS = ()
+"""Each ``(head_digest, voice_id)`` pair that a T32a Status confirmed.
+
+The wake manifest is generic and does not say which voices trained a head, so a
+document cannot confirm the pair by itself (D-W5). T30 leaves this empty; T32c
+fills it with the digest of ``artifacts/wake_v2/head.onnx`` and the voice that
+the T32a Status confirmed, and only then does the note of :func:`m4_note` state
+that the turn voice is a training voice of the head.
+"""
+
 STAGE_ORDER = ("wake", "vad", "stt", "decide", "server", "tts")
 """The stage names the loop logs, in the order they run."""
 
@@ -122,12 +136,16 @@ def load_m4(results_dir=DEFAULT_RESULTS_DIR):
 
     The pipeline section is ``not run`` until T23b writes and T23c commits
     ``m4-run.json``; a present file is checked for the keys the tables read, so
-    a truncated one fails here and not inside a table.
+    a truncated one fails here and not inside a table. A real run also needs its
+    ``wake_model``: without it the note cannot name the head that ran.
     """
     path = Path(results_dir) / M4_FILE
     if not path.is_file():
         return None
-    return _load(path, M4_REQUIRED)
+    document = _load(path, M4_REQUIRED)
+    if document["wake"] == WAKE_REAL and "wake_model" not in document:
+        raise ValueError(f"{path}: a real run has no 'wake_model'")
+    return document
 
 
 def render(stt, tts, m4=None):
@@ -238,7 +256,14 @@ def m4_turns_table(m4):
 
 
 def m4_note(m4):
-    """Return the bullet that names the stub wake word and the machine of the run."""
+    """Return the bullet that names the wake word, its operating point and the machine.
+
+    A stub run gives the text of T23c. A real run (D-W1) names the first 12 hex
+    digits of the head's digest, the threshold, the patience and the warm-up the
+    manifest gave, and says the run is latency and integration evidence, not
+    accuracy. It adds the sentence about the turn voice only for a pair that
+    :data:`TRAINING_VOICE_PAIRS` holds (D-W5).
+    """
     if m4 is None:
         return (
             "- The pipeline has not been measured: M4 (`m4-run.json`) is `not run`. "
@@ -246,13 +271,45 @@ def m4_note(m4):
         )
     run = m4["run"]
     gpu = f"`{run['gpu']}`" if run["gpu"] else NO_RUN
-    return (
+    stamp = (
         f"- The M4 numbers come from the run of `m4-run.json`, stamped "
         f"`{run['git_sha']}` at `{run['utc']}`, on `{run['cpu']}` with {gpu}. "
-        f"The wake word is the stub (`{m4['wake']}`, D2 option 2); the real wake "
-        "word stage is `not run`. Each stage is the CLI's own `stage=<name> ms=<float>` "
+    )
+    tail = (
+        "Each stage is the CLI's own `stage=<name> ms=<float>` "
         "line, pooled over every repetition of every turn; the route is the CLI's "
         "`route=` line, reported as it came out."
+    )
+    if m4["wake"] != WAKE_REAL:
+        return stamp + (
+            f"The wake word is the stub (`{m4['wake']}`, D2 option 2); the real wake "
+            f"word stage is `not run`. {tail}"
+        )
+    model = m4["wake_model"]
+    head = str(model["sha256"]["head"])[:12]
+    note = stamp + (
+        f"The wake word is real (`{m4['wake']}`, D-W1): its head is `{head}`, at "
+        f"threshold {_num(model['threshold'])}, patience {model['patience']} and "
+        f"warm-up {model['warmup_blocks']} blocks. The run is latency and integration "
+        f"evidence, not accuracy. {tail}"
+    )
+    if _is_training_voice(m4):
+        note += (
+            " For this run, the turn voice is a training voice of this head, so this "
+            "run gives no recall."
+        )
+    return note
+
+
+def _is_training_voice(m4):
+    """Return whether the document's head and turn voice are a confirmed pair (D-W5)."""
+    voice = m4.get("turn_voice")
+    if not isinstance(voice, str) or not voice:
+        return False
+    digest = str(m4["wake_model"]["sha256"]["head"]).lower()
+    return any(
+        digest == head.lower() and voice == voice_id
+        for head, voice_id in TRAINING_VOICE_PAIRS
     )
 
 

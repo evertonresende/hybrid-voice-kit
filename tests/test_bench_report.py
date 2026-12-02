@@ -650,6 +650,76 @@ def test_the_m4_note_names_the_stub_wake_word():
     assert "not run" in note
 
 
+HEAD_DIGEST = "a" * 64
+"""The synthetic head digest of the real M4 document; never a real one."""
+
+
+def _m4_real_document(turn_voice="kokoro-pt-pf_dora", head=HEAD_DIGEST):
+    """A real M4 document: the stub fixture plus its head, operating point and voice."""
+    document = _m4_document()
+    document["wake"] = "real"
+    document["wake_model"] = {
+        "sha256": {"head": head, "melspec": "b" * 64, "embedding": "c" * 64},
+        "threshold": 0.62,
+        "patience": 2,
+        "warmup_blocks": 3,
+    }
+    if turn_voice is not None:
+        document["turn_voice"] = turn_voice
+    return document
+
+
+VOICE_SENTENCE = "the turn voice is a training voice of this head"
+
+
+def test_the_m4_note_of_a_real_run_names_the_head_and_the_operating_point():
+    note = report.m4_note(_m4_real_document())
+
+    assert f"`{HEAD_DIGEST[:12]}`" in note
+    assert "0.62" in note
+    assert "patience 2" in note
+    assert "warm-up 3" in note
+    assert "latency and integration evidence, not accuracy" in note
+    assert VOICE_SENTENCE not in note
+
+
+def test_the_m4_note_names_the_training_voice_for_the_confirmed_pair(monkeypatch):
+    monkeypatch.setattr(
+        report, "TRAINING_VOICE_PAIRS", ((HEAD_DIGEST, "kokoro-pt-pf_dora"),)
+    )
+
+    assert VOICE_SENTENCE in report.m4_note(_m4_real_document())
+
+
+def test_the_m4_note_keeps_the_training_voice_sentence_off_another_pair(monkeypatch):
+    monkeypatch.setattr(
+        report, "TRAINING_VOICE_PAIRS", (("d" * 64, "kokoro-pt-pf_dora"),)
+    )
+    assert VOICE_SENTENCE not in report.m4_note(_m4_real_document())
+
+    monkeypatch.setattr(
+        report, "TRAINING_VOICE_PAIRS", ((HEAD_DIGEST, "voice-other"),)
+    )
+    assert VOICE_SENTENCE not in report.m4_note(_m4_real_document())
+
+
+def test_the_m4_note_keeps_the_training_voice_sentence_off_a_document_without_voice(
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        report, "TRAINING_VOICE_PAIRS", ((HEAD_DIGEST, "kokoro-pt-pf_dora"),)
+    )
+
+    assert VOICE_SENTENCE not in report.m4_note(
+        _m4_real_document(turn_voice=None)
+    )
+
+
+def test_the_empty_training_voice_constant_leaves_the_real_note_without_the_sentence():
+    assert report.TRAINING_VOICE_PAIRS == ()
+    assert VOICE_SENTENCE not in report.m4_note(_m4_real_document())
+
+
 def test_m4_is_loaded_from_the_committed_result_or_none(tmp_path):
     assert report.load_m4(tmp_path) is None
 
@@ -663,4 +733,13 @@ def test_a_truncated_m4_result_is_rejected(tmp_path):
     (tmp_path / report.M4_FILE).write_text(json.dumps(document), encoding="utf-8")
 
     with pytest.raises(ValueError, match="stages"):
+        report.load_m4(tmp_path)
+
+
+def test_a_real_m4_result_without_wake_model_is_rejected(tmp_path):
+    document = _m4_real_document()
+    del document["wake_model"]
+    (tmp_path / report.M4_FILE).write_text(json.dumps(document), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="wake_model"):
         report.load_m4(tmp_path)
