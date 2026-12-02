@@ -329,7 +329,7 @@ Done: T01–T07, T11–T15, T18–T22, T28 and T16a. The first T16b attempt (at 
 | 17 | editing child | T26, review, push. Pushed on 2026-12-01 at `c4f252e`; run `46756668692` on `c4f252e95606242725f0cf35f6503fd89c636918` is `success` for both `tests (3.11)` and `tests (3.13)` | the final check |
 | 18 | planner | the wake word v2 record: "Wake word v2", D-W1–D-W6 and T29–T33 in this plan, review, push. The review returned APPROVED at `43a875f`, after two rounds of correction. Pushed on 2026-12-02 at `43a875f`; run `46782269059` on `43a875fc76eaad28a6d5ecc23251d03cf2411093` is `success` for both `tests (3.11)` and `tests (3.13)` | green CI |
 | 19 | editing child | T29, review, push. It needs nothing from outside this repository. The review returned APPROVED at `ab4be5c`, after 1 round of correction. Pushed on 2026-12-02 at `ab4be5c`; run `46787892141` on `ab4be5c8ce1c4a7dea9c241fb44f3e336ad95265` is `success` for both `tests (3.11)` and `tests (3.13)` | green CI on a tip that holds T29 |
-| 20 | editing child | T30, review, push. After order 19, because it reuses `read_wake_manifest` and the loop's `--wake-dir` of T29 | green CI on a tip that holds T29 and T30 |
+| 20 | editing child | T30, review, push. After order 19, because it reuses `read_wake_manifest` and the loop's `--wake-dir` of T29. The review returned APPROVED at `20dba96`, after 2 rounds of correction. Pushed on 2026-12-02 at `20dba96`; run `46795370684` on `20dba963952a64c45ac60c87280fba64723ab84c` is `success` for both `tests (3.11)` and `tests (3.13)` | green CI on a tip that holds T29 and T30 |
 | 21 | editing child | T31, review, push. After order 20, because the script calls the `measure` flags of T30; D-W1 is decided | green CI on a tip that holds T30 and T31 |
 | 22 | editing child | T32a, review, push. It waits for the trainer repo's final head folder | green CI on a tip that holds T31 and T32a |
 | 23 | GPU executor | T32b, in a runtime session of its own, at the tip of order 22. It waits for the owner's approval of its Colab time (D-W6) | the hand-over files and the cell log |
@@ -4779,7 +4779,7 @@ F-06 adds the Portuguese words of this quote to the `pt` list of R3-2, each with
 
 ## T30. Real-wake path of `measure` and the report
 
-- **Status:** open. It starts after T29, because it reuses `read_wake_manifest` and the loop's `--wake-dir`; it needs nothing from outside this repository.
+- **Status:** done on 2026-12-02 (UTC) on the local machine (Linux x86_64, 8 CPUs, Python 3.12.3). It starts after T29, because it reuses `read_wake_manifest` and the loop's `--wake-dir`; it needs nothing from outside this repository, and no download ran anywhere. The review returned APPROVED at `20dba96`, after 2 rounds of correction, and all seven acceptance boxes pass. Before the push the series was rewritten locally, which took from the patches a voice id outside the scope of T30 and left the final tree unchanged. On 2026-12-02, `.venv/bin/python -m pytest -p no:cacheprovider`, with `HOME` set to a new folder under `<scratch>` and `PYTHONDONTWRITEBYTECODE=1`, printed `1135 passed in 31.43s`, and `.venv/bin/ruff check --no-cache .` printed `All checks passed!`. The sweep of R3-2 of T25 on the staged tree printed `out 0`, and the accent scan of F-06 printed `combining 0`. Pushed on 2026-12-02 at `20dba96`; run `46795370684` on `20dba963952a64c45ac60c87280fba64723ab84c` is `success` for both `tests (3.11)` and `tests (3.13)`.
 - **Goal:** `measure` can drive the loop with the real wake word, and its document says which head ran and at which operating point (wake word v2).
 - **Files:**
   - `src/hybrid_voice_kit/pipeline/measure.py`:
@@ -4801,13 +4801,13 @@ F-06 adds the Portuguese words of this quote to the `pt` list of R3-2, each with
   - `tests/test_bench_report.py:591` (the stub fixture), `:645` (`test_the_m4_note_names_the_stub_wake_word`) and `:657` stay; new cases cover the real note, the refusal and the three cases of the voice sentence.
   - New: `make_turns` with a real wake and a stub voice gives the lead-in, the phrase, the pause and the `voice` of each turn.
 - **Acceptance:**
-  - [ ] Each item of "Files" has a test, and each new test was red before its change.
-  - [ ] For a synthetic real document, `m4_note` names the first 12 hex digits of the head's digest, the threshold, the patience and the warm-up, and says `latency and integration evidence, not accuracy`.
-  - [ ] With `TRAINING_VOICE_PAIRS` set in the test to one pair, the note says `the turn voice is a training voice of this head` for a real document whose head digest and `turn_voice` are that pair. It does not say it for another pair (the same digest with another voice, and another digest with the same voice), nor for a real document without `turn_voice`. With the empty constant of T30, no note says it.
-  - [ ] With a wrong digest in `wake.json`, `make_turns` with a real wake raises an error that names the file, and writes no turn.
-  - [ ] Without `--wake`, `measure turns` writes the same files as today, byte for byte, and every stub-path test passes unchanged.
-  - [ ] The committed `benchmarks/results/m4-run.json` renders §6 of `docs/BENCHMARKS.md` as today (`tests/test_bench_report.py` green with no change to the page).
-  - [ ] `.venv/bin/python -m pytest -q` is green and `.venv/bin/ruff check .` is clean.
+  - [x] Each item of "Files" has a test, and each new test was red before its change.
+  - [x] For a synthetic real document, `m4_note` names the first 12 hex digits of the head's digest, the threshold, the patience and the warm-up, and says `latency and integration evidence, not accuracy`.
+  - [x] With `TRAINING_VOICE_PAIRS` set in the test to one pair, the note says `the turn voice is a training voice of this head` for a real document whose head digest and `turn_voice` are that pair. It does not say it for another pair (the same digest with another voice, and another digest with the same voice), nor for a real document without `turn_voice`. With the empty constant of T30, no note says it.
+  - [x] With a wrong digest in `wake.json`, `make_turns` with a real wake raises an error that names the file, and writes no turn.
+  - [x] Without `--wake`, `measure turns` writes the same files as today, byte for byte, and every stub-path test passes unchanged.
+  - [x] The committed `benchmarks/results/m4-run.json` renders §6 of `docs/BENCHMARKS.md` as today (`tests/test_bench_report.py` green with no change to the page).
+  - [x] `.venv/bin/python -m pytest -q` is green and `.venv/bin/ruff check .` is clean.
 - **Not in scope:** a new voice (D-W5); a change to the turn texts; a recall or false-alarm number; the script (T31).
 - **Test command:** `.venv/bin/python -m pytest -q tests/test_pipeline_measure.py tests/test_bench_report.py`
 - **Gate:** none
