@@ -653,6 +653,9 @@ def test_the_m4_note_names_the_stub_wake_word():
 HEAD_DIGEST = "a" * 64
 """The synthetic head digest of the real M4 document; never a real one."""
 
+OTHER_HEAD = HEAD_DIGEST[:12] + "d" * 52
+"""Another digest that shares the first 12 hex digits with :data:`HEAD_DIGEST`."""
+
 
 def _m4_real_document(turn_voice="kokoro-pt-pf_dora", head=HEAD_DIGEST):
     """A real M4 document: the stub fixture plus its head, operating point and voice."""
@@ -693,7 +696,7 @@ def test_the_m4_note_names_the_training_voice_for_the_confirmed_pair(monkeypatch
 
 def test_the_m4_note_keeps_the_training_voice_sentence_off_another_pair(monkeypatch):
     monkeypatch.setattr(
-        report, "TRAINING_VOICE_PAIRS", (("d" * 64, "kokoro-pt-pf_dora"),)
+        report, "TRAINING_VOICE_PAIRS", ((OTHER_HEAD, "kokoro-pt-pf_dora"),)
     )
     assert VOICE_SENTENCE not in report.m4_note(_m4_real_document())
 
