@@ -5,7 +5,7 @@
 **Voice on the phone, brain on the server.** An open source kit for apps that want to talk with people by voice without paying a realtime speech API for every second of audio. The phone listens and speaks, and the server only gets text.
 
 - **A reference loop in Python.** One command line takes a wav in and gives a wav out: wake word, voice activity, speech to text, decision model, text server, text to speech. It has an end-to-end test against a fake server, and `bash scripts/demo.sh` runs it with no model. The measured run uses a stub wake word.
-- **A decision model that keeps turns on the device.** A linear head on a frozen 0.5B backbone picks one option from a closed list. On 179 test rows it is 0.8101 accurate and routes 102 (57.0%) locally, with 0.9216 precision on those turns.
+- **A decision model that keeps turns off the server.** A linear head on a frozen 0.5B backbone picks one option from a closed list. On 179 test rows it is 0.8101 accurate and routes 102 (57.0%) locally, with 0.9216 precision on those turns.
 - **pt-BR numbers with their run.** Three speech to text models and four voices measured on FLEURS `pt_br`, on a Colab T4. The speech to text WER goes from 0.049753 to 0.066695. Each number has its script, date and machine ([Measured so far](#measured-so-far)).
 
 No phone has run it yet. The phone rows, the real wake word stage and the mobile app are `not run` ([Not run](#not-run-in-round-1)).
