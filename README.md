@@ -1,14 +1,14 @@
 # hybrid-voice-kit
 
-> **Status: round 1, in progress.** M2 was measured on Colab and is `partial`,
-> because the phones are `not run`; M3 v0 is `done`; M4 is `partial`, because
-> the Python loop ran on Colab and the mobile app is out of round 1; M5 is
-> `not started`. The states, the numbers and their sources are under
-> [Milestones](#milestones) and [Measured so far](#measured-so-far).
+[![tests](../../actions/workflows/tests.yml/badge.svg?branch=main)](../../actions/workflows/tests.yml)
 
-**Voice on the phone, brain on the server.** An open source kit for apps that want to talk with people by voice without paying a realtime speech API for every second of audio.
+**Voice on the phone, brain on the server.** An open source kit for apps that want to talk with people by voice without paying a realtime speech API for every second of audio. The phone listens and speaks, and the server only gets text.
 
-The design: the phone does the listening and the speaking, and the server only gets text. A small decision model on the phone picks what it can answer alone and what needs the big model on the server. Round 1 builds and measures that loop in Python, on a Colab machine; no phone has run it yet.
+- **A reference loop in Python.** One command line takes a wav in and gives a wav out: wake word, voice activity, speech to text, decision model, text server, text to speech. It has an end-to-end test against a fake server, and `bash scripts/demo.sh` runs it with no model. The measured run uses a stub wake word.
+- **A decision model that keeps turns on the device.** A linear head on a frozen 0.5B backbone picks one option from a closed list. On 179 test rows it is 0.8101 accurate and routes 102 (57.0%) locally, with 0.9216 precision on those turns.
+- **pt-BR numbers with their run.** Three speech to text models and four voices measured on FLEURS `pt_br`, on a Colab T4. The speech to text WER goes from 0.049753 to 0.066695. Each number has its script, date and machine ([Measured so far](#measured-so-far)).
+
+No phone has run it yet. The phone rows, the real wake word stage and the mobile app are `not run` ([Not run](#not-run-in-round-1)).
 
 ## The problem
 
@@ -64,7 +64,7 @@ licences are in [THIRD_PARTY.md](THIRD_PARTY.md).
 
 | Part | Round-1 choice | Notes |
 |---|---|---|
-| Wake word | an Apache-2.0 runtime; the M4 loop uses the stub | the pre-trained weights are non-commercial, so the real stage is `not run` (owner decision D2) |
+| Wake word | an Apache-2.0 runtime; the M4 loop uses the stub | the pre-trained weights are non-commercial, so the real stage is `not run` |
 | Voice activity | an MIT model | runs on an MIT inference runtime |
 | Speech to text | three candidates: two int8 exports, and one FP16 build that runs with int8 compute | two runtimes; the exact ids and their WER are in [BENCHMARKS.md](docs/BENCHMARKS.md) |
 | Decision model | a frozen 0.5B open backbone with a linear decision head | Apache-2.0 backbone; [DECISION_MODEL.md](docs/DECISION_MODEL.md) |
@@ -151,7 +151,7 @@ and `colab/m4_run.sh` are the scripts that install and drive them on Colab.
   procedure the owner follows; it gives `parakeet-v3-int8` and
   `whisper-small-int8` a path on one of the two mobile systems, and
   `whisper-small-ct2` and the four voices none in round 1 (§3.3 there).
-- **The real wake word stage.** The M4 loop runs the stub wake word (D2),
+- **The real wake word stage.** The M4 loop runs the stub wake word,
   because the pre-trained wake word weights are non-commercial. The real
   stage is `not run`.
 - **The mobile demo app.** `not run`; out of round 1, the Python loop is the reference.
