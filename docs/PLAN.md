@@ -4208,6 +4208,7 @@ The explanation of the fourth stays in R11-1, row 1. These four findings go into
   - [x] The CI run of the pushed tip is `success` for `tests (3.11)` and `tests (3.13)`. Pushed on 2026-12-01 at `41f50b6`; run `46725702047` on `41f50b6fb0d10c495b1794c3d82b49ed9de21fe8` is `success` for both.
 - **Test command:** run by the Reviewer.
 - **Note:** after T28, GitHub may still serve the old commits by their SHA (T28 step 9). The sweep reports what T28 recorded, and a purge stays an owner item. The owner decided `sem suporte GitHub` on 2026-11-28: no GitHub Support ticket is opened for now to purge them, so the sweep states the SHAs that still resolve and leaves the purge as an open owner item.
+- **Update (2026-12-03):** the repository is public now, and a read-only check of the commit API that day returned "No commit found" for the SHAs `55f873b` and `3846b42` and served `44071fe`. So the purge item above applies only to the private archive of the old repository, not to the public one.
 - **Gate:** none
 - **Depends on:** T24, T28, F-05
 
