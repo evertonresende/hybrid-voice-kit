@@ -76,6 +76,8 @@ licences are in [THIRD_PARTY.md](THIRD_PARTY.md).
 | Mobile runtime | the Apache-2.0 runtime that runs `parakeet-v3-int8` and `whisper-small-int8` | the phone protocol builds it; no phone run in round 1 |
 | Text server | a chat-completions text API | the repo holds the client and a loopback fake for the tests |
 
+Ids in [Measured so far](#measured-so-far), by part: speech to text is `parakeet-v3-int8`, `whisper-small-ct2` and `whisper-small-int8`; text to speech is `kokoro-pt-pf_dora`, `kokoro-pt-pm_alex`, `piper-pt-cadu` and `piper-pt-faber`; the decision model is `decision_v0`; the wake word in the M4 loop is the stub.
+
 ## Milestones
 
 | Milestone | State | Evidence |
