@@ -1,6 +1,7 @@
 """``scripts/demo.sh`` is the one command of the README quick start."""
 
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -37,8 +38,14 @@ def test_demo_script_runs_the_stub_loop_and_stops_the_fake_server(tmp_path):
         timeout=60,
     )
     assert done.returncode == 0, done.stdout + done.stderr
-    assert "route=local" in done.stdout + done.stderr
+    log = done.stdout + done.stderr
+    # Turn 1 stays local; turn 2 reaches the fake and gets an answer, so its
+    # route is "server" and not "server_error".
+    routes = re.findall(r"route=(\w+) total_ms=", log)
+    assert routes == ["local", "server"], log
+    assert log.count("stage=server ms=") == 1
     assert (out / "reply.wav").read_bytes()[:4] == b"RIFF"
+    assert (out / "reply-server.wav").read_bytes()[:4] == b"RIFF"
     # The trap stopped the fake: nothing listens on its port any more.
     url = urlparse((out / "server-url").read_text(encoding="utf-8").strip())
     with socket.socket() as probe:
