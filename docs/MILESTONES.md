@@ -11,7 +11,7 @@ record of each. The round-1 plan and the day-by-day record of the work are in
 - **What ran**, as its public README records it, read through `gh api` on 2026-11-29 at commit `51a9cc3c9371a6b4464590b4d8e436b7f12a1869`, the last commit that changed that file: one example word ran end to end on a Colab GPU runtime on 2026-11-28 (synthetic utterances of the word, the training of a small detection head, and an evaluation on synthetic voices that the training never saw), and the export for mobile runtimes was checked against the reference models on the CPU of that runtime.
 - **Not run**, by the same README: a measurement with real people. It records no run on a phone.
 - So the README calls M1 `done` as a published trainer that ran on synthetic voices, and makes no phone claim for it.
-- **Wake word v2.** On 2026-12-01 the owner approved the start of the wake word v2 (D-W6): the trainer repo trains a second head, and T29–T33 plan how this repository runs it in the M4 loop ("Wake word v2" in this log, with D-W1–D-W6). The M4 run with the real wake word is `not run` until T32b.
+- **Wake word v2.** On 2026-12-01 the owner approved the start of the wake word v2 (D-W6): the trainer repo trains a second head, and T29–T33 plan how this repository runs it in the M4 loop ("Wake word v2" in [PLAN.md](PLAN.md#wake-word-v2), with D-W1–D-W6). The M4 run with the real wake word is `not run` until T32b.
 
 ## M5 scope
 
