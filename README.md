@@ -4,6 +4,8 @@
 
 **Voice on the phone, brain on the server.** An open source kit for apps that want to talk with people by voice without paying a realtime speech API for every second of audio. The phone listens and speaks, and the server only gets text.
 
+Try it: `bash scripts/demo.sh` (about 1 s, no model; two turns, one local and one sent to a loopback fake server). It took 0.74 to 1.16 s in 5 runs on 2026-12-03, on a Linux x86_64 machine with 8 CPUs, after the [quick start](#quick-start) install.
+
 - **A reference loop in Python.** One command line takes a wav in and gives a wav out: wake word, voice activity, speech to text, decision model, text server, text to speech. It has an end-to-end test against a fake server, and `bash scripts/demo.sh` runs it with no model. The measured run uses a stub wake word.
 - **A decision model that keeps turns off the server.** A linear head on a frozen 0.5B backbone picks one option from a closed list. On 179 test rows it is 0.8101 accurate and routes 102 (57.0%) locally, with 0.9216 precision on those turns.
 - **pt-BR numbers with their run.** Three speech to text models and four voices measured on FLEURS `pt_br`, on a Colab T4. The speech to text WER goes from 0.049753 to 0.066695. Each number has its script, date and machine ([Measured so far](#measured-so-far)).
@@ -136,11 +138,12 @@ bash scripts/demo.sh
 ```
 
 [scripts/demo.sh](scripts/demo.sh) writes a 1 s synthetic tone as the input wav
-and runs the reference loop with `--backends stub`. A loopback fake answers the
-text server, and the script stops it on every exit.
+and runs the reference loop twice with `--backends stub`: a known intent
+(`route=local`, no request to the server) and an open question (`route=server`).
+A loopback fake answers the text server, and the script stops it on every exit.
 
-The run prints one `stage=<name> ms=<float>` line per stage and a final
-`route=<route> total_ms=<float>`. The real backends need the `bench`, `train` and
+Each turn prints one `stage=<name> ms=<float>` line per stage that ran and a
+final `route=<route> total_ms=<float>`. The real backends need the `bench`, `train` and
 `pipeline` extras and the pinned models; `colab/m2_bench.sh`, `colab/m3_train.sh`
 and `colab/m4_run.sh` are the scripts that install and drive them on Colab.
 
