@@ -122,46 +122,15 @@ python3 -m venv .venv
 .venv/bin/ruff check .
 ```
 
-The reference loop runs end to end with `--backends stub`: no model, no
-download and no audio of a person. The block writes a 1 s synthetic tone as the
-input wav, because the stub voice activity gate stops a silent turn, and beside
-it the `.txt` transcript that the stub speech to text reads. The loopback fake
-answers the text server. The block runs in a subshell, so its exit status is
-the CLI's, and its trap stops the fake on every exit:
+To see the whole loop run, with no model, no download and no audio of a person:
 
 ```bash
-(
-  mkdir -p out/quickstart
-  rm -f out/quickstart/server-url out/quickstart/reply.wav
-  .venv/bin/python -c '
-import math, struct, wave
-with wave.open("out/quickstart/in.wav", "wb") as w:
-    w.setnchannels(1)
-    w.setsampwidth(2)
-    w.setframerate(16000)
-    w.writeframes(b"".join(
-        struct.pack("<h", int(8000 * math.sin(2 * math.pi * 440 * n / 16000)))
-        for n in range(16000)))
-'
-  echo "coloca um timer de cinco minutos" > out/quickstart/in.txt
-  .venv/bin/python tests/fake_llm.py --seconds 120 --ready-file out/quickstart/server-url &
-  fake_pid=$!
-  trap 'kill "$fake_pid" 2>/dev/null; wait "$fake_pid" 2>/dev/null' EXIT
-  tries=0
-  while [ ! -s out/quickstart/server-url ]; do
-    tries=$((tries + 1))
-    if [ "$tries" -gt 300 ]; then
-      echo "the fake text server did not start" >&2
-      exit 1
-    fi
-    sleep 0.1
-  done
-  .venv/bin/python -m hybrid_voice_kit.pipeline \
-    --in out/quickstart/in.wav --out out/quickstart/reply.wav \
-    --server-url "$(cat out/quickstart/server-url)" --server-model modelo-de-teste \
-    --backends stub
-)
+bash scripts/demo.sh
 ```
+
+[scripts/demo.sh](scripts/demo.sh) writes a 1 s synthetic tone as the input wav
+and runs the reference loop with `--backends stub`. A loopback fake answers the
+text server, and the script stops it on every exit.
 
 The run prints one `stage=<name> ms=<float>` line per stage and a final
 `route=<route> total_ms=<float>`. The real backends need the `bench`, `train` and
