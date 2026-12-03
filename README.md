@@ -19,7 +19,7 @@ A cheaper pattern keeps the audio on the device:
 - the phone records only after the word;
 - the server gets the words, not a live audio stream.
 
-M1, a separate pt-BR wake word trainer published in its own repository, trained a wake word on synthetic voices and checked its export for mobile runtimes on a Colab CPU; it records no phone run ([M1 record](docs/PLAN.md#m1-record)). This project extends the idea to the whole conversation loop.
+M1, a separate pt-BR wake word trainer published in its own repository, trained a wake word on synthetic voices and checked its export for mobile runtimes on a Colab CPU; it records no phone run ([M1 record](docs/MILESTONES.md#m1-record)). This project extends the idea to the whole conversation loop.
 
 ## The idea
 
@@ -78,12 +78,12 @@ licences are in [THIRD_PARTY.md](THIRD_PARTY.md).
 
 | Milestone | State | Evidence |
 |---|---|---|
-| **M0** The idea and the round-1 plan | done | [docs/PLAN.md](docs/PLAN.md) |
-| **M1** Publish the pt-BR wake word trainer, in its own repository | done, outside this repository: published under Apache-2.0; it trained on synthetic voices and records no phone run | [M1 record](docs/PLAN.md#m1-record) |
+| **M0** The idea and the round-1 plan | done | [round-1 plan](docs/PLAN.md#definition-of-done), in the engineering log |
+| **M1** Publish the pt-BR wake word trainer, in its own repository | done, outside this repository: published under Apache-2.0; it trained on synthetic voices and records no phone run | [M1 record](docs/MILESTONES.md#m1-record) |
 | **M2** Speech-to-text and text-to-speech benchmark in pt-BR | partial: measured on Colab on 2026-11-29; the phones are `not run` | [BENCHMARKS.md](docs/BENCHMARKS.md), [PHONE_PROTOCOL.md](docs/PHONE_PROTOCOL.md) |
 | **M3** Decision model v0 | done: measured on Colab on 2026-11-28 | [DECISION_MODEL.md](docs/DECISION_MODEL.md), [decision_v0.json](benchmarks/results/decision_v0.json) |
 | **M4** Python reference pipeline, then a thin mobile demo app | partial: the Python loop ran on Colab on 2026-11-29 with the stub wake word; the mobile app is out of round 1 | [BENCHMARKS.md §6](docs/BENCHMARKS.md#6-pipeline-m4), [m4-run.json](benchmarks/results/m4-run.json) |
-| **M5** An event API shaped like a realtime speech API | not started, out of round 1 | [M5 scope](docs/PLAN.md#m5-scope) |
+| **M5** An event API shaped like a realtime speech API | not started, out of round 1 | [M5 scope](docs/MILESTONES.md#m5-scope) |
 
 ## Measured so far
 
