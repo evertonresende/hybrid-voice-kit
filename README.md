@@ -91,23 +91,30 @@ Every number below comes from the committed result JSON of its run, and the
 linked page is the one that explains that run. Anything not measured is written
 `not run`.
 
-| Result | Value | Run and source |
-|---|---|---|
-| Speech to text, `parakeet-v3-int8`, WER over 200 FLEURS `pt_br` utterances | 0.049753 | Colab, 2026-11-29, [BENCHMARKS.md §2](docs/BENCHMARKS.md#2-speech-to-text) |
-| Speech to text, `whisper-small-ct2`, WER over the same 200 utterances | 0.059404 | [BENCHMARKS.md §2](docs/BENCHMARKS.md#2-speech-to-text) |
-| Speech to text, `whisper-small-int8`, WER over the same 200 utterances | 0.066695 | [BENCHMARKS.md §2](docs/BENCHMARKS.md#2-speech-to-text) |
-| Text to speech, `kokoro-pt-pf_dora`, round-trip WER over 100 texts | 0.019658 | Colab, 2026-11-29, [BENCHMARKS.md §3](docs/BENCHMARKS.md#3-text-to-speech) |
-| Text to speech, `piper-pt-cadu`, time to first audio | 0.745421 s | [BENCHMARKS.md §3](docs/BENCHMARKS.md#3-text-to-speech) |
-| Decision model, accuracy over 179 test rows | 0.8101 | Colab, 2026-11-28, [DECISION_MODEL.md §5](docs/DECISION_MODEL.md#5-results) |
-| Decision model, test rows routed locally by the decision rule | 57.0% (102 of 179) | Colab, 2026-11-28, [DECISION_MODEL.md §5](docs/DECISION_MODEL.md#5-results) |
-| Decision model, precision of the kept turns | 0.9216 | [DECISION_MODEL.md §5](docs/DECISION_MODEL.md#5-results) |
-| M4 loop, `stt` p50 / p95 | 485.678 / 961.707 ms | Colab, 2026-11-29, [BENCHMARKS.md §6](docs/BENCHMARKS.md#6-pipeline-m4) |
-| M4 loop, `tts` p50 / p95 | 1619.183 / 2409.827 ms | [BENCHMARKS.md §6](docs/BENCHMARKS.md#6-pipeline-m4) |
+| Result | Value | Run: script, date, machine | Record |
+|---|---|---|---|
+| Speech to text, `parakeet-v3-int8`, WER over 200 FLEURS `pt_br` utterances | 0.049753 | `colab/m2_bench.sh stt`, 2026-11-29, Colab T4, model on CPU `--threads 2` | [stt-parakeet-v3-int8.json](benchmarks/results/stt-parakeet-v3-int8.json), [BENCHMARKS.md §2](docs/BENCHMARKS.md#2-speech-to-text) |
+| Speech to text, `whisper-small-ct2`, WER over the same 200 utterances | 0.059404 | `colab/m2_bench.sh stt`, 2026-11-29, Colab T4, model on CPU `--threads 2` | [stt-whisper-small-ct2.json](benchmarks/results/stt-whisper-small-ct2.json), [BENCHMARKS.md §2](docs/BENCHMARKS.md#2-speech-to-text) |
+| Speech to text, `whisper-small-int8`, WER over the same 200 utterances | 0.066695 | `colab/m2_bench.sh stt`, 2026-11-29, Colab T4, model on CPU `--threads 2` | [stt-whisper-small-int8.json](benchmarks/results/stt-whisper-small-int8.json), [BENCHMARKS.md §2](docs/BENCHMARKS.md#2-speech-to-text) |
+| Text to speech, `kokoro-pt-pf_dora`, round-trip WER over 100 texts | 0.019658 | `colab/m2_bench.sh tts`, 2026-11-29, Colab T4, voice on CPU `--threads 2`; the round trip is read back by a reference ASR on the T4 GPU | [tts-kokoro-pt-pf_dora.json](benchmarks/results/tts-kokoro-pt-pf_dora.json), [BENCHMARKS.md §3](docs/BENCHMARKS.md#3-text-to-speech) |
+| Text to speech, `piper-pt-cadu`, time to first audio | 0.745421 s | `colab/m2_bench.sh tts`, 2026-11-29, Colab T4, voice on CPU `--threads 2` | [tts-piper-pt-cadu.json](benchmarks/results/tts-piper-pt-cadu.json), [BENCHMARKS.md §3](docs/BENCHMARKS.md#3-text-to-speech) |
+| Decision model, accuracy over 179 test rows | 0.8101 | `colab/m3_train.sh full`, 2026-11-28, Colab T4 | [decision_v0.json](benchmarks/results/decision_v0.json), [DECISION_MODEL.md §5](docs/DECISION_MODEL.md#5-results) |
+| Decision model, test rows routed locally by the decision rule | 57.0% (102 of 179) | `colab/m3_train.sh full`, 2026-11-28, Colab T4 | [decision_v0.json](benchmarks/results/decision_v0.json), [DECISION_MODEL.md §5](docs/DECISION_MODEL.md#5-results) |
+| Decision model, precision of the kept turns | 0.9216 | `colab/m3_train.sh full`, 2026-11-28, Colab T4 | [decision_v0.json](benchmarks/results/decision_v0.json), [DECISION_MODEL.md §5](docs/DECISION_MODEL.md#5-results) |
+| M4 loop, `stt` p50 / p95 | 485.678 / 961.707 ms | `colab/m4_run.sh full`, 2026-11-29, Colab T4, models on CPU `--threads 2`, stub wake word | [m4-run.json](benchmarks/results/m4-run.json), [BENCHMARKS.md §6](docs/BENCHMARKS.md#6-pipeline-m4) |
+| M4 loop, `tts` p50 / p95 | 1619.183 / 2409.827 ms | `colab/m4_run.sh full`, 2026-11-29, Colab T4, models on CPU `--threads 2`, stub wake word | [m4-run.json](benchmarks/results/m4-run.json), [BENCHMARKS.md §6](docs/BENCHMARKS.md#6-pipeline-m4) |
 
-The M2 and M4 runs used a Colab Tesla T4, and the on-device candidates were
-forced to its CPU with `--threads 2` (plan principle 4): a Colab CPU is not a
-phone CPU. The M4 loop ran with the stub wake word; the real wake word stage is
-`not run`.
+The date and the machine are in the run record inside each JSON. The JSON
+stores the Python command of the run, and the script that drove it is named in
+the record of that run: [BENCHMARKS.md §1](docs/BENCHMARKS.md#1-the-run) for
+M2, [DECISION_MODEL.md §4](docs/DECISION_MODEL.md#4-the-run) for M3 and
+[T23b](docs/PLAN.md#t23b-m4-run-on-colab) in the engineering log for M4.
+
+The M2 runs shared one Colab Tesla T4 runtime, and the M4 run used another one
+of the same kind. The models that would run on a phone were forced to its CPU
+with `--threads 2`, because a Colab CPU is not a phone CPU. In M2, only the
+reference ASR that reads back the voices used the GPU. The M4 loop ran with the
+stub wake word; the real wake word stage is `not run`.
 
 ## Quick start
 
