@@ -4,7 +4,7 @@
 
 **Voice on the phone, brain on the server.** An open source kit for apps that want to talk with people by voice without paying a realtime speech API for every second of audio. The phone listens and speaks, and the server only gets text.
 
-Try it: `bash scripts/demo.sh` (about 1 s, no model; two turns, one local and one sent to a loopback fake server). It took 0.74 to 1.16 s in 5 runs on 2026-12-03, on a Linux x86_64 machine with 8 CPUs, after the [quick start](#quick-start) install.
+Try it: `bash scripts/demo.sh` (about 1 s, no model; two turns, one local and one sent to a loopback fake server), after the [quick start](#quick-start) install.
 
 - **A reference loop in Python.** One command line takes a wav in and gives a wav out: wake word, voice activity, speech to text, decision model, text server, text to speech. It has an end-to-end test against a fake server, and `bash scripts/demo.sh` runs it with no model. The measured run uses a stub wake word.
 - **A decision model that keeps turns off the server.** A linear head on a frozen 0.5B backbone picks one option from a closed list. On 179 test rows it is 0.8101 accurate and routes 102 (57.0%) locally, with 0.9216 precision on those turns. The other 77 (43.0%) go to the server by the decision rule: a turn stays local only if its top intent is not `other` and its top probability is at least τ, and τ is the smallest threshold that met the 95.0% precision target on validation. On the test rows the kept turns are below that target ([DECISION_MODEL.md §5](docs/DECISION_MODEL.md#5-results)).
@@ -76,7 +76,7 @@ licences are in [THIRD_PARTY.md](THIRD_PARTY.md).
 | Mobile runtime | the Apache-2.0 runtime that runs `parakeet-v3-int8` and `whisper-small-int8` | the phone protocol builds it; no phone run in round 1 |
 | Text server | a chat-completions text API | the repo holds the client and a loopback fake for the tests |
 
-Ids in [Measured so far](#measured-so-far), by part: speech to text is `parakeet-v3-int8`, `whisper-small-ct2` and `whisper-small-int8`; text to speech is `kokoro-pt-pf_dora`, `kokoro-pt-pm_alex`, `piper-pt-cadu` and `piper-pt-faber`; the decision model is `decision_v0`; the wake word in the M4 loop is the stub.
+Ids of the result files in [benchmarks/results/](benchmarks/results/), by part: speech to text is `parakeet-v3-int8`, `whisper-small-ct2` and `whisper-small-int8`; text to speech is `kokoro-pt-pf_dora`, `kokoro-pt-pm_alex`, `piper-pt-cadu` and `piper-pt-faber`; the decision model is `decision_v0`; the wake word in the M4 loop is the stub.
 
 ## Milestones
 
