@@ -48,5 +48,6 @@ def test_demo_script_runs_the_stub_loop_and_stops_the_fake_server(tmp_path):
 
 def test_readme_quick_start_runs_the_script():
     readme = README.read_text(encoding="utf-8")
-    assert "bash scripts/demo.sh" in readme
+    # Alone on its line, in the quick start block: not only the inline mention.
+    assert "\nbash scripts/demo.sh\n" in readme
     assert "fake_llm.py" not in readme
