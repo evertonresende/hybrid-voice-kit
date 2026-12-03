@@ -4930,7 +4930,7 @@ F-06 adds the Portuguese words of this quote to the `pt` list of R3-2, each with
 ## T33. README, BENCHMARKS and the M1 record of the wake word v2
 
 - **Status:** open.
-- **Update (2026-12-03):** the M1 record that the Files list below tells this task to edit in `docs/PLAN.md` now lives in `docs/MILESTONES.md` (commit `de55e3b`); `docs/PLAN.md` keeps only the heading and a pointer. This task edits it there.
+- **Update (2026-12-03):** the M1 record that the Files list below tells this task to edit in `docs/PLAN.md` now lives in `docs/MILESTONES.md` (commit `de55e3b`); `docs/PLAN.md` keeps only the heading and a pointer. This task edits it there. The README line numbers in the Files list below are those of `44071fe`, before the README rewrite of 2026-12-03; the README has moved them since.
 - **Goal:** the README and the docs give the real state of the wake word: the stage that ran in the loop, and the numbers of its head with their runs (B5 for the wake word v2).
 - **Files:**
   - `README.md`: the building-blocks row (`:67`) becomes an Apache-2.0 runtime plus a head trained for this project (M1), with the status of D-W1; the three M4 rows of the measured table, `stt` and `tts` (`:104-105`) and a new `wake` row, give the p50 / p95 of the `stages` of the `benchmarks/results/m4-run.json` of T32c, all three from that one file, with the Colab date of T32b in the first of them and the link to §6; the bullet of "Not run in round 1" at `:178-180` drops the real wake stage and keeps "the wake word on real people"; the sentences at `:109-110` and `:189-191` give the D-W1 outcome; the M1 and M4 rows (`:82` and `:85`) say what ran;
