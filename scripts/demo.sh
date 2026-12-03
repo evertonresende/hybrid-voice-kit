@@ -29,7 +29,7 @@ with wave.open(sys.argv[1], "wb") as w:
 ' "$OUT/in.wav"
 echo "coloca um timer de cinco minutos" > "$OUT/in.txt"
 
-"$PY" tests/fake_llm.py --seconds 120 --ready-file "$OUT/server-url" &
+"$PY" tests/fake_llm.py --seconds 120 --ready-file "$OUT/server-url" >/dev/null 2>&1 &
 fake_pid=$!
 trap 'kill "$fake_pid" 2>/dev/null || true; wait "$fake_pid" 2>/dev/null || true' EXIT
 
