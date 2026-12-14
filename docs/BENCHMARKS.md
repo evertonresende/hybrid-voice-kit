@@ -199,9 +199,12 @@ to measure them on 2 phones is in
 
 The reference loop — wake word → VAD → STT → decision → local action or text
 server → TTS — runs one turn per process with `--backends real`. The input turns
-are synthesized with a benchmark voice, because no recording of a person may be
-used, and the loop runs with the stub wake word (D2 option 2): the real wake word
-stage is `not run`. The three fixed texts and their expected routes are in
+are synthesized with a benchmark voice (`kokoro-pt-pf_dora`), because no
+recording of a person may be used, and the loop runs the real wake word stage
+(`--wake real`, `artifacts/wake_v2/head.onnx`, D-W1, measuring only, not
+shipped). Because `kokoro-pt-pf_dora` is a training voice of this head
+(confirmed in T32a, D-W5), the M4 run gives latency and integration evidence
+only, not recall. The three fixed texts and their expected routes are in
 `hybrid_voice_kit.pipeline.measure`. This section is rendered by
 `bench/report.py` from the committed `m4-run.json`.
 
@@ -225,6 +228,34 @@ stage is `not run`. The three fixed texts and their expected routes are in
 - The M4 numbers come from the run of `m4-run.json`, stamped `e16c698038eb89b7d7820522e04d0a2ff1bb0c94` at `2026-12-14T14:41:58Z`, on `Intel(R) Xeon(R) CPU @ 2.00GHz` with `Tesla T4`. The wake word is real (`real`, D-W1): its head is `e8f861735369`, at threshold 0.99, patience 3 and warm-up 26 blocks. The run is latency and integration evidence, not accuracy. Each stage is the CLI's own `stage=<name> ms=<float>` line, pooled over every repetition of every turn; the route is the CLI's `route=` line, reported as it came out. For this run, the turn voice is a training voice of this head, so this run gives no recall.
 
 <!-- pipeline:end -->
+
+### Wake word head
+
+The committed head (`artifacts/wake_v2/head.onnx`, SHA-256
+`e8f8617353694b9b00bcf00a04b4d44ba53c45e7d0e3013c033cc4a078e3809d`, phrase
+`Jabuti`) comes from the M1 wake word v2 final evaluation run (all numbers use
+the upstream openWakeWord `v0.5.1` feature models, measuring only under D-W1;
+real-people and phone runs remain `not run`):
+
+- **Run:** commit `bbaf5831235ac845d320854521fbfee7401d7aa4` (head trained at
+  baseline commit `af6037396b8dd8f549bdf42f32d08573274effbf` on 2026-12-04 UTC
+  and reused unchanged as the final checkpoint), command
+  `WW_CV=1 WW_CACHE=... WW_HEAD=... WW_TEST_CACHE=... WW_SAVE=... bash colab/run_all.sh`,
+  date `2026-12-14T10:26:24Z` (`10:25:59` → `12:24:24` UTC), machine
+  Colab Tesla T4 GPU, `Intel(R) Xeon(R) CPU @ 2.00GHz` (`nproc: 2`, `avx: yes`),
+  `12.7 GiB` RAM, Python `3.13.18`, followed on the same runtime by the TFLite
+  export check and second `ww.py bench`.
+
+| Metric (M1 v2 final run) | Value | Frozen target tier |
+|---|---|---|
+| Recall on 5 unseen synthetic test voices (`600` positives, `thr=0.99`, `patience=3`) | **84.3%** `[81.2%, 87.0%]` (`506 / 600`) | **Fail** (Pass ≥ 85%, Goal ≥ 90%) |
+| False alarms per listening hour on test base stream (`27.42` listening h; `28.09` h stream; FLEURS, Multilingual LibriSpeech, noise slices and TTS) | **1.386 FA/h** `[0.981, 1.902]` (`38` alarms: `35` real speech, `3` TTS sentences) | **Fail** (Pass point ≤ 1.0 and upper ≤ 1.5; Goal ≤ 0.5 / ≤ 1.0) |
+| Worst of the 5 unseen test voices | **`piper:jeff`: 38.3%** `[30.1%, 47.3%]` (`46 / 120`; the four Kokoro test voices reached 94.2%–97.5%) | Reported (below Goal ≥ 70%) |
+| Hard negatives that fire (`600` clips) | **1.0%** | **Goal** (Pass ≤ 5%, Goal ≤ 2%) |
+| Supplementary Common Voice pt-BR test stream (`78` speakers, `2.809` h, streaming) | **2.136 FA/h** `[0.784, 4.649]` (`6` alarms) | Reported apart from base targets |
+| Size | **213,889 parameters**, **`856,923 B`** ONNX (`861,880 B` TFLite; feature models apart: `melspectrogram.onnx` `1,087,958 B`, `embedding_model.onnx` `1,326,578 B`) | **Pass** (≤ 250k parameters and ≤ 1.0 MB ONNX) |
+| CPU latency, 1 thread, whole chain per 80 ms block (`7,474` blocks) | **p50 4.12 ms**, **p95 6.31 ms**, **mean 4.65 ms**, **RTF 0.0582** | **Goal** on both marks (RTF ≤ 0.1 and p95 ≤ 8 ms) |
+| Real voice (`ww.py real`) and phone run | **`not run`** | **`not run`** |
 
 ## 7. Limits
 
