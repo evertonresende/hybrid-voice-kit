@@ -84,7 +84,8 @@ GPL_CELLS = {
 
 ONNX_RUNTIME_USERS = (
     "sherpa-onnx (`parakeet-v3-int8`, `whisper-small-int8`), kokoro-onnx, Piper, "
-    "Silero VAD, and the openWakeWord ONNX path of the `wake` extra"
+    "Silero VAD, the openWakeWord ONNX path of the `wake` extra, and the direct "
+    "ONNX TTS voices of the `tts-commercial` extra"
 )
 """The whole *Used for* cell of the ONNX Runtime row."""
 

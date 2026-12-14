@@ -259,7 +259,7 @@ CASES = {
     "backend id without a row": (TABLES, "| `a` | STT |", "| `x` | STT |", "test_every_backend_id_has_a_row", r"\['a'\] == \[\]"),
     "openWakeWord not a runtime": (TABLES, "| openWakeWord |", "| openwakeword |", RUNTIMES, "'openWakeWord' in dict_keys"),
     "openWakeWord a model": (TABLES, "| m |", "| openWakeWord |", RUNTIMES, "'openWakeWord' not in dict_keys"),
-    "ONNX Runtime users": (TABLES, "`wake` extra |", "`wake` extra, and x |", "test_onnx_runtime_names_every_user", "extra, and x"),
+    "ONNX Runtime users": (TABLES, "`tts-commercial` extra |", "`tts-commercial` extra, and x |", "test_onnx_runtime_names_every_user", "extra, and x"),
     "GPL cell": (TABLES, "| piper-tts | x | GPL | ⚠️", "| piper-tts | x | GPL | ✅ ⚠️", "test_gpl_rows_serve_the_measurement_only", "✅ ⚠️"),
     "requirement not in the manifest": (TOML, 'dev = ["a"]', 'dev = ["a", "c"]', HOLDS, "c: not in the manifest"),
     "pin not recorded": (TOML, '"a==1.0"', '"a==2.0"', HOLDS, "a: the pin 2.0 is not the recorded version"),

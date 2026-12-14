@@ -53,7 +53,15 @@ WAKE_FEATURES_RELEASE="v0.5.1"
 # The ids of bench.stt.BACKENDS and bench.tts.VOICES. A new id there must be
 # added here too, and tests/test_colab_scripts.py fails until it is.
 STT_IDS=("parakeet-v3-int8" "whisper-small-ct2" "whisper-small-int8")
-TTS_IDS=("kokoro-pt-pf_dora" "kokoro-pt-pm_alex" "piper-pt-faber" "piper-pt-cadu")
+TTS_IDS=(
+  "kokoro-pt-pf_dora"
+  "kokoro-pt-pm_alex"
+  "kokoro-pt-pf_dora-direct"
+  "kokoro-pt-pm_alex-direct"
+  "piper-pt-faber"
+  "piper-pt-cadu"
+  "piper-pt-cadu-direct"
+)
 
 # The files the benchmark loaders check for each STT id and each voice.
 STT_FILES_parakeet_v3_int8="encoder.int8.onnx decoder.int8.onnx joiner.int8.onnx tokens.txt"
@@ -151,7 +159,7 @@ download_stt() {
 download_tts() {
   local id="$1" short voice suffix
   case "$id" in
-    kokoro-pt-pf_dora | kokoro-pt-pm_alex)
+    kokoro-pt-pf_dora | kokoro-pt-pm_alex | kokoro-pt-pf_dora-direct | kokoro-pt-pm_alex-direct)
       download_url \
         "https://github.com/thewh1teagle/kokoro-onnx/releases/download/$KOKORO_RELEASE/kokoro-v1.0.onnx" \
         "models/tts/kokoro-v1.0.onnx"
@@ -159,8 +167,11 @@ download_tts() {
         "https://github.com/thewh1teagle/kokoro-onnx/releases/download/$KOKORO_RELEASE/voices-v1.0.bin" \
         "models/tts/voices-v1.0.bin"
       ;;
-    piper-pt-faber | piper-pt-cadu)
-      short="${id##*-}"
+    piper-pt-faber | piper-pt-cadu | piper-pt-cadu-direct)
+      case "$id" in
+        piper-pt-cadu-direct) short="cadu" ;;
+        *) short="${id##*-}" ;;
+      esac
       voice="pt_BR-$short-medium"
       for suffix in onnx onnx.json; do
         download_hf "$PIPER_REPO" "$PIPER_REV" "pt/pt_BR/$short/medium/$voice.$suffix" \

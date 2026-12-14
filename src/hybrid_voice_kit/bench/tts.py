@@ -78,9 +78,16 @@ KOKORO_VOICES = {
     "kokoro-pt-pf_dora": "pf_dora",
     "kokoro-pt-pm_alex": "pm_alex",
 }
+KOKORO_DIRECT_VOICES = {
+    "kokoro-pt-pf_dora-direct": "pf_dora",
+    "kokoro-pt-pm_alex-direct": "pm_alex",
+}
 PIPER_VOICES = {
     "piper-pt-faber": "pt_BR-faber-medium",
     "piper-pt-cadu": "pt_BR-cadu-medium",
+}
+PIPER_DIRECT_VOICES = {
+    "piper-pt-cadu-direct": "pt_BR-cadu-medium",
 }
 ASR_FILES = (
     "config.json",
@@ -104,14 +111,19 @@ def _piper_files(model_name):
 
 BACKEND_FILES = {
     **{voice_id: KOKORO_FILES for voice_id in KOKORO_VOICES},
+    **{voice_id: KOKORO_FILES for voice_id in KOKORO_DIRECT_VOICES},
     **{voice_id: _piper_files(name) for voice_id, name in PIPER_VOICES.items()},
+    **{voice_id: _piper_files(name) for voice_id, name in PIPER_DIRECT_VOICES.items()},
 }
 
 BACKEND_PACKAGES = {
     "kokoro-pt-pf_dora": ("kokoro-onnx", "onnxruntime"),
     "kokoro-pt-pm_alex": ("kokoro-onnx", "onnxruntime"),
+    "kokoro-pt-pf_dora-direct": ("onnxruntime",),
+    "kokoro-pt-pm_alex-direct": ("onnxruntime",),
     "piper-pt-faber": ("piper-tts", "onnxruntime"),
     "piper-pt-cadu": ("piper-tts", "onnxruntime"),
+    "piper-pt-cadu-direct": ("onnxruntime",),
 }
 
 ASR_PACKAGES = ("transformers", "torch")
@@ -229,11 +241,42 @@ def _load_piper(voice_id, model_dir, threads):
     return Voice(synthesize=synthesize, stream=stream)
 
 
+def _load_kokoro_direct(voice_id, model_dir, threads):
+    _check_model_files(model_dir, BACKEND_FILES[voice_id])
+
+    from hybrid_voice_kit.tts.kokoro_direct import load_kokoro_direct
+
+    engine = load_kokoro_direct(
+        model_dir / KOKORO_FILES[0],
+        model_dir / KOKORO_FILES[1],
+        voice_name=KOKORO_DIRECT_VOICES[voice_id],
+        threads=threads,
+    )
+    return Voice(synthesize=engine.synthesize)
+
+
+def _load_piper_direct(voice_id, model_dir, threads):
+    model_file, config_file = BACKEND_FILES[voice_id]
+    _check_model_files(model_dir, BACKEND_FILES[voice_id])
+
+    from hybrid_voice_kit.tts.piper_direct import load_piper_direct
+
+    engine = load_piper_direct(
+        model_dir / model_file,
+        model_dir / config_file,
+        threads=threads,
+    )
+    return Voice(synthesize=engine.synthesize, stream=engine.stream)
+
+
 VOICES = {
     "kokoro-pt-pf_dora": _load_kokoro,
     "kokoro-pt-pm_alex": _load_kokoro,
+    "kokoro-pt-pf_dora-direct": _load_kokoro_direct,
+    "kokoro-pt-pm_alex-direct": _load_kokoro_direct,
     "piper-pt-faber": _load_piper,
     "piper-pt-cadu": _load_piper,
+    "piper-pt-cadu-direct": _load_piper_direct,
 }
 
 

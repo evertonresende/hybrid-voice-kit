@@ -164,11 +164,14 @@ so their cell is `not measured`.
 | Voice | Round-trip WER | CER | Floor WER | Floor CER | RTF p50 | RTF p95 | Time to first audio s | Load s | Peak RSS MB |
 |---|---|---|---|---|---|---|---|---|---|
 | `kokoro-pt-pf_dora` | 0.019658 | 0.00474 | 0.033761 | 0.017357 | 0.857807 | 0.985586 | not measured | 1.572214 | 927.7 |
+| `kokoro-pt-pf_dora-direct` | not run | not run | not run | not run | not run | not run | not run | not run | not run |
 | `kokoro-pt-pm_alex` | 0.02094 | 0.005032 | 0.033761 | 0.017357 | 0.855661 | 0.989438 | not measured | 1.326524 | 927.1 |
+| `kokoro-pt-pm_alex-direct` | not run | not run | not run | not run | not run | not run | not run | not run | not run |
 | `piper-pt-cadu` | 0.033761 | 0.009627 | 0.033761 | 0.017357 | 0.096311 | 0.178026 | 0.745421 | 0.854465 | 665.4 |
+| `piper-pt-cadu-direct` | not run | not run | not run | not run | not run | not run | not run | not run | not run |
 | `piper-pt-faber` | 0.034615 | 0.009262 | 0.033761 | 0.017357 | 0.098532 | 0.180717 | 0.721165 | 0.864183 | 564.8 |
 
-Rows: `kokoro-pt-pf_dora`: synthesized 100 of 100, 0 failures, scored 100 of 100, 0 failures; `kokoro-pt-pm_alex`: synthesized 100 of 100, 0 failures, scored 100 of 100, 0 failures; `piper-pt-cadu`: synthesized 100 of 100, 0 failures, scored 100 of 100, 0 failures; `piper-pt-faber`: synthesized 100 of 100, 0 failures, scored 100 of 100, 0 failures. The floor is the same reference ASR on the original FLEURS audio of the same ids.
+Rows: `kokoro-pt-pf_dora`: synthesized 100 of 100, 0 failures, scored 100 of 100, 0 failures; `kokoro-pt-pf_dora-direct`: not run; `kokoro-pt-pm_alex`: synthesized 100 of 100, 0 failures, scored 100 of 100, 0 failures; `kokoro-pt-pm_alex-direct`: not run; `piper-pt-cadu`: synthesized 100 of 100, 0 failures, scored 100 of 100, 0 failures; `piper-pt-cadu-direct`: not run; `piper-pt-faber`: synthesized 100 of 100, 0 failures, scored 100 of 100, 0 failures. The floor is the same reference ASR on the original FLEURS audio of the same ids.
 
 <!-- tts:end -->
 
@@ -274,8 +277,11 @@ reference ASR call of F-03.
 | Voice | Rows | Plain call `c <= 480,000` | Flagged short form `480,000 < c < 480,160` | Long form `c >= 480,160` | Largest `c` | Longest `audio_s` |
 |---|---|---|---|---|---|---|
 | `kokoro-pt-pf_dora` | 100 | 100 rows: 100 / 0 | not run | not run | 316,501 | 19.781333 |
+| `kokoro-pt-pf_dora-direct` | not run | not run | not run | not run | not run | not run |
 | `kokoro-pt-pm_alex` | 100 | 100 rows: 100 / 0 | not run | not run | 317,323 | 19.832667 |
+| `kokoro-pt-pm_alex-direct` | not run | not run | not run | not run | not run | not run |
 | `piper-pt-cadu` | 100 | 100 rows: 100 / 0 | not run | not run | 337,154 | 21.072109 |
+| `piper-pt-cadu-direct` | not run | not run | not run | not run | not run | not run |
 | `piper-pt-faber` | 100 | 100 rows: 100 / 0 | not run | not run | 305,203 | 19.075193 |
 
 - The M2 numbers come from the Colab runs in T08 and T09, on the CPU of a GPU runtime. A Colab CPU is not a phone CPU.

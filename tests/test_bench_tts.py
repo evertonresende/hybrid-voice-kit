@@ -337,15 +337,24 @@ def test_bad_limit_is_rejected(tmp_path):
         tts.synth("stub", [], tmp_path, limit=-1, load=_stub_loader, clock=FakeClock())
 
 
-def test_the_registry_has_the_four_confirmed_voices():
+def test_the_registry_has_the_confirmed_voices():
     assert set(tts.VOICES) == {
         "kokoro-pt-pf_dora",
         "kokoro-pt-pm_alex",
+        "kokoro-pt-pf_dora-direct",
+        "kokoro-pt-pm_alex-direct",
         "piper-pt-faber",
         "piper-pt-cadu",
+        "piper-pt-cadu-direct",
     }
     assert set(tts.BACKEND_FILES) == set(tts.VOICES)
     assert set(tts.BACKEND_PACKAGES) == set(tts.VOICES)
+    for direct_id in (
+        "kokoro-pt-pf_dora-direct",
+        "kokoro-pt-pm_alex-direct",
+        "piper-pt-cadu-direct",
+    ):
+        assert tts.BACKEND_PACKAGES[direct_id] == ("onnxruntime",)
 
 
 def test_unknown_voice_lists_the_valid_ids():

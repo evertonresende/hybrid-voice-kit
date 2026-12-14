@@ -32,6 +32,7 @@ pipeline = [
     "silero-vad==6.3",
     "torch==2.15.0",
 ]
+tts-commercial = ["onnxruntime==1.32.0"]
 wake = ["openwakeword==0.6.0"]
 
 [tool.setuptools.packages.find]

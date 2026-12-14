@@ -24,6 +24,7 @@ SCRIPTS = sorted((ROOT / "colab").glob("*.sh"))
 M2_SCRIPT = ROOT / "colab" / "m2_bench.sh"
 M3_SCRIPT = ROOT / "colab" / "m3_train.sh"
 M4_SCRIPT = ROOT / "colab" / "m4_run.sh"
+R2_TTS_SCRIPT = ROOT / "colab" / "r2_tts_bench.sh"
 THIRD_PARTY = ROOT / "THIRD_PARTY.md"
 
 BASH = shutil.which("bash")
@@ -2233,3 +2234,177 @@ def test_m4_run_never_shares_a_temporary_between_two_runs(m4_clone):
         written.append([args[args.index("-o") + 1] for name, args in calls if name == "curl"])
     assert len(written[0]) == len(written[1]) > 0
     assert not set(written[0]) & set(written[1]), "two runs shared a temporary"
+
+
+@pytest.mark.skipif(BASH is None, reason="bash is not installed")
+@pytest.mark.parametrize(
+    ("voice_id", "expected_suffix"),
+    [
+        ("kokoro-pt-pf_dora-direct", "kokoro-v1.0.onnx"),
+        ("piper-pt-cadu-direct", "pt_BR-cadu-medium.onnx.json"),
+    ],
+)
+def test_m4_run_setup_downloads_direct_commercial_voices(m4_clone, voice_id, expected_suffix):
+    repo, bin_dir = m4_clone
+    result, _calls = _run_m4(repo, bin_dir, ["setup", "--stt", M4_STT, "--tts", voice_id])
+    assert result.returncode == 0, result.stderr
+    assert (repo / "models" / "tts" / expected_suffix).is_file()
+    assert _temporaries(repo) == []
+
+
+@pytest.fixture()
+def r2_tts_clone(tmp_path):
+    """A minimal clone with ``colab/r2_tts_bench.sh`` and stub tools on PATH."""
+    repo = tmp_path / "clone"
+    bench = repo / "src" / "hybrid_voice_kit" / "bench"
+    (repo / "colab").mkdir(parents=True)
+    bench.mkdir(parents=True)
+    shutil.copyfile(R2_TTS_SCRIPT, repo / "colab" / "r2_tts_bench.sh")
+    (bench / "tts.py").write_text("", encoding="utf-8")
+    fleurs_dir = repo / "data" / "fleurs_pt_br"
+    fleurs_dir.mkdir(parents=True)
+    (fleurs_dir / "manifest.jsonl").write_text("", encoding="utf-8")
+
+    bin_dir = repo / "stub_bin"
+    bin_dir.mkdir()
+    for name in ("pip", "python", "curl", "nvidia-smi"):
+        stub = bin_dir / name
+        stub.write_text(_STUB, encoding="utf-8")
+        stub.chmod(0o755)
+    nproc = bin_dir / "nproc"
+    nproc.write_text("#!/bin/sh\necho 8\n", encoding="utf-8")
+    nproc.chmod(0o755)
+    return repo, bin_dir
+
+
+def _run_r2_tts(repo, bin_dir, argv, *, cwd=None, extra=None):
+    log = repo / "stub.log"
+    if log.exists():
+        log.unlink()
+    env = dict(os.environ)
+    env["PATH"] = f"{bin_dir}{os.pathsep}{env.get('PATH', '')}"
+    env["HOME"] = str(repo / "home")
+    env["STUB_LOG"] = str(log)
+    env.pop("THREADS", None)
+    if extra:
+        env.update(extra)
+    result = subprocess.run(
+        [BASH, str(repo / "colab" / "r2_tts_bench.sh"), *argv],
+        cwd=str(cwd if cwd is not None else repo),
+        capture_output=True,
+        text=True,
+        check=False,
+        env=env,
+    )
+    calls = []
+    if log.exists():
+        for line in log.read_text(encoding="utf-8").splitlines():
+            fields = line.split("\t")
+            calls.append((fields[0], fields[1:]))
+    return result, calls
+
+
+def test_r2_tts_script_exists_and_never_clones_or_commits():
+    assert R2_TTS_SCRIPT.is_file(), "colab/r2_tts_bench.sh is missing"
+    text = _text(R2_TTS_SCRIPT)
+    assert "set -euo pipefail" in text
+    for forbidden in ("git clone", "git commit", "git push", "git checkout", "TOKEN"):
+        assert forbidden not in text, f"colab/r2_tts_bench.sh must not hold {forbidden!r}"
+
+
+@pytest.mark.skipif(BASH is None, reason="bash is not installed")
+def test_r2_tts_setup_synth_installs_commercial_extra_without_gpl_or_torch(r2_tts_clone):
+    repo, bin_dir = r2_tts_clone
+    result, calls = _run_r2_tts(repo, bin_dir, ["setup-synth"])
+    assert result.returncode == 0, result.stderr
+    assert calls[0] == ("pip", ["install", "-e", ".[tts-commercial]"])
+    assert _is_import_check(calls[1], "onnxruntime", "kokoro_onnx", "phonemizer", "piper")
+    dests, _urls = _m2_downloads(calls)
+    expected = {
+        str(Path("models") / "tts" / name)
+        for voice_id in (
+            "kokoro-pt-pf_dora-direct",
+            "kokoro-pt-pm_alex-direct",
+            "piper-pt-cadu-direct",
+        )
+        for name in bench_tts.BACKEND_FILES[voice_id]
+    }
+    assert set(dests) == expected
+    assert calls[-1] == ("python", FLEURS_ARGV)
+
+
+@pytest.mark.skipif(BASH is None, reason="bash is not installed")
+def test_r2_tts_setup_score_uninstalls_stale_torch_and_fetches_asr(r2_tts_clone):
+    repo, bin_dir = r2_tts_clone
+    result, calls = _run_r2_tts(repo, bin_dir, ["setup-score"])
+    assert result.returncode == 0, result.stderr
+    assert calls[0] == ("pip", ["install", "-e", ".[train]"])
+    assert calls[1] == (
+        "pip",
+        ["uninstall", "-y", "torchaudio", "torchvision", "torchao"],
+    )
+    dests, _urls = _m2_downloads(calls)
+    assert set(dests) == {
+        str(Path("models") / "asr" / "whisper-large-v3" / name)
+        for name in bench_tts.ASR_FILES
+    }
+    assert calls[-1] == ("nvidia-smi", ["-L"])
+
+
+@pytest.mark.skipif(BASH is None, reason="bash is not installed")
+@pytest.mark.parametrize("limit", [None, "10"])
+def test_r2_tts_synth_and_score_run_all_three_commercial_voices(r2_tts_clone, limit):
+    repo, bin_dir = r2_tts_clone
+    limit_args = [] if limit is None else ["--limit", limit]
+    res_synth, calls_synth = _run_r2_tts(repo, bin_dir, ["synth", *limit_args])
+    res_score, calls_score = _run_r2_tts(repo, bin_dir, ["score", *limit_args])
+    assert res_synth.returncode == 0, res_synth.stderr
+    assert res_score.returncode == 0, res_score.stderr
+    voices_seen = [args[args.index("--voice") + 1] for _n, args in calls_synth]
+    assert voices_seen == [
+        "kokoro-pt-pf_dora-direct",
+        "kokoro-pt-pm_alex-direct",
+        "piper-pt-cadu-direct",
+    ]
+    assert len(calls_score) == 3
+    for _n, args in calls_score:
+        assert args[args.index("--asr-device") + 1] == "0"
+        if limit is not None:
+            assert args[args.index("--limit") + 1] == limit
+
+
+@pytest.mark.skipif(BASH is None, reason="bash is not installed")
+@pytest.mark.parametrize(
+    "argv",
+    [
+        [],
+        ["bogus"],
+        ["setup-synth", "--limit", "5"],
+        ["setup-score", "--limit", "5"],
+        ["synth", "--limit"],
+        ["score", "--limit", "abc"],
+    ],
+)
+def test_r2_tts_rejects_bad_arguments(r2_tts_clone, argv):
+    repo, bin_dir = r2_tts_clone
+    result, calls = _run_r2_tts(repo, bin_dir, argv)
+    assert result.returncode == 2
+    assert result.stderr.strip()
+    assert calls == []
+
+
+@pytest.mark.skipif(BASH is None, reason="bash is not installed")
+def test_r2_tts_rejects_wrong_cwd_and_missing_manifest(r2_tts_clone, tmp_path):
+    repo, bin_dir = r2_tts_clone
+    outside = tmp_path / "elsewhere"
+    outside.mkdir()
+    bad_cwd, calls = _run_r2_tts(repo, bin_dir, ["setup-synth"], cwd=outside)
+    assert bad_cwd.returncode == 2
+    assert "root of the clone" in bad_cwd.stderr
+    assert calls == []
+
+    (repo / "data" / "fleurs_pt_br" / "manifest.jsonl").unlink()
+    no_manifest, calls = _run_r2_tts(repo, bin_dir, ["synth"])
+    assert no_manifest.returncode == 2
+    assert "manifest.jsonl" in no_manifest.stderr
+    assert calls == []

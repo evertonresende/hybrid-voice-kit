@@ -36,7 +36,15 @@ ASR_REV="06f233fe06e710322aca913c1bc4249a0d71fce1"
 # The ids of bench.stt.BACKENDS and bench.tts.VOICES. A new id there must be
 # added here too, and tests/test_colab_scripts.py fails until it is.
 STT_IDS=("parakeet-v3-int8" "whisper-small-ct2" "whisper-small-int8")
-TTS_IDS=("kokoro-pt-pf_dora" "kokoro-pt-pm_alex" "piper-pt-faber" "piper-pt-cadu")
+TTS_IDS=(
+  "kokoro-pt-pf_dora"
+  "kokoro-pt-pm_alex"
+  "kokoro-pt-pf_dora-direct"
+  "kokoro-pt-pm_alex-direct"
+  "piper-pt-faber"
+  "piper-pt-cadu"
+  "piper-pt-cadu-direct"
+)
 
 usage() {
   cat <<'EOF'
