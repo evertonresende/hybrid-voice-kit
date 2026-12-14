@@ -6937,3 +6937,41 @@ No finding of round 3 stays out, and none becomes a task. The planner also searc
   - What gates the push: the approval of this round, by the rule above, then green CI on the pushed tip, which T23b needs ("Before, locally"). Only the orchestrator orders the push.
   - The GPU cost of T23b does not change: ≈ 17 min, or ≈ 26 min with A3–A7 doubled ("Colab runtime estimate"). No R touches `setup`, the downloads, the turns, the repetitions or the work of a CLI process. R2 adds a handler that runs only on a signal, and R3 takes one redaction pass off each turn that succeeds.
   - What changes no number T23b measures: R1–R5. With the loopback fake, whose URL is `http://127.0.0.1:<port>`, the round-3 redaction never touched a `stage=` or `route=` line, so finding 4 did not reach the T23b path; R1–R5 land before the push so that one push carries them, because the push waits for this review.
+
+## Round 2: commercial on-device voice stack and post-round-1 backlog
+
+Written on 2026-12-14 on top of `205c632` after the Round 2 licensing discovery recorded in [THIRD_PARTY.md](../THIRD_PARTY.md#round-2-commercial-licensing-discovery-not-installed). Round 2 unlocks an end-to-end commercially shippable on-device voice stack (no CC BY-NC-SA and no GPL/LGPL on the phone) and formally tracks the post-round-1 items.
+
+### Approved decisions (2026-12-14)
+
+| Id | Decision | Choice |
+|---|---|---|
+| D-R2-1 | Front A commercial wake word | `microWakeWord` (`OHF-Voice/micro-wake-word`, `pymicro-wakeword`, `pymicro-features`, Apache-2.0 + BSD-3-Clause) over custom `.tflite` INT8 trained from zero on commercial pt-BR sources; ONNX-only DS-CNN/BC-ResNet stays as fallback only |
+| D-R2-2 | Front B commercial pt-BR TTS | Direct ONNX Runtime (`MIT`) inference of Kokoro v1.0 (`Apache-2.0`) driven by an own rule-based pt-BR G2P (`Apache-2.0` in `hybrid_voice_kit.tts`), removing `kokoro-onnx`, `phonemizer`, and `espeakng-loader` from the commercial phone path |
+| D-R2-3 | Fast/compact commercial TTS sibling | Include Piper `pt_BR-cadu-medium.onnx` (`CC0`/`MIT`, `60.3 MiB`) via direct ONNX Runtime + the same own pt-BR G2P (without `piper-tts` GPL) in the same Colab benchmark |
+| D-R2-4 | `Supertonic 2` and `3` | Discarded (BigScience Open RAIL-M use-based restrictions and archived upstream repository) |
+
+### Priority 1: unblock commercial Front A and Front B
+
+Execution follows the three-part GPU split (`a` local/CI script -> `b` Colab run on green CI SHA -> `c` committed result JSON + docs). Estimated Colab GPU time across all three GPU runs is ~2.5–3.8 h on a Tesla T4.
+
+| Task | Front | Gate | Verifiable scope | Colab GPU est. |
+|---|---|---|---|---|
+| `R2-00` | General | `none` | Sync `main` to `205c632`; record Round 2 commercial discovery in `THIRD_PARTY.md`, Round 2 plan and P1–P5 backlog in `docs/PLAN.md` and `docs/MILESTONES.md` (no model downloads) | 0 |
+| `R2-B1` | B (TTS) | `none` | Implement stdlib-only Apache-2.0 pt-BR G2P (`src/hybrid_voice_kit/tts/`: `kokoro_vocab.py`, `ptbr_numbers.py`, `ptbr_exceptions.json`, `g2p_ptbr.py`) targeting Kokoro's 114 IPA symbols + unit tests (`tests/test_g2p_ptbr.py`) | 0 |
+| `R2-B2a` | B (TTS) | `none` | Add direct ONNX loaders (`kokoro_direct.py`, `piper_direct.py`) using `onnxruntime` + `numpy` only, `tts-commercial` extra in `pyproject.toml`, registry ids in `bench/tts.py`, Colab script support, and stubbed unit tests | 0 |
+| `R2-B2b` | B (TTS) | `GPU` | On a clean Colab runtime with `tts-commercial` only (zero GPL packages in `pip list`), synthesize and score 100 FLEURS `pt_br` rows (`--limit 10` smoke -> 100 full); target round-trip WER <= 0.045 | ~0.5–0.8 h |
+| `R2-B2c` | B (TTS) | `none` | Commit JSON results to `benchmarks/results/`, update `docs/BENCHMARKS.md`, `THIRD_PARTY.md`, and `installed.json` (open short rule-tuning task `R2-B3` only if WER misses target) | 0 |
+| `R2-A1` | A (Wake) | `none` | Extend `pipeline/wake_vad.py` (`format: "microwakeword-tflite/1"`, `microwakeword_scorer`), `pipeline/real.py`, `wake-commercial` extra (`pymicro-wakeword==2.5.0`), light-import guards, and stubbed tests | 0 |
+| `R2-A2` | A (Wake) | `GPU` | External training run: train custom INT8 `.tflite` (~60–80 KB) pt-BR wake word with `OHF-Voice/micro-wake-word` on commercial synthetic pt-BR speech + permissive negatives (`FLEURS`/`MLS`/`LibriSpeech` CC BY 4.0) | ~1.5–2.5 h |
+| `R2-A3a/b/c` | A + B | `none` -> `GPU` -> `none` | Commit commercial `artifacts/wake_v3/` (`.tflite` + `wake.json`), run full commercial M4 loop on Colab (`--wake real` + `silero-vad` + `parakeet-v3-int8` + `decision_v0` + `kokoro-pt-pf_dora-direct`) with zero `openwakeword`/`kokoro-onnx`/`phonemizer`/`espeak-ng`/`piper-tts`, commit results and update docs | ~0.5 h |
+
+### Post-round-1 backlog (`P1`–`P5`)
+
+| Id | Backlog item | Entry criterion / dependencies | Gate | Tracked in |
+|---|---|---|---|---|
+| `P1` | Real human-voice wake word validation (`O2`, outside git; never commit real voice recordings) | After `R2-A2`/`R2-A3` (evaluate the commercial `microWakeWord` `.tflite` artifact locally, optionally compared against `wake_v2`) | `DONO` | `docs/PLAN.md`, `docs/MILESTONES.md` (`## M1 record`) |
+| `P2` | Real Android phone benchmark following [PHONE_PROTOCOL.md](PHONE_PROTOCOL.md) (`parakeet-v3-int8` vs `whisper-small-int8`) | Ready now (independent of Fronts A and B; requires cross-compiling `sherpa-onnx-offline` for `arm64-v8a` and running via `adb` on 2 phones) | `DONO` | `docs/PLAN.md`, `docs/BENCHMARKS.md` (§5) |
+| `P3` | `decision_v1` ONNX export for mobile and calibration toward >= 95% local precision | After Priority 1 (baseline `decision_v0`: `0.9216` precision at `57.0%` local coverage on 179 test rows; `745 ms` p50 CPU in PyTorch); requires quantized/ONNX export + expanded templates/near-misses + validation calibration | `none` -> `GPU` (~1 h) -> `none` | `docs/PLAN.md`, `docs/DECISION_MODEL.md` |
+| `P4` | Thin mobile app prototype (`M4`) | Blocked by Priority 1 (100% commercial Front A + Front B), `P2` (on-phone STT choice), and `P3` (`decision_v1` ONNX export) | `none` + `DONO` | `docs/PLAN.md`, `docs/MILESTONES.md` (`## M4 mobile prototype`) |
+| `P5` | Realtime-speech-shaped event API (`M5`) | Blocked by `P4` (or a stable commercial M4 loop contract) | `none` | `docs/PLAN.md`, `docs/MILESTONES.md` (`## M5 scope`) |

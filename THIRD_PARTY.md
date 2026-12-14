@@ -242,6 +242,29 @@ dependencies of the package and are not shipped in this repository.
 | `actions/checkout` | Checks out the repository in `.github/workflows/tests.yml` | MIT | ✅ | https://github.com/actions/checkout | `v7`, the moving tag the workflow names; not pinned to a commit | 2026-11-29 |
 | `actions/setup-python` | Installs CPython 3.11 and 3.13 in `.github/workflows/tests.yml` | MIT | ✅ | https://github.com/actions/setup-python | `v7`, the moving tag the workflow names; not pinned to a commit | 2026-11-29 |
 
+## Round 2 commercial licensing discovery (not installed)
+
+All Round 2 candidates below were verified directly from upstream repositories, `LICENSE` files, `Cargo.toml`/`pyproject.toml` manifests, model cards, and PyPI metadata on 2026-12-14 without downloading models or installing packages.
+
+| What | Front | Licence | Verdict | Source link | Exact version or revision | Date checked |
+|---|---|---|---|---|---|---|
+| `microWakeWord` | Front A (wake word) | Apache-2.0 (`LICENSE`) | APTA (recommended; approved 2026-12-14) | https://github.com/OHF-Voice/micro-wake-word | `main@4665173cd35f` | 2026-12-14 |
+| `pymicro-wakeword` | Front A (wake word runtime) | Apache-2.0 (`LICENSE`); bundles `libtensorflowlite_c` built from TensorFlow `v2.17.1` (Apache-2.0) | APTA (recommended; approved 2026-12-14) | https://github.com/OHF-Voice/pymicro-wakeword | `2.5.0` (PyPI) / `main@84d474726fff` | 2026-12-14 |
+| `pymicro-features` | Front A (wake word frontend) | Apache-2.0 (TFLite Micro `frontend.cc`) and BSD-3-Clause (`kissfft` `kiss_fft.cc`) | APTA (recommended; approved 2026-12-14) | https://github.com/rhasspy/pymicro-features | `2.0.2` (PyPI) / `main@96bd69cfad79` | 2026-12-14 |
+| `kws_streaming` (custom PyTorch to ONNX fallback) | Front A (wake word) | Apache-2.0 (`LICENSE`) | APTA (ONNX-only fallback; not selected) | https://github.com/google-research/google-research | `master` (`LICENSE` checked) | 2026-12-14 |
+| `Rustpotter` | Front A (wake word) | Apache-2.0 (`Cargo.toml`, `LICENSE`); crates `MIT OR Apache-2.0` and `Apache-2.0` | APTA (licence only; no Python or mobile SDK) | https://github.com/GiviMAD/rustpotter | `3.0.2` / `main@46bbc73223af` | 2026-12-14 |
+| `sherpa-onnx` KWS pre-trained models | Front A (wake word) | Apache-2.0 runtime; official `kws-models` release ships EN/ZH GigaSpeech and WenetSpeech weights only | BLOQUEADA (no commercial pt-BR weights) | https://github.com/k2-fsa/sherpa-onnx/releases/tag/kws-models | release `kws-models` | 2026-12-14 |
+| `onnx-wakeword` | Front A (wake word) | MIT runtime wrapper (`LICENSE`); custom training is closed commercial SaaS without pt-BR | BLOQUEADA | https://github.com/voicute/onnx-wakeword | `0.1.0` (PyPI) / `main@45eb4f64d90d` | 2026-12-14 |
+| `orthography2ipa` (without `lexicons` extra) | Front B (pt-BR G2P) | Apache-2.0 (`LICENSE`); `silabificador` and `langcodes` MIT, `linguatag` Apache-2.0 | APTA (reference only; no number expansion, alpha dependency) | https://github.com/TigreGotico/orthography2ipa | `7.123.9` (PyPI) / `dev@22d7f35afc39` | 2026-12-14 |
+| `tugaphone` | Front B (pt-BR G2P) | Apache-2.0 code; mandatory `o2i-lexicons` `0.7.16` ships CC BY-SA 4.0 datasets | BLOQUEADA (CC BY-SA 4.0 lexicon) | https://github.com/TigreGotico/tugaphone | `1.7.1` (PyPI) / `dev@6d595d0f8bb9` | 2026-12-14 |
+| `gruut` and `gruut-lang-pt` | Front B (pt-BR G2P) | MIT code; mandatory `num2words` `0.5.14` is LGPL; lexicon from `pron_dictionaries` | BLOQUEADA (LGPL transitive dependency) | https://github.com/rhasspy/gruut | `2.4.0` (PyPI) / `master@a2187f9dfe47` | 2026-12-14 |
+| `epitran` | Front B (pt-BR G2P) | MIT-Modern-Variant (`LICENSE`); `marisa-trie` `MIT AND (BSD-2-Clause OR LGPL-2.1-or-later)`; `panphon` MIT pulls `pandas` | APTA (licence only; `por-Latn` lacks stress and pt-BR rules) | https://github.com/dmort27/epitran | `1.36.0` (PyPI) / `master@d917be7eebbc` | 2026-12-14 |
+| `Supertonic 2` and `3` | Front B (TTS) | MIT code (repo archived); weights BigScience Open RAIL-M (non-OSI use restrictions) | APTA (discarded 2026-12-14: Open RAIL-M restrictions and archived repo) | https://huggingface.co/Supertone/supertonic-2 | `75e6727618a0` (v2), `3cadd1ee6394` (v3), `supertonic` `1.3.1` | 2026-12-14 |
+| `Pocket-TTS` | Front B (TTS) | MIT code; CC BY 4.0 gated weights | APTA (licence only; 641 MiB PyTorch safetensors, no ONNX) | https://huggingface.co/kyutai/pocket-tts | `64d365c78d35` / `pocket-tts` `4.0.1` | 2026-12-14 |
+| `Chatterbox` | Front B (TTS) | MIT | APTA (licence only; ~3 GiB PyTorch, no ONNX) | https://huggingface.co/ResembleAI/chatterbox | `5bb1f6ee58e5` | 2026-12-14 |
+| `MMS-TTS Portuguese` | Front B (TTS) | CC BY-NC 4.0 | BLOQUEADA (non-commercial) | https://huggingface.co/facebook/mms-tts-por | `7908d3953d28` | 2026-12-14 |
+| `XTTS-v2` | Front B (TTS) | Coqui Public Model License (non-commercial) | BLOQUEADA (non-commercial) | https://huggingface.co/coqui/XTTS-v2 | `6c2b0d75eae4` | 2026-12-14 |
+
 ## Notes
 
 - **Phone shipping and copyleft.** `piper-tts`, `phonemizer` and `espeak-ng` are
@@ -302,3 +325,12 @@ dependencies of the package and are not shipped in this repository.
 - **Not used.** The Piper `pt_BR-edresson-low` voice is an available alternate
   (dataset CC BY 4.0) but is not in the registry: the four voices above already
   cover two engines.
+- **Round 2 commercial direction (2026-12-14).** Front A selects `microWakeWord`
+  (Apache-2.0; `kissfft` BSD-3-Clause) over `pymicro-wakeword` and LiteRT on
+  device, replacing the CC BY-NC-SA 4.0 openWakeWord feature models for shipping.
+  Front B replaces `kokoro-onnx`, `piper-tts`, `phonemizer`, and
+  `espeakng-loader` in the commercial phone path with direct ONNX Runtime (MIT)
+  inference of Kokoro v1.0 (Apache-2.0) and Piper `pt_BR-cadu-medium` (CC0/MIT)
+  driven by an own rule-based Apache-2.0 pt-BR G2P (`hybrid_voice_kit.tts`).
+  `Supertonic 2` and `3` were discarded (Open RAIL-M restrictions and archived
+  upstream repository).
