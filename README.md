@@ -10,6 +10,13 @@ Try it: `bash scripts/demo.sh` (about 1 s, no model; two turns, one local and on
 - **A decision model that keeps turns off the server.** A linear head on a frozen 0.5B backbone picks one option from a closed list. On 179 test rows it is 0.8101 accurate and routes 102 (57.0%) locally, with 0.9216 precision on those turns. The other 77 (43.0%) go to the server by the decision rule: a turn stays local only if its top intent is not `other` and its top probability is at least τ, and τ is the smallest threshold that met the 95.0% precision target on validation. On the test rows the kept turns are below that target ([DECISION_MODEL.md §5](docs/DECISION_MODEL.md#5-results)).
 - **pt-BR numbers with their run.** Three speech to text models and four voices measured on FLEURS `pt_br`, on a Colab T4. The speech to text WER goes from 0.049753 to 0.066695. Each number has its script, date and machine ([Measured so far](#measured-so-far)).
 
+| At a glance (committed runs) | Value | Evidence |
+|---|---|---|
+| On-device routing (`decision_v0`, 179 test rows) | **57.0% local** (102/179) · **92.2% precision** (0.9216) · 0.8101 acc | [decision_v0.json](benchmarks/results/decision_v0.json) |
+| Best pt-BR STT (`parakeet-v3-int8`, 200 FLEURS `pt_br`) | **0.049753 WER** · 485.7 ms p50 in M4 loop (`--threads 2` CPU) | [stt-parakeet-v3-int8.json](benchmarks/results/stt-parakeet-v3-int8.json) |
+| Best pt-BR TTS round-trip (`kokoro-pt-pf_dora`) / fastest TTFA (`piper-pt-cadu`) | **0.019658 WER** / **0.745 s TTFA** | [BENCHMARKS.md §3](docs/BENCHMARKS.md#3-text-to-speech) |
+| Automated test suite (CI) | **677 test functions (1,166 cases)** + `ruff` (phone runs still `not run`) | [tests.yml](.github/workflows/tests.yml) |
+
 No phone has run it yet. The phone rows, the real wake word stage and the mobile app are `not run` ([Not run](#not-run-in-round-1)).
 
 ## The problem
