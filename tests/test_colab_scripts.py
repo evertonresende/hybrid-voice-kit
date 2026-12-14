@@ -2021,8 +2021,15 @@ def test_m4_run_download_keeps_the_callers_signal_handlers(tmp_path):
     env = dict(os.environ)
     env["PATH"] = f"{bin_dir}{os.pathsep}{env.get('PATH', '')}"
     env["HOME"] = str(tmp_path / "home")
+    # Runners like nohup/ACP start with SIGHUP=SIG_IGN, which prevents
+    # non-interactive bash from installing a SIGHUP trap; reset in the child.
+    reset_and_exec = (
+        "import os, signal, sys; "
+        "signal.signal(signal.SIGHUP, signal.SIG_DFL); "
+        "os.execv(sys.argv[1], sys.argv[1:])"
+    )
     process = subprocess.Popen(
-        [BASH, str(driver), str(dest), str(report), str(gate)],
+        [sys.executable, "-c", reset_and_exec, BASH, str(driver), str(dest), str(report), str(gate)],
         cwd=str(tmp_path),
         env=env,
         stdin=subprocess.DEVNULL,
