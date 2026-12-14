@@ -209,12 +209,12 @@ stage is `not run`. The three fixed texts and their expected routes are in
 
 | Stage | p50 ms | p95 ms | Repetitions |
 |---|---|---|---|
-| `wake` | 0.002 | 0.003 | 15 |
-| `vad` | 34.56 | 49.33 | 15 |
-| `stt` | 485.678 | 961.707 | 15 |
-| `decide` | 745.452 | 1305.461 | 15 |
-| `server` | 33.293 | 37.302 | 10 |
-| `tts` | 1619.183 | 2409.827 | 15 |
+| `wake` | 235.247 | 448.461 | 15 |
+| `vad` | 69.139 | 124.775 | 15 |
+| `stt` | 592.875 | 918.398 | 15 |
+| `decide` | 802.042 | 2268.518 | 15 |
+| `server` | 35.693 | 66.347 | 10 |
+| `tts` | 1802.169 | 2927.722 | 15 |
 
 | Turn | Text | Expected route | Routes seen | Repetitions |
 |---|---|---|---|---|
@@ -222,7 +222,7 @@ stage is `not run`. The three fixed texts and their expected routes are in
 | 2 | qual é a previsão do tempo | `server` | `server`, `server`, `server`, `server`, `server` | 5 |
 | 3 | o timer de cinco minutos não funcionou | `server` | `server`, `server`, `server`, `server`, `server` | 5 |
 
-- The M4 numbers come from the run of `m4-run.json`, stamped `5df8b37b752fd1e15b5a9256b9e221edd2c88089` at `2026-11-29T19:44:20Z`, on `Intel(R) Xeon(R) CPU @ 2.00GHz` with `Tesla T4`. The wake word is the stub (`stub`, D2 option 2); the real wake word stage is `not run`. Each stage is the CLI's own `stage=<name> ms=<float>` line, pooled over every repetition of every turn; the route is the CLI's `route=` line, reported as it came out.
+- The M4 numbers come from the run of `m4-run.json`, stamped `e16c698038eb89b7d7820522e04d0a2ff1bb0c94` at `2026-12-14T14:41:58Z`, on `Intel(R) Xeon(R) CPU @ 2.00GHz` with `Tesla T4`. The wake word is real (`real`, D-W1): its head is `e8f861735369`, at threshold 0.99, patience 3 and warm-up 26 blocks. The run is latency and integration evidence, not accuracy. Each stage is the CLI's own `stage=<name> ms=<float>` line, pooled over every repetition of every turn; the route is the CLI's `route=` line, reported as it came out. For this run, the turn voice is a training voice of this head, so this run gives no recall.
 
 <!-- pipeline:end -->
 

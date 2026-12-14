@@ -68,7 +68,12 @@ WAKE_STUB = "stub"
 WAKE_REAL = "real"
 """The wake word of an M4 document: the stub of T20, or the real head of D-W1."""
 
-TRAINING_VOICE_PAIRS = ()
+TRAINING_VOICE_PAIRS = (
+    (
+        "e8f8617353694b9b00bcf00a04b4d44ba53c45e7d0e3013c033cc4a078e3809d",
+        "kokoro-pt-pf_dora",
+    ),
+)
 """Each ``(head_digest, voice_id)`` pair that a T32a Status confirmed.
 
 The wake manifest is generic and does not say which voices trained a head, so a

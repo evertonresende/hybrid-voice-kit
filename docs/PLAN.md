@@ -4872,7 +4872,11 @@ F-06 adds the Portuguese words of this quote to the `pt` list of R3-2, each with
 
 ### T32b. Real-wake M4 run on Colab
 
-- **Status:** open.
+- **Status:** done (2026-12-14). Ran in a fresh Colab Tesla T4 standard runtime (`Intel(R) Xeon(R) CPU @ 2.00GHz`, 2 cores, `12,975 MB` RAM, Python `3.13.18`, `Linux-6.6.159+-x86_64-with-glibc2.39`), detached checkout at `e16c698038eb89b7d7820522e04d0a2ff1bb0c94` (CI run `49309424662` `success` on 3.11 and 3.13).
+  - **Times & GPU spend:** started `2026-12-14T14:31:35Z`, smoke written `14:37:16Z`, full written `14:41:58Z`, finished `14:46:26Z` (`≈ 14.9 min ≈ 0.25 h` GPU time, under the `0.3 h` estimate); runtime deleted immediately after handover verification (`list_runtimes` empty).
+  - **Exit & clean tree:** `setup`, `smoke` and `full` each exited `0`; `git status --porcelain` was empty before and after; `git_dirty` is `false` in both JSONs.
+  - **Routes & zero wake stops:** smoke (`3` turns × `1` rep): turn 1 `local`, turns 2–3 `server`, `stages.wake.n - stages.vad.n = 3 - 3 = 0`. Full (`3` turns × `5` reps): turn 1 `local` (5/5), turn 2 `server` (5/5), turn 3 `server` (5/5), `stages.wake.n - stages.vad.n = 15 - 15 = 0`. Full stage latencies (`p50 / p95` ms): `wake 235.247 / 448.461`, `vad 69.139 / 124.775`, `stt 592.875 / 918.398`, `decide 802.042 / 2268.518`, `server 35.693 / 66.347`, `tts 1802.169 / 2927.722`.
+  - **Handover & leak checks:** cell log (`45,759 B`, sha256 `1deb53626a668e9fe78bec36cd6ba1d8e1b90502a27c6604ac3e2829f53395e8`), smoke JSON (`2,541 B`, sha256 `d2a2b87a0c058a462ed22ebd47fabf05ca823234cd8bbc67ffb7234031c87e4c`) and full JSON (`3,757 B`, sha256 `098d919726e7df5e207861b577f49ff10aa96d5aaa2a5cf23217f3856374c6cf`) stored in scratch outside the repo; `0` matches for `.wav`, `https?://`, `127.0.0.1`, `colab.dev`, or `eyJ`, and only benign package/warning hits for `token`/`secret` (`tokenizers`, `tiktoken`, `HF_TOKEN` unauthenticated warning, `SecretStorage`).
 - **Who:** a GPU executor, in a new runtime session. It edits nothing in the repo (principle 1).
 - **Before:** CI is `success` on `<SHA>`, the pushed tip that holds T31 and T32a, and the owner approved this Colab time (D-W6).
 - **Colab, GPU runtime, from the root of a clone made as in T08b**, with the STT backend of T23b, so the stages compare:
@@ -4887,19 +4891,19 @@ F-06 adds the Portuguese words of this quote to the `pt` list of R3-2, each with
   ```
 
 - **Acceptance:**
-  - [ ] `setup`, `smoke` and `full` each exit 0, and `git status --porcelain` prints nothing before and after the run.
-  - [ ] The full run's `m4-run.json` holds `"wake": "real"` and `wake_model`, and its run record carries `<SHA>` with `git_dirty` false.
-  - [ ] Each repetition's route is recorded as it came out, in the smoke and the full JSON.
-  - [ ] No repetition stopped at the wake word. Such a repetition is a `stopped` route whose log has the `wake` stage alone, the first sequence of `ROUTE_STAGES` for that route (`src/hybrid_voice_kit/pipeline/measure.py:103-108`), so in each JSON their count is `stages.wake.n` minus `stages.vad.n` (`_stage_summary`, `:586-598`), with `stages.vad.n` read as 0 when `vad` is absent. If the count is above 0 in either JSON, or if `smoke` or `full` exits non-zero for any reason, the executor hands over the log, with only the JSONs that were written, for a fix task (principle 7) or returns a BLOQUEIO, and T32c does not start. A non-zero exit can leave no JSON to count: a child that exits non-zero, or a log that `check_measurement` refuses, stops `run` before it writes the document (`:451-460`), even after earlier turns reached the TTS stage, and so does a run in which no turn reached it (`:481-485`); `run_measure` returns that exit status (`colab/m4_run.sh:241-267`). Nobody changes the threshold in this repository.
-  - [ ] The log and the two JSONs have no match for `.wav`, `https?://`, `127.0.0.1`, `colab.dev` or `eyJ`, and no `token` or `secret` match beyond the kinds T23b lists.
-  - [ ] The hand-over holds the log, the smoke and full JSONs and the `pip list` lines, in the directory the orchestrator names.
+  - [x] `setup`, `smoke` and `full` each exit 0, and `git status --porcelain` prints nothing before and after the run.
+  - [x] The full run's `m4-run.json` holds `"wake": "real"` and `wake_model`, and its run record carries `<SHA>` with `git_dirty` false.
+  - [x] Each repetition's route is recorded as it came out, in the smoke and the full JSON.
+  - [x] No repetition stopped at the wake word. Such a repetition is a `stopped` route whose log has the `wake` stage alone, the first sequence of `ROUTE_STAGES` for that route (`src/hybrid_voice_kit/pipeline/measure.py:103-108`), so in each JSON their count is `stages.wake.n` minus `stages.vad.n` (`_stage_summary`, `:586-598`), with `stages.vad.n` read as 0 when `vad` is absent. If the count is above 0 in either JSON, or if `smoke` or `full` exits non-zero for any reason, the executor hands over the log, with only the JSONs that were written, for a fix task (principle 7) or returns a BLOQUEIO, and T32c does not start. A non-zero exit can leave no JSON to count: a child that exits non-zero, or a log that `check_measurement` refuses, stops `run` before it writes the document (`:451-460`), even after earlier turns reached the TTS stage, and so does a run in which no turn reached it (`:481-485`); `run_measure` returns that exit status (`colab/m4_run.sh:241-267`). Nobody changes the threshold in this repository.
+  - [x] The log and the two JSONs have no match for `.wav`, `https?://`, `127.0.0.1`, `colab.dev` or `eyJ`, and no `token` or `secret` match beyond the kinds T23b lists.
+  - [x] The hand-over holds the log, the smoke and full JSONs and the `pip list` lines, in the directory the orchestrator names.
 - **Estimate:** ≈ 0.3 h, not measured: T23b used ≈ 0.17 h of GPU time (T23b Status), plus the install of `openwakeword` and two small downloads.
 - **Gate:** GPU; the Colab time is DONO (D-W6)
 - **Depends on:** T32a, D-W6
 
 ### T32c. Real-wake M4 results into the repo
 
-- **Status:** open.
+- **Status:** done (2026-12-14). Replaced `benchmarks/results/m4-run.json` (`sha256 098d9197...4c6cf`), populated `TRAINING_VOICE_PAIRS` in `src/hybrid_voice_kit/bench/report.py` with `("e8f8617353694b9b00bcf00a04b4d44ba53c45e7d0e3013c033cc4a078e3809d", "kokoro-pt-pf_dora")`, re-rendered `docs/BENCHMARKS.md` §6, added the `t32b` manifest record (`83` distributions from T32b log lines `7–250` and freeze lines `306–1039`, `163` total entries in `benchmarks/results/installed.json`, verified against the T24 snippet), updated `THIRD_PARTY.md` and `tests/test_third_party.py` (`UNRECORDED_EXTRAS = ()`, `RECORDS = ("local-dev", "t23b", "t32b")`).
 - **Files:**
   - `benchmarks/results/m4-run.json`: the full run's file of T32b, unchanged, in place of the stub run's;
   - `src/hybrid_voice_kit/bench/report.py`: `TRAINING_VOICE_PAIRS` (T30) gains the pair of the T32a Status, the head's 64-hex digest with `kokoro-pt-pf_dora`, only when that Status says the voice is a training voice of the head; otherwise it stays empty;
@@ -4920,12 +4924,12 @@ F-06 adds the Portuguese words of this quote to the `pt` list of R3-2, each with
     - the docstring of `_states` (`:277-278`), which names `t23b`, names any record other than `local-dev`;
   - the T32b Status: machine, times, routes, GPU time and the leak checks.
 - **Acceptance:**
-  - [ ] `sha256sum benchmarks/results/m4-run.json` equals the hand-over's full JSON.
-  - [ ] `tests/test_third_party.py:541` (`test_the_manifest_is_well_formed`), `:571` (`test_the_manifest_holds_every_recorded_requirement`), `:587` (`test_every_installed_distribution_has_its_row_version_and_licence`) and `:602` (`test_every_run_record_package_is_in_the_manifest`) are green with the new files, `openwakeword` 0.6.0 included.
-  - [ ] The snippet of "The manifest" of T24, with the line ranges of the T32b log, prints the `t32b` entries without `pip`, in their order and with their versions.
-  - [ ] `tests/test_bench_report.py` is green with §6 rendered again, and its note says the run is latency and integration evidence, not accuracy.
-  - [ ] The note of §6 says `the turn voice is a training voice of this head` if and only if the T32a Status confirmed the pair. Then `TRAINING_VOICE_PAIRS` holds that one pair, with the 64 hex digits of `sha256sum artifacts/wake_v2/head.onnx`, and the `turn_voice` of the new `m4-run.json` is `kokoro-pt-pf_dora`; otherwise the constant is empty.
-  - [ ] `.venv/bin/python -m pytest -q` is green and `.venv/bin/ruff check .` is clean.
+  - [x] `sha256sum benchmarks/results/m4-run.json` equals the hand-over's full JSON.
+  - [x] `tests/test_third_party.py:541` (`test_the_manifest_is_well_formed`), `:571` (`test_the_manifest_holds_every_recorded_requirement`), `:587` (`test_every_installed_distribution_has_its_row_version_and_licence`) and `:602` (`test_every_run_record_package_is_in_the_manifest`) are green with the new files, `openwakeword` 0.6.0 included.
+  - [x] The snippet of "The manifest" of T24, with the line ranges of the T32b log, prints the `t32b` entries without `pip`, in their order and with their versions.
+  - [x] `tests/test_bench_report.py` is green with §6 rendered again, and its note says the run is latency and integration evidence, not accuracy.
+  - [x] The note of §6 says `the turn voice is a training voice of this head` if and only if the T32a Status confirmed the pair. Then `TRAINING_VOICE_PAIRS` holds that one pair, with the 64 hex digits of `sha256sum artifacts/wake_v2/head.onnx`, and the `turn_voice` of the new `m4-run.json` is `kokoro-pt-pf_dora`; otherwise the constant is empty.
+  - [x] `.venv/bin/python -m pytest -q` is green and `.venv/bin/ruff check .` is clean.
 - **Not in scope:** the README and the "Wake word head" subsection (T33); any accuracy claim.
 - **Test command:** `.venv/bin/python -m pytest -q tests/test_third_party.py tests/test_bench_report.py`
 - **Gate:** none

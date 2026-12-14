@@ -1,36 +1,36 @@
 {
-  "wake": "stub",
+  "wake": "real",
   "reps": 5,
   "stages": {
     "wake": {
       "n": 15,
-      "p50_ms": 0.002,
-      "p95_ms": 0.003
+      "p50_ms": 235.247,
+      "p95_ms": 448.461
     },
     "vad": {
       "n": 15,
-      "p50_ms": 34.56,
-      "p95_ms": 49.33
+      "p50_ms": 69.139,
+      "p95_ms": 124.775
     },
     "stt": {
       "n": 15,
-      "p50_ms": 485.678,
-      "p95_ms": 961.707
+      "p50_ms": 592.875,
+      "p95_ms": 918.398
     },
     "decide": {
       "n": 15,
-      "p50_ms": 745.452,
-      "p95_ms": 1305.461
+      "p50_ms": 802.042,
+      "p95_ms": 2268.518
     },
     "server": {
       "n": 10,
-      "p50_ms": 33.293,
-      "p95_ms": 37.302
+      "p50_ms": 35.693,
+      "p95_ms": 66.347
     },
     "tts": {
       "n": 15,
-      "p50_ms": 1619.183,
-      "p95_ms": 2409.827
+      "p50_ms": 1802.169,
+      "p95_ms": 2927.722
     }
   },
   "turns": [
@@ -42,27 +42,27 @@
         {
           "rep": 1,
           "route": "local",
-          "total_ms": 3468.803
+          "total_ms": 3567.668
         },
         {
           "rep": 2,
           "route": "local",
-          "total_ms": 2651.811
+          "total_ms": 3289.906
         },
         {
           "rep": 3,
           "route": "local",
-          "total_ms": 2644.506
+          "total_ms": 5323.567
         },
         {
           "rep": 4,
           "route": "local",
-          "total_ms": 2747.811
+          "total_ms": 3205.478
         },
         {
           "rep": 5,
           "route": "local",
-          "total_ms": 4382.735
+          "total_ms": 4439.1
         }
       ]
     },
@@ -74,27 +74,27 @@
         {
           "rep": 1,
           "route": "server",
-          "total_ms": 2818.686
+          "total_ms": 3573.322
         },
         {
           "rep": 2,
           "route": "server",
-          "total_ms": 2816.184
+          "total_ms": 3534.574
         },
         {
           "rep": 3,
           "route": "server",
-          "total_ms": 3652.121
+          "total_ms": 3984.649
         },
         {
           "rep": 4,
           "route": "server",
-          "total_ms": 3695.08
+          "total_ms": 3371.199
         },
         {
           "rep": 5,
           "route": "server",
-          "total_ms": 2812.597
+          "total_ms": 5513.567
         }
       ]
     },
@@ -106,37 +106,37 @@
         {
           "rep": 1,
           "route": "server",
-          "total_ms": 2888.54
+          "total_ms": 3554.876
         },
         {
           "rep": 2,
           "route": "server",
-          "total_ms": 3786.287
+          "total_ms": 5278.977
         },
         {
           "rep": 3,
           "route": "server",
-          "total_ms": 3570.277
+          "total_ms": 3618.582
         },
         {
           "rep": 4,
           "route": "server",
-          "total_ms": 2948.209
+          "total_ms": 3726.998
         },
         {
           "rep": 5,
           "route": "server",
-          "total_ms": 2910.765
+          "total_ms": 3829.614
         }
       ]
     }
   ],
   "run": {
-    "utc": "2026-11-29T19:44:20Z",
-    "command": "-m hybrid_voice_kit.pipeline.measure run --turns out/turns/turns.json --reps 5 --result out/results/m4-run.json --stt parakeet-v3-int8 --tts kokoro-pt-pf_dora --server-url '<redacted>' --server-model modelo-de-teste --threads 2",
-    "git_sha": "5df8b37b752fd1e15b5a9256b9e221edd2c88089",
+    "utc": "2026-12-14T14:41:58Z",
+    "command": "-m hybrid_voice_kit.pipeline.measure run --turns out/turns/turns.json --reps 5 --result out/results/m4-run.json --stt parakeet-v3-int8 --tts kokoro-pt-pf_dora --server-url '<redacted>' --server-model modelo-de-teste --threads 2 --wake real --wake-dir models/wake_v2",
+    "git_sha": "e16c698038eb89b7d7820522e04d0a2ff1bb0c94",
     "git_dirty": false,
-    "python": "3.13.16",
+    "python": "3.13.18",
     "platform": "Linux-6.6.159+-x86_64-with-glibc2.39",
     "cpu": "Intel(R) Xeon(R) CPU @ 2.00GHz",
     "cores": 2,
@@ -148,7 +148,19 @@
       "kokoro-onnx": "0.6.1",
       "torch": "2.15.0",
       "transformers": "5.24.1",
-      "silero-vad": "6.3"
+      "silero-vad": "6.3",
+      "openwakeword": "0.6.0"
     }
-  }
+  },
+  "wake_model": {
+    "sha256": {
+      "head": "e8f8617353694b9b00bcf00a04b4d44ba53c45e7d0e3013c033cc4a078e3809d",
+      "melspec": "ba2b0e0f8b7b875369a2c89cb13360ff53bac436f2895cced9f479fa65eb176f",
+      "embedding": "70d164290c1d095d1d4ee149bc5e00543250a7316b59f31d056cff7bd3075c1f"
+    },
+    "threshold": 0.99,
+    "patience": 3,
+    "warmup_blocks": 26
+  },
+  "turn_voice": "kokoro-pt-pf_dora"
 }

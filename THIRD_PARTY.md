@@ -84,12 +84,12 @@ Training data, where the source states it:
 |---|---|---|---|---|---|---|
 | sherpa-onnx | STT `parakeet-v3-int8`, STT `whisper-small-int8`; on-device runtime | Apache-2.0 (`Apache licensed, as found in the LICENSE file` in the wheel metadata) | ✅ | https://github.com/k2-fsa/sherpa-onnx | 2.0.3 (PyPI) | 2026-11-28 |
 | ONNX Runtime | sherpa-onnx (`parakeet-v3-int8`, `whisper-small-int8`), kokoro-onnx, Piper, Silero VAD, and the openWakeWord ONNX path of the `wake` extra | MIT (`MIT License` in the wheel metadata) | ✅ | https://pypi.org/project/onnxruntime/1.32.0/ and https://pypi.org/project/sherpa-onnx-core/2.0.3/ | 1.32.0 (PyPI `onnxruntime`); 1.28.2 in `sherpa_onnx/lib/libonnxruntime.so` of the Linux x86_64 `sherpa-onnx-core` 2.0.3 wheel (`sherpa_onnx_core-2.0.3-py3-none-manylinux2014_x86_64.whl`), which the CPython 3.13 extension of the Linux x86_64 `sherpa-onnx` 2.0.3 wheel (`sherpa_onnx-2.0.3-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.whl`) requires as `VERS_1.28.2`; 1.28.2 for `onnxruntime-android`, which `build-android-arm64-v8a.sh` downloads for an own phone build | 2026-11-28 |
-| openWakeWord | Wake word runtime of T21 (`pipeline/wake_vad.py`) and of the wake word v2 (D-W1); its ONNX path runs through ONNX Runtime, with `scipy` and `scikit-learn` installed for it | Apache-2.0 | ✅ for the code; its six pre-trained heads are ❌; the two shared feature models are ⚠️ measuring only, not shipped (owner, 2026-12-01, D-W1) | https://github.com/dscripka/openWakeWord | 0.6.0 (PyPI) | 2026-11-28 |
+| openWakeWord | Wake word runtime of T21 (`pipeline/wake_vad.py`) and of the wake word v2 (D-W1); its ONNX path runs through ONNX Runtime, with `scipy` and `scikit-learn` installed for it | Apache-2.0 (`Apache Software License` in the wheel metadata) | ✅ for the code; its six pre-trained heads are ❌; the two shared feature models are ⚠️ measuring only, not shipped (owner, 2026-12-01, D-W1) | https://github.com/dscripka/openWakeWord | 0.6.0 (PyPI); 0.6.0 (T32b) | 2026-12-14 |
 | TFLite Runtime | Not used: openWakeWord's default runtime | Apache-2.0 | ✅ (not used: no wheel past CPython 3.11 while Colab is 3.13, so T21 feeds the ONNX build through ONNX Runtime) | https://pypi.org/project/tflite-runtime/ | 2.14.0 (PyPI; the newest wheel is `cp311`) | 2026-11-28 |
 | huggingface_hub | Decision backbone download (`snapshot_download`) in `colab/m4_run.sh`; installed with `transformers` and the benchmark extras | Apache-2.0 | ✅ | https://pypi.org/project/huggingface-hub/1.33.0/ | 1.33.0 (PyPI; the version the T23b run recorded) | 2026-11-29 |
 | CTranslate2 | STT `whisper-small-ct2` | MIT | ✅ | https://github.com/OpenNMT/CTranslate2 | 4.9.1 (PyPI) | 2026-11-28 |
 | faster-whisper | STT `whisper-small-ct2` | MIT | ✅ | https://github.com/SYSTRAN/faster-whisper | 1.2.1 (PyPI) | 2026-11-28 |
-| PyAV | Audio decoding inside faster-whisper; installed and imported by STT `whisper-small-ct2`, not called after F-04 (Colab only) | BSD-3-Clause wrapper (`BSD-3-Clause` in the wheel metadata), bundling FFmpeg (LGPL-3.0-or-later build) and x264 and x265 (GPL-2.0-or-later upstream; the wheel states none) | ⚠️ copyleft via the bundled x264 and x265 | https://github.com/PyAV-Org/PyAV | 19.0.2 (PyPI) | 2026-11-29 |
+| PyAV | Audio decoding inside faster-whisper; installed and imported by STT `whisper-small-ct2`, not called after F-04 (Colab only) | BSD-3-Clause wrapper (`BSD-3-Clause` in the wheel metadata), bundling FFmpeg (LGPL-3.0-or-later build) and x264 and x265 (GPL-2.0-or-later upstream; the wheel states none) | ⚠️ copyleft via the bundled x264 and x265 | https://github.com/PyAV-Org/PyAV | 19.0.2 (PyPI); 19.1.0 (T32b) | 2026-12-14 |
 | transformers | Decision backbone, reference ASR | Apache-2.0 (`Apache 2.0 License` in the wheel metadata) | ✅ | https://github.com/huggingface/transformers | 5.24.1 (PyPI) | 2026-11-28 |
 | tokenizers | Tokenization inside `transformers`, for the decision backbone and the reference ASR | Apache-2.0 (`Apache Software License` in the wheel metadata) | ✅ | https://github.com/huggingface/tokenizers | 0.23.3 (observed in the first T08b attempt, 2026-11-28; not pinned by `pyproject.toml`) | 2026-11-29 |
 | safetensors | Weight loading inside `transformers` | Apache-2.0 (`Apache Software License` in the wheel metadata) | ✅ | https://github.com/huggingface/safetensors | 0.8.0 (observed in the first T08b attempt, 2026-11-28; not pinned by `pyproject.toml`) | 2026-11-29 |
@@ -114,34 +114,37 @@ Training data, where the source states it:
 
 Every distribution of `benchmarks/results/installed.json` that has no row above:
 the rest of what `pip install -e '.[bench,train,pipeline]'` installed on Colab in
-T23b, and of what `pip install -e '.[dev]'` installed in the local `.venv`. The
-Licence cell quotes, in backticks, what the wheel metadata declares; when that
-is a proprietary reference or nothing, it also names the licence file the wheel
+T23b, what `colab/m4_run.sh setup --wake real` installed on Colab in T32b, and
+what `pip install -e '.[dev]'` installed in the local `.venv`. The Licence cell
+quotes, in backticks, what the wheel metadata declares; when that is a
+proprietary reference or nothing, it also names the licence file the wheel
 carries.
 
 | What | Used for | Licence | Commercial use | Source link | Exact version or revision | Date checked |
 |---|---|---|---|---|---|---|
-| `annotated-doc` | Required by `typer` (Colab only) | `MIT` | ✅ | https://pypi.org/project/annotated-doc/ | 0.0.5 (T23b) | 2026-11-29 |
+| `annotated-doc` | Required by `typer` (Colab only) | `MIT` | ✅ | https://pypi.org/project/annotated-doc/ | 0.0.5 (T23b); 0.0.7 (T32b) | 2026-12-14 |
+| `annotated-types` | Required by `pydantic` (Colab only) | `MIT` | ✅ | https://pypi.org/project/annotated-types/ | 0.8.0 (T32b) | 2026-12-14 |
 | `anyio` | Required by `httpx` (Colab only) | `MIT` | ✅ | https://pypi.org/project/anyio/ | 4.16.0 (T23b) | 2026-11-29 |
 | `attrs` | Required by `phonemizer` (Colab only) | `MIT` | ✅ | https://pypi.org/project/attrs/ | 26.1.0 (T23b) | 2026-11-29 |
-| `certifi` | Required by `httpx` (Colab only) | `MPL-2.0` | ⚠️ weak copyleft (MPL-2.0, file by file); used unmodified on Colab only, never shipped | https://pypi.org/project/certifi/ | 2026.10.23 (T23b) | 2026-11-29 |
-| `click` | Required by `huggingface-hub` (Colab only) | `BSD-3-Clause` | ✅ | https://pypi.org/project/click/ | 8.5.0 (T23b) | 2026-11-29 |
-| `cloudpickle` | Required by `joblib` (Colab only) | `BSD-3-Clause` | ✅ | https://pypi.org/project/cloudpickle/ | 3.1.2 (T23b) | 2026-11-29 |
+| `certifi` | Required by `httpx` and `requests` (Colab only) | `MPL-2.0` | ⚠️ weak copyleft (MPL-2.0, file by file); used unmodified on Colab only, never shipped | https://pypi.org/project/certifi/ | 2026.10.23 (T23b); 2026.11.20 (T32b) | 2026-12-14 |
+| `charset-normalizer` | Required by `requests` (Colab only) | `MIT` | ✅ | https://pypi.org/project/charset-normalizer/ | 3.4.9 (T32b) | 2026-12-14 |
+| `click` | Required by `huggingface-hub` (Colab only) | `BSD-3-Clause` | ✅ | https://pypi.org/project/click/ | 8.5.0 (T23b); 8.5.1 (T32b) | 2026-12-14 |
+| `cloudpickle` | Required by `joblib` (Colab only) | `BSD-3-Clause` | ✅ | https://pypi.org/project/cloudpickle/ | 3.1.2 (T23b); 3.1.3 (T32b) | 2026-12-14 |
 | `cuda-bindings` | Required by `torch` (Colab only) | `LicenseRef-NVIDIA-SOFTWARE-LICENSE`; the wheel's `LICENSE` is the NVIDIA Software License of CUDA Python | ✅ the wheel's licence file grants install and use; Colab GPU runtime only, never redistributed or shipped | https://pypi.org/project/cuda-bindings/ | 13.0.3 (T23b) | 2026-11-29 |
-| `cuda-pathfinder` | Required by `cuda-bindings` (Colab only) | `Apache-2.0` | ✅ | https://pypi.org/project/cuda-pathfinder/ | 1.8.5 (T23b) | 2026-11-29 |
+| `cuda-pathfinder` | Required by `cuda-bindings` (Colab only) | `Apache-2.0` | ✅ | https://pypi.org/project/cuda-pathfinder/ | 1.8.5 (T23b); 1.9.1 (T32b) | 2026-12-14 |
 | `cuda-toolkit` | Required by `torch` (Colab only) | none declared; the wheel holds only `METADATA`, `WHEEL` and `RECORD` | ✅ no code of its own: it only requires the NVIDIA libraries of the rows below | https://pypi.org/project/cuda-toolkit/ | 13.2.2 (T23b) | 2026-11-29 |
-| `filelock` | Required by `torch` (Colab only) | `MIT` | ✅ | https://pypi.org/project/filelock/ | 4.2.7 (T23b) | 2026-11-29 |
+| `filelock` | Required by `torch` (Colab only) | `MIT` | ✅ | https://pypi.org/project/filelock/ | 4.2.7 (T23b); 4.3.2 (T32b) | 2026-12-14 |
 | `flatbuffers` | Required by `onnxruntime` (Colab only) | `Apache 2.0` | ✅ | https://pypi.org/project/flatbuffers/ | 25.12.19 (T23b) | 2026-11-29 |
-| `fsspec` | Required by `torch` (Colab only) | `BSD-3-Clause` | ✅ | https://pypi.org/project/fsspec/ | 2025.12.0 (T23b) | 2026-11-29 |
+| `fsspec` | Required by `torch` (Colab only) | `BSD-3-Clause` | ✅ | https://pypi.org/project/fsspec/ | 2025.12.0 (T23b); 2026.6.0 (T32b) | 2026-12-14 |
 | `h11` | Required by `httpcore` (Colab only) | `MIT` | ✅ | https://pypi.org/project/h11/ | 0.16.0 (T23b) | 2026-11-29 |
 | `hf-xet` | Required by `huggingface-hub` (Colab only) | `Apache-2.0` | ✅ | https://pypi.org/project/hf-xet/ | 1.8.0 (T23b) | 2026-11-29 |
 | `httpcore` | Required by `httpx` (Colab only) | `BSD-3-Clause` | ✅ | https://pypi.org/project/httpcore/ | 1.0.9 (T23b) | 2026-11-29 |
-| `httpx` | Required by `huggingface-hub` (Colab only) | `BSD-3-Clause` | ✅ | https://pypi.org/project/httpx/ | 0.28.1 (T23b) | 2026-11-29 |
-| `idna` | Required by `httpx` (Colab only) | `BSD-3-Clause` | ✅ | https://pypi.org/project/idna/ | 3.20 (T23b) | 2026-11-29 |
+| `httpx` | Required by `huggingface-hub` (Colab only) | `BSD-3-Clause` | ✅ | https://pypi.org/project/httpx/ | 0.28.1 (T23b); 0.29.0 (T32b) | 2026-12-14 |
+| `idna` | Required by `httpx` and `requests` (Colab only) | `BSD-3-Clause` | ✅ | https://pypi.org/project/idna/ | 3.20 (T23b) | 2026-11-29 |
 | `iniconfig` | Required by `pytest` (tests) | `MIT` | ✅ | https://pypi.org/project/iniconfig/ | 2.3.1 (local `.venv`) | 2026-11-29 |
 | `jinja2` | Required by `torch` (Colab only) | `BSD License` | ✅ | https://pypi.org/project/jinja2/ | 3.1.6 (T23b) | 2026-11-29 |
-| `joblib` | Required by `phonemizer` (Colab only) | `BSD-3-Clause` | ✅ | https://pypi.org/project/joblib/ | 1.6.0 (T23b) | 2026-11-29 |
-| `markdown-it-py` | Required by `rich` (Colab only) | `MIT License` | ✅ | https://pypi.org/project/markdown-it-py/ | 4.2.0 (T23b) | 2026-11-29 |
+| `joblib` | Required by `phonemizer` and `scikit-learn` (Colab only) | `BSD-3-Clause` | ✅ | https://pypi.org/project/joblib/ | 1.6.0 (T23b) | 2026-11-29 |
+| `markdown-it-py` | Required by `rich` (Colab only) | `MIT License` | ✅ | https://pypi.org/project/markdown-it-py/ | 4.2.0 (T23b); 4.3.0 (T32b) | 2026-12-14 |
 | `markupsafe` | Required by `jinja2` (Colab only) | `BSD-3-Clause` | ✅ | https://pypi.org/project/markupsafe/ | 3.0.4 (T23b) | 2026-11-29 |
 | `mdurl` | Required by `markdown-it-py` (Colab only) | `MIT License` | ✅ | https://pypi.org/project/mdurl/ | 0.1.2 (T23b) | 2026-11-29 |
 | `mpmath` | Required by `sympy` (Colab only) | `BSD` | ✅ | https://pypi.org/project/mpmath/ | 1.3.0 (T23b) | 2026-11-29 |
@@ -158,23 +161,31 @@ carries.
 | `nvidia-cusparse` | Required by `cuda-toolkit` (Colab only) | `LicenseRef-NVIDIA-Proprietary`; the wheel's `License.txt` is NVIDIA's End User License Agreement, with the CUDA Toolkit supplement | ✅ the wheel's licence file grants install and use; Colab GPU runtime only, never redistributed or shipped | https://pypi.org/project/nvidia-cusparse/ | 12.7.10.12 (T23b) | 2026-11-29 |
 | `nvidia-cusparselt-cu13` | Required by `torch` (Colab only) | `NVIDIA Proprietary Software`; the wheel's `nvidia/cusparselt/LICENSE.txt` is the License Agreement for NVIDIA Software Development Kits | ✅ the wheel's licence file grants install and use; Colab GPU runtime only, never redistributed or shipped | https://pypi.org/project/nvidia-cusparselt-cu13/ | 0.8.1 (T23b) | 2026-11-29 |
 | `nvidia-nccl-cu13` | Required by `torch` (Colab only) | `LicenseRef-NVIDIA-Proprietary`; the wheel's `License.txt` is the BSD-3-Clause text | ✅ the wheel's licence file grants install and use; Colab GPU runtime only, never redistributed or shipped | https://pypi.org/project/nvidia-nccl-cu13/ | 2.30.7 (T23b) | 2026-11-29 |
-| `nvidia-nvjitlink` | Required by `cuda-toolkit` (Colab only) | `LicenseRef-NVIDIA-Proprietary`; the wheel's `License.txt` is NVIDIA's End User License Agreement, with the CUDA Toolkit supplement | ✅ the wheel's licence file grants install and use; Colab GPU runtime only, never redistributed or shipped | https://pypi.org/project/nvidia-nvjitlink/ | 13.4.92 (T23b) | 2026-11-29 |
+| `nvidia-nvjitlink` | Required by `cuda-toolkit` (Colab only) | `LicenseRef-NVIDIA-Proprietary`; the wheel's `License.txt` is NVIDIA's End User License Agreement, with the CUDA Toolkit supplement | ✅ the wheel's licence file grants install and use; Colab GPU runtime only, never redistributed or shipped | https://pypi.org/project/nvidia-nvjitlink/ | 13.4.92 (T23b); 13.5.37 (T32b) | 2026-12-14 |
 | `nvidia-nvshmem-cu13` | Required by `torch` (Colab only) | `LicenseRef-NVIDIA-Proprietary`; the wheel's `License.txt` is NVIDIA's End User License Agreement, with the CUDA Toolkit supplement | ✅ the wheel's licence file grants install and use; Colab GPU runtime only, never redistributed or shipped | https://pypi.org/project/nvidia-nvshmem-cu13/ | 3.7.2 (T23b) | 2026-11-29 |
 | `nvidia-nvtx` | Required by `cuda-toolkit` (Colab only) | `LicenseRef-NVIDIA-Proprietary`; the wheel's `License.txt` is the Apache-2.0 text | ✅ the wheel's licence file grants install and use; Colab GPU runtime only, never redistributed or shipped | https://pypi.org/project/nvidia-nvtx/ | 13.2.86 (T23b) | 2026-11-29 |
-| `packaging` | Required by `onnxruntime` (Colab) and by `pytest` (tests) | `Apache-2.0 OR BSD-2-Clause` | ✅ | https://pypi.org/project/packaging/ | 26.3 (T23b); 26.4 (local `.venv`) | 2026-11-29 |
+| `packaging` | Required by `onnxruntime` (Colab) and by `pytest` (tests) | `Apache-2.0 OR BSD-2-Clause` | ✅ | https://pypi.org/project/packaging/ | 26.3 (T23b); 26.4 (T32b); 26.4 (local `.venv`) | 2026-12-14 |
 | `pip` | Installer that the Quick start, CI and the Colab scripts call | `MIT` | ✅ | https://pypi.org/project/pip/ | 26.2.2 (T23b); 24.0 (local `.venv`) | 2026-11-29 |
 | `pluggy` | Required by `pytest` (tests) | `MIT` | ✅ | https://pypi.org/project/pluggy/ | 1.7.0 (local `.venv`) | 2026-11-29 |
+| `pydantic` | Required by `typer` (Colab only) | `MIT` | ✅ | https://pypi.org/project/pydantic/ | 2.14.4 (T32b) | 2026-12-14 |
+| `pydantic-core` | Required by `pydantic` (Colab only) | `MIT` | ✅ | https://pypi.org/project/pydantic-core/ | 2.50.5 (T32b) | 2026-12-14 |
 | `pygments` | Required by `rich` (Colab) and by `pytest` (tests) | `BSD-2-Clause` | ✅ | https://pypi.org/project/pygments/ | 2.21.0 (T23b); 2.21.0 (local `.venv`) | 2026-11-29 |
-| `pyyaml` | Required by `ctranslate2` (Colab only) | `MIT` | ✅ | https://pypi.org/project/pyyaml/ | 6.0.3 (T23b) | 2026-11-29 |
+| `pyyaml` | Required by `ctranslate2` (Colab only) | `MIT` | ✅ | https://pypi.org/project/pyyaml/ | 6.0.3 (T23b); 6.0.4 (T32b) | 2026-12-14 |
 | `regex` | Required by `transformers` (Colab only) | `Apache-2.0 AND CNRI-Python` | ✅ | https://pypi.org/project/regex/ | 2025.11.3 (T23b) | 2026-11-29 |
+| `requests` | Required by the `openwakeword` ONNX path (Colab only) | `Apache-2.0` | ✅ | https://pypi.org/project/requests/ | 2.34.2 (T32b) | 2026-12-14 |
 | `rich` | Required by `typer` (Colab only) | `MIT` | ✅ | https://pypi.org/project/rich/ | 13.9.4 (T23b) | 2026-11-29 |
+| `scikit-learn` | Required by the `openwakeword` ONNX path (Colab only) | `BSD License` | ✅ | https://pypi.org/project/scikit-learn/ | 1.6.1 (T32b) | 2026-12-14 |
+| `scipy` | Required by the `openwakeword` ONNX path (Colab only) | `BSD License` | ✅ | https://pypi.org/project/scipy/ | 1.16.3 (T32b) | 2026-12-14 |
 | `shellingham` | Required by `typer` (Colab only) | `ISC License` | ✅ | https://pypi.org/project/shellingham/ | 1.5.4 (T23b) | 2026-11-29 |
 | `sherpa-onnx-core` | Required by `sherpa-onnx` (Colab only) | `Apache-2.0` | ✅ | https://pypi.org/project/sherpa-onnx-core/ | 2.0.3 (T23b) | 2026-11-29 |
 | `sympy` | Required by `torch` (Colab only) | `BSD` | ✅ | https://pypi.org/project/sympy/ | 1.14.0 (T23b) | 2026-11-29 |
-| `tqdm` | Required by `faster-whisper` (Colab only) | `MPL-2.0 AND MIT` | ⚠️ weak copyleft (MPL-2.0, file by file); used unmodified on Colab only, never shipped | https://pypi.org/project/tqdm/ | 4.67.3 (T23b) | 2026-11-29 |
+| `threadpoolctl` | Required by `scikit-learn` (Colab only) | `BSD-3-Clause` | ✅ | https://pypi.org/project/threadpoolctl/ | 3.8.0 (T32b) | 2026-12-14 |
+| `tqdm` | Required by `faster-whisper` and the `openwakeword` ONNX path (Colab only) | `MPL-2.0 AND MIT` | ⚠️ weak copyleft (MPL-2.0, file by file); used unmodified on Colab only, never shipped | https://pypi.org/project/tqdm/ | 4.67.3 (T23b) | 2026-11-29 |
 | `triton` | Required by `torch` (Colab only) | `MIT` | ✅ | https://pypi.org/project/triton/ | 3.9.0 (T23b) | 2026-11-29 |
-| `typer` | Required by `transformers` (Colab only) | `MIT` | ✅ | https://pypi.org/project/typer/ | 0.27.3 (T23b) | 2026-11-29 |
+| `typer` | Required by `transformers` (Colab only) | `MIT` | ✅ | https://pypi.org/project/typer/ | 0.27.3 (T23b); 0.29.3 (T32b) | 2026-12-14 |
 | `typing-extensions` | Required by `torch` (Colab only) | `PSF-2.0` | ✅ | https://pypi.org/project/typing-extensions/ | 4.16.0 (T23b) | 2026-11-29 |
+| `typing-inspection` | Required by `pydantic` (Colab only) | `MIT` | ✅ | https://pypi.org/project/typing-inspection/ | 0.4.5 (T32b) | 2026-12-14 |
+| `urllib3` | Required by `requests` (Colab only) | `MIT` | ✅ | https://pypi.org/project/urllib3/ | 2.8.0 (T32b) | 2026-12-14 |
 
 ## Packages the code and the setup must name
 

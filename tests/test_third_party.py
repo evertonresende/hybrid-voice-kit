@@ -57,14 +57,14 @@ ALIASES = {
 }
 """Distributions whose row is named after the project, not the distribution."""
 
-UNRECORDED_EXTRAS = ("wake",)
-"""Extras that no recorded run installed (D2); only their direct requirements count.
+UNRECORDED_EXTRAS = ()
+"""Extras that no recorded run installed; empty after T32b installed ``wake``.
 
-No manifest entry holds their version, so each of them must be ``name==version``,
-and that version must be stated in its row.
+Every optional extra in ``pyproject.toml`` now has its installed distributions
+recorded in ``benchmarks/results/installed.json``.
 """
 
-RECORDS = ("local-dev", "t23b")
+RECORDS = ("local-dev", "t23b", "t32b")
 LOCAL_DEV_LABEL = "(local `.venv`)"
 """The label that follows a version the ``local-dev`` record observed."""
 
@@ -274,8 +274,8 @@ def _states(cell, version, record):
 
     The cell is split at ``"; "`` into statements. A statement states a version
     when its first token, up to the first space, equals it. The rest of a
-    ``local-dev`` statement is exactly ``LOCAL_DEV_LABEL``; a ``t23b`` statement
-    has any other rest.
+    ``local-dev`` statement is exactly ``LOCAL_DEV_LABEL``; any other record's
+    statement has any other rest.
     """
     for statement in cell.split("; "):
         token, _, label = statement.partition(" ")

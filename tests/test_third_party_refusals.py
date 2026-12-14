@@ -50,7 +50,7 @@ TREE = {
         '[project.optional-dependencies]\ndev = ["a"]\nwake = ["torch==2.0"]\n'
     ),
     "results/installed.json": (
-        '{"records": {"local-dev": "l", "t23b": "t"}, "rule": "r", "distributions": [\n'
+        '{"records": {"local-dev": "l", "t23b": "t", "t32b": "t"}, "rule": "r", "distributions": [\n'
         f"{LOCAL},\n{T23B}\n]}}\n"
     ),
     "results/run.json": '{"run": {"packages": {"a": "1.0"}}, "score_run": null}\n',
@@ -148,7 +148,7 @@ CASES = {
     # the manifest
     "repeated key": (MANIFEST, '"rule": "r"', '"rule": "r", "rule": "s"', "_manifest", "a repeated key"),
     "top keys": (MANIFEST, '"rule": "r"', '"rule": "r", "x": 1', "test_the_manifest_is_well_formed", "^top keys"),
-    "records list": (MANIFEST, '{"local-dev": "l", "t23b": "t"}', '["local-dev", "t23b"]', "test_the_manifest_is_well_formed", "^records"),
+    "records list": (MANIFEST, '{"local-dev": "l", "t23b": "t", "t32b": "t"}', '["local-dev", "t23b", "t32b"]', "test_the_manifest_is_well_formed", "^records"),
     "records names": (MANIFEST, '"t23b": "t"', '"other": "t"', "test_the_manifest_is_well_formed", "^records"),
     "texts": (MANIFEST, '"rule": "r"', '"rule": 1', "test_the_manifest_is_well_formed", "^texts"),
     "distributions": (MANIFEST, f"[\n{LOCAL},\n{T23B}\n]", "{}", "test_the_manifest_is_well_formed", "^distributions"),
@@ -321,6 +321,7 @@ def tree(tmp_path, monkeypatch):
         "COLAB": tmp_path / "colab",
         "WORKFLOWS": tmp_path / "workflows",
         "ENVIRONMENT": [str(tmp_path / "site")],
+        "UNRECORDED_EXTRAS": ("wake",),
     }.items():
         monkeypatch.setattr(reader, name, value)
     return tmp_path
