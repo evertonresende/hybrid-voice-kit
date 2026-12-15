@@ -34,6 +34,7 @@ pipeline = [
 ]
 tts-commercial = ["onnxruntime==1.32.0"]
 wake = ["openwakeword==0.6.0"]
+wake-commercial = ["pymicro-wakeword==2.5.0"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

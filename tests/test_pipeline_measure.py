@@ -29,6 +29,8 @@ HEAVY_MODULES = (
     "onnxruntime",
     "openwakeword",
     "piper",
+    "pymicro_features",
+    "pymicro_wakeword",
     "sherpa_onnx",
     "silero_vad",
     "torch",
@@ -1507,3 +1509,111 @@ def test_importing_measure_loads_no_heavy_library():
     )
 
     assert result.stdout.strip() == ""
+
+
+def _microwakeword_folder(
+    folder,
+    *,
+    phrase=WAKE_PHRASE,
+    threshold=0.85,
+    sliding_window_size=5,
+    patience=2,
+    warmup_blocks=3,
+):
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    model_path = folder / "wake.tflite"
+    model_path.write_bytes(b"tflite-model")
+    digest = hashlib.sha256(model_path.read_bytes()).hexdigest()
+    document = {
+        "format": "microwakeword-tflite/1",
+        "sample_rate": 16_000,
+        "block_samples": 1280,
+        "model": "wake.tflite",
+        "threshold": threshold,
+        "sliding_window_size": sliding_window_size,
+        "patience": patience,
+        "warmup_blocks": warmup_blocks,
+        "phrase": phrase,
+        "sha256": {"wake.tflite": digest},
+    }
+    (folder / "wake.json").write_text(json.dumps(document), encoding="utf-8")
+    return folder, {"model": digest}
+
+
+def test_make_turns_with_a_microwakeword_manifest_writes_lead_in_and_phrase(tmp_path):
+    folder, _digests = _microwakeword_folder(tmp_path / "wake", warmup_blocks=3)
+    out_dir = tmp_path / "turns"
+    voice = StubVoice()
+
+    turns = measure.make_turns(
+        "kokoro-pt-pf_dora-direct",
+        out_dir,
+        load=lambda *a, **k: voice,
+        wake="real",
+        wake_dir=folder,
+    )
+
+    assert len(turns) == 3
+    assert all(turn["wake"] == "real" and turn["phrase"] == WAKE_PHRASE for turn in turns)
+    assert all(turn["voice"] == "kokoro-pt-pf_dora-direct" for turn in turns)
+
+
+def test_a_microwakeword_run_writes_format_sliding_window_and_commercial_packages(tmp_path):
+    folder, digests = _microwakeword_folder(tmp_path / "wake")
+    result = tmp_path / "m4-run.json"
+
+    document = measure.run(
+        [_real_turn(voice="kokoro-pt-pf_dora-direct")],
+        1,
+        ["--stt", "parakeet-v3-int8", "--tts", "kokoro-pt-pf_dora-direct"],
+        result,
+        wake="real",
+        wake_dir=folder,
+        runner=_logs([(0, _local_log())]),
+    )
+
+    assert document["wake_model"] == {
+        "format": "microwakeword-tflite/1",
+        "sha256": digests,
+        "threshold": 0.85,
+        "sliding_window_size": 5,
+        "patience": 2,
+        "warmup_blocks": 3,
+    }
+    packages = document["run"]["packages"]
+    assert "pymicro-wakeword" in packages
+    assert "pymicro-features" in packages
+    assert "openwakeword" not in packages
+    assert "kokoro-onnx" not in packages
+    assert "onnxruntime" in packages
+
+
+def test_run_packages_adds_pymicro_packages_for_microwakeword_and_rejects_unknown_format():
+    commercial = measure.run_packages(
+        "parakeet-v3-int8",
+        "kokoro-pt-pf_dora-direct",
+        wake="real",
+        wake_format="microwakeword-tflite/1",
+    )
+
+    assert "pymicro-wakeword" in commercial
+    assert "pymicro-features" in commercial
+    assert "openwakeword" not in commercial
+    assert len(commercial) == len(set(commercial))
+
+    with pytest.raises(ValueError, match="unknown wake manifest format"):
+        measure.run_packages(
+            "parakeet-v3-int8",
+            "kokoro-pt-pf_dora-direct",
+            wake="real",
+            wake_format="unknown/1",
+        )
+
+
+def test_the_wake_commercial_extra_holds_pymicro_wakeword_without_openwakeword():
+    with open(ROOT / "pyproject.toml", "rb") as handle:
+        extras = tomllib.load(handle)["project"]["optional-dependencies"]
+
+    assert extras["wake-commercial"] == ["pymicro-wakeword==2.5.0"]
+    assert not any(dep.startswith("pymicro") for dep in extras["pipeline"])

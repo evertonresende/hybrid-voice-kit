@@ -18,24 +18,28 @@ The pieces that hold the rules are pure Python and tested locally with stubs:
 * :func:`vad_stage` slices from that offset and asks a segmenter for the first
   speech segment.
 
-Only the two loaders touch a model, and every heavy import sits inside them:
+Only the loaders touch a model, and every heavy import sits inside them:
 :func:`silero_segmenter` loads Silero VAD at the version pinned in
-``THIRD_PARTY.md``, and :func:`openwakeword_scorer` loads an openWakeWord-format
-head plus its two shared feature models. No model is downloaded here: the three
-files come from one folder whose ``wake.json`` :func:`read_wake_manifest`
-validates. The model files themselves are the owner decision D-W1; this module
-makes no choice about them.
+``THIRD_PARTY.md``, :func:`openwakeword_scorer` loads an openWakeWord-format
+head plus its two shared feature models, and :func:`microwakeword_scorer` loads
+one INT8 microWakeWord ``.tflite`` model through ``pymicro-wakeword``. No model
+is downloaded here: the files come from one folder whose ``wake.json``
+:func:`read_wake_manifest` validates. The model files themselves are the owner
+decisions D-W1 and D-R2-1; this module makes no choice about them.
 
-The wake word is fed through ONNX Runtime rather than TFLite. openWakeWord asks
-for TFLite by default, but ``tflite-runtime`` has no wheel past CPython 3.11
-while the Colab runtime is 3.13. ONNX Runtime is already a pinned dependency, so
-:func:`openwakeword_scorer` loads the ONNX build of the three files, and the
-paths it is given must point at those.
+openWakeWord asks for TFLite by default, but ``tflite-runtime`` has no wheel
+past CPython 3.11 while the Colab runtime is 3.13. ONNX Runtime is already a
+pinned dependency, so :func:`openwakeword_scorer` loads the ONNX build of those
+three files. Commercial Round 2 wake models use ``pymicro-wakeword``, whose
+wheel bundles ``libtensorflowlite_c`` and ``pymicro-features`` for Python
+3.9–3.13 without depending on ``tflite-runtime``.
 """
 
 import hashlib
 import json
+import math
 import re
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -53,7 +57,16 @@ WAKE_MANIFEST_FILE = "wake.json"
 """The document that names the rest of a wake folder (T29)."""
 
 WAKE_FORMAT = "openwakeword-onnx/1"
-"""The only ``format`` a wake folder may declare (T29)."""
+"""The round-1 ``format`` a wake folder may declare (T29)."""
+
+MICROWAKEWORD_FORMAT = "microwakeword-tflite/1"
+"""The Round 2 commercial ``format`` for a microWakeWord TFLite folder (R2-A1)."""
+
+WAKE_FORMATS = (WAKE_FORMAT, MICROWAKEWORD_FORMAT)
+"""Every ``format`` value accepted in ``wake.json``."""
+
+DEFAULT_SLIDING_WINDOW_SIZE = 5
+"""Default microWakeWord probability smoothing window (R2-A1)."""
 
 _MANIFEST_KEYS = frozenset(
     {
@@ -70,7 +83,23 @@ _MANIFEST_KEYS = frozenset(
         "sha256",
     }
 )
-"""Every key a ``wake.json`` must have, and no other key is accepted."""
+"""Every key an ``openwakeword-onnx/1`` ``wake.json`` must have."""
+
+_MICROWAKEWORD_MANIFEST_KEYS = frozenset(
+    {
+        "format",
+        "sample_rate",
+        "block_samples",
+        "model",
+        "threshold",
+        "sliding_window_size",
+        "patience",
+        "warmup_blocks",
+        "phrase",
+        "sha256",
+    }
+)
+"""Every key a ``microwakeword-tflite/1`` ``wake.json`` must have."""
 
 _SHA256_HEX = re.compile(r"[0-9a-fA-F]{64}\Z")
 """One 64-digit hex digest of a file, in either case (T29)."""
@@ -89,22 +118,27 @@ class WakeSignal:
 
 @dataclass(frozen=True)
 class WakeManifest:
-    """The validated contents of one wake folder (T29).
+    """The validated contents of one wake folder (T29, R2-A1).
 
-    ``sha256`` holds one digest per key, ``head``, ``melspec`` and ``embedding``,
-    the same keys that name the three paths. The format is frozen so a stage
-    that reads a manifest cannot drift from the operating point the producer
-    chose for it.
+    For ``openwakeword-onnx/1``, ``sha256`` holds digests for ``head``,
+    ``melspec``, and ``embedding``, and ``model``/``sliding_window_size`` are
+    ``None``. For ``microwakeword-tflite/1``, ``model`` holds the ``.tflite``
+    path, ``sha256`` holds ``{"model": digest}``, and ``head``/``melspec``/
+    ``embedding`` are ``None``. The format is frozen so a stage that reads a
+    manifest cannot drift from the operating point the producer chose for it.
     """
 
-    head: Path
-    melspec: Path
-    embedding: Path
+    head: Path | None
+    melspec: Path | None
+    embedding: Path | None
     threshold: float
     patience: int
     warmup_blocks: int
     phrase: str
     sha256: dict[str, str]
+    format: str = WAKE_FORMAT
+    model: Path | None = None
+    sliding_window_size: int | None = None
 
 
 def _positive_int(value, *, name):
@@ -245,19 +279,84 @@ def _require_inside(path, *, folder, key):
     return path
 
 
+def _check_threshold(value, *, context):
+    """Return ``value`` as a float in ``[0, 1]``, rejecting bools and huge ints first."""
+    if (
+        isinstance(value, bool)
+        or not isinstance(value, (int, float))
+        or not 0.0 <= value <= 1.0
+    ):
+        raise ValueError(f"{context}: threshold must be a number in [0, 1], got {value!r}")
+    return float(value)
+
+
+def _validate_operating_point(document, *, manifest_path):
+    """Validate threshold, patience, warmup_blocks, and phrase from ``document``."""
+    threshold = _check_threshold(document["threshold"], context=str(manifest_path))
+    patience = document["patience"]
+    if isinstance(patience, bool) or not isinstance(patience, int) or patience < 1:
+        raise ValueError(
+            f"{manifest_path}: patience must be an integer of one or more, got {patience!r}"
+        )
+    warmup_blocks = document["warmup_blocks"]
+    if (
+        isinstance(warmup_blocks, bool)
+        or not isinstance(warmup_blocks, int)
+        or warmup_blocks < 0
+    ):
+        raise ValueError(
+            f"{manifest_path}: warmup_blocks must be an integer of zero or more, "
+            f"got {warmup_blocks!r}"
+        )
+    phrase = document["phrase"]
+    if not isinstance(phrase, str) or not phrase:
+        raise ValueError(f"{manifest_path}: phrase must be a non-empty string, got {phrase!r}")
+    return threshold, patience, warmup_blocks, phrase
+
+
+def _validate_files_and_digests(folder, document, *, file_keys, manifest_path):
+    """Validate named model files inside ``folder`` and their SHA-256 digests."""
+    names = {
+        key: _manifest_name(document[key], key=key, manifest_path=manifest_path)
+        for key in file_keys
+    }
+    paths = {
+        key: _require_inside(_require_file(folder / name, key=key), folder=folder, key=key)
+        for key, name in names.items()
+    }
+    digests = document["sha256"]
+    if not isinstance(digests, dict):
+        raise ValueError(  # noqa: TRY004 - a bad file, not a bad call: main() maps it to exit 2
+            f"{manifest_path}: sha256 must be an object with one digest per file name"
+        )
+    expected = set(names.values())
+    for name in sorted(expected - digests.keys()):
+        raise ValueError(f"{manifest_path}: sha256 has no digest for {name!r}")
+    for name in sorted(digests.keys() - expected):
+        raise ValueError(f"{manifest_path}: sha256 has a digest for the unknown file {name!r}")
+    normalized = {}
+    for key in file_keys:
+        name = names[key]
+        digest = digests[name]
+        if not isinstance(digest, str) or not _SHA256_HEX.fullmatch(digest):
+            raise ValueError(
+                f"{manifest_path}: sha256 for {name!r} is not a 64-digit hex digest"
+            )
+        digest = digest.lower()
+        actual = hashlib.sha256(paths[key].read_bytes()).hexdigest()
+        if actual != digest:
+            raise ValueError(f"{manifest_path}: sha256 for {name!r} does not match the file")
+        normalized[key] = digest
+    return paths, normalized
+
+
 def read_wake_manifest(folder):
     """Read ``folder/wake.json`` and return the validated :class:`WakeManifest`.
 
-    The folder is generic: any producer may write one, and this module names none
-    of them. The document must be a JSON object with exactly the keys
-    :data:`_MANIFEST_KEYS`; a missing or unknown key is refused by name. The
-    three file names must point at files inside the folder, each with the digest
-    its ``sha256`` entry gives. The threshold is a number in ``[0, 1]``, the
-    patience and the warm-up are integers of one and zero or more, and the
-    phrase is a non-empty string. Every refusal names the key or the file.
-
-    This is standard library only, so importing this module still loads no
-    model and checks no digest outside the files the folder itself points at.
+    Accepts ``openwakeword-onnx/1`` (``head``, ``melspec``, ``embedding``) and
+    ``microwakeword-tflite/1`` (``model``, ``sliding_window_size``). Every
+    named file must stay inside ``folder`` and match its ``sha256`` digest,
+    and every missing, unknown, or invalid field is refused by name.
     """
     folder = Path(folder)
     manifest_path = folder / WAKE_MANIFEST_FILE
@@ -279,18 +378,21 @@ def read_wake_manifest(folder):
         raise ValueError(  # noqa: TRY004 - a bad file, not a bad call: main() maps it to exit 2
             f"{manifest_path}: expected a JSON object"
         )
-
-    missing = sorted(_MANIFEST_KEYS - document.keys())
+    if "format" not in document:
+        raise ValueError(f"{manifest_path}: missing key 'format'")
+    fmt = document["format"]
+    if not isinstance(fmt, str) or fmt not in WAKE_FORMATS:
+        raise ValueError(
+            f"{manifest_path}: format must be one of {', '.join(WAKE_FORMATS)}, got {fmt!r}"
+        )
+    expected_keys = _MANIFEST_KEYS if fmt == WAKE_FORMAT else _MICROWAKEWORD_MANIFEST_KEYS
+    missing = sorted(expected_keys - document.keys())
     if missing:
         raise ValueError(f"{manifest_path}: missing key {missing[0]!r}")
-    unknown = sorted(document.keys() - _MANIFEST_KEYS)
+    unknown = sorted(document.keys() - expected_keys)
     if unknown:
         raise ValueError(f"{manifest_path}: unknown key {unknown[0]!r}")
 
-    if document["format"] != WAKE_FORMAT:
-        raise ValueError(
-            f"{manifest_path}: format must be {WAKE_FORMAT!r}, got {document['format']!r}"
-        )
     if isinstance(document["sample_rate"], bool) or document["sample_rate"] != SAMPLE_RATE:
         raise ValueError(
             f"{manifest_path}: sample_rate must be {SAMPLE_RATE}, "
@@ -302,86 +404,60 @@ def read_wake_manifest(folder):
             f"got {document['block_samples']!r}"
         )
 
-    names = {
-        key: _manifest_name(document[key], key=key, manifest_path=manifest_path)
-        for key in ("head", "melspec", "embedding")
-    }
-    paths = {
-        key: _require_inside(
-            _require_file(folder / name, key=key), folder=folder, key=key
+    threshold, patience, warmup_blocks, phrase = _validate_operating_point(
+        document, manifest_path=manifest_path
+    )
+    if fmt == WAKE_FORMAT:
+        paths, normalized = _validate_files_and_digests(
+            folder, document, file_keys=("head", "melspec", "embedding"), manifest_path=manifest_path
         )
-        for key, name in names.items()
-    }
+        return WakeManifest(
+            head=paths["head"],
+            melspec=paths["melspec"],
+            embedding=paths["embedding"],
+            threshold=threshold,
+            patience=patience,
+            warmup_blocks=warmup_blocks,
+            phrase=phrase,
+            sha256=normalized,
+            format=WAKE_FORMAT,
+        )
 
-    threshold = document["threshold"]
+    sliding_window_size = document["sliding_window_size"]
     if (
-        isinstance(threshold, bool)
-        or not isinstance(threshold, (int, float))
-        or not 0.0 <= threshold <= 1.0
+        isinstance(sliding_window_size, bool)
+        or not isinstance(sliding_window_size, int)
+        or sliding_window_size < 1
     ):
         raise ValueError(
-            f"{manifest_path}: threshold must be a number in [0, 1], got {threshold!r}"
+            f"{manifest_path}: sliding_window_size must be an integer of one or more, "
+            f"got {sliding_window_size!r}"
         )
-    patience = document["patience"]
-    if isinstance(patience, bool) or not isinstance(patience, int) or patience < 1:
-        raise ValueError(
-            f"{manifest_path}: patience must be an integer of one or more, "
-            f"got {patience!r}"
-        )
-    warmup_blocks = document["warmup_blocks"]
-    if (
-        isinstance(warmup_blocks, bool)
-        or not isinstance(warmup_blocks, int)
-        or warmup_blocks < 0
-    ):
-        raise ValueError(
-            f"{manifest_path}: warmup_blocks must be an integer of zero or more, "
-            f"got {warmup_blocks!r}"
-        )
-    phrase = document["phrase"]
-    if not isinstance(phrase, str) or not phrase:
-        raise ValueError(
-            f"{manifest_path}: phrase must be a non-empty string, got {phrase!r}"
-        )
-
-    digests = document["sha256"]
-    if not isinstance(digests, dict):
-        raise ValueError(  # noqa: TRY004 - a bad file, not a bad call: main() maps it to exit 2
-            f"{manifest_path}: sha256 must be an object with one digest per file name"
-        )
-    expected = set(names.values())
-    for name in sorted(expected - digests.keys()):
-        raise ValueError(f"{manifest_path}: sha256 has no digest for {name!r}")
-    for name in sorted(digests.keys() - expected):
-        raise ValueError(
-            f"{manifest_path}: sha256 has a digest for the unknown file {name!r}"
-        )
-    normalized = {}
-    for key in ("head", "melspec", "embedding"):
-        name = names[key]
-        digest = digests[name]
-        if not isinstance(digest, str) or not _SHA256_HEX.fullmatch(digest):
-            raise ValueError(
-                f"{manifest_path}: sha256 for {name!r} is not a 64-digit hex digest"
-            )
-        digest = digest.lower()
-        actual = hashlib.sha256(paths[key].read_bytes()).hexdigest()
-        if actual != digest:
-            raise ValueError(
-                f"{manifest_path}: sha256 for {name!r} does not match the file"
-            )
-        normalized[key] = digest
-
+    paths, normalized = _validate_files_and_digests(
+        folder, document, file_keys=("model",), manifest_path=manifest_path
+    )
     return WakeManifest(
-        head=paths["head"],
-        melspec=paths["melspec"],
-        embedding=paths["embedding"],
-        threshold=float(threshold),
+        head=None,
+        melspec=None,
+        embedding=None,
+        threshold=threshold,
         patience=patience,
         warmup_blocks=warmup_blocks,
         phrase=phrase,
         sha256=normalized,
+        format=MICROWAKEWORD_FORMAT,
+        model=paths["model"],
+        sliding_window_size=sliding_window_size,
     )
+
+
+def _to_pcm_block(block):
+    """Convert ``float32`` samples in ``[-1, 1]`` to 16-bit PCM padded to ``BLOCK_SAMPLES``."""
+    samples = np.asarray(block, dtype=np.float32)
+    pcm = np.rint(np.clip(samples, -1.0, 1.0) * 32767.0).astype(np.int16)
+    if pcm.size < BLOCK_SAMPLES:
+        pcm = np.pad(pcm, (0, BLOCK_SAMPLES - pcm.size))
+    return pcm
 
 
 def openwakeword_scorer(head, melspec_model, embedding_model, *, threads=1):
@@ -425,16 +501,84 @@ def openwakeword_scorer(head, melspec_model, embedding_model, *, threads=1):
     def score(block):
         nonlocal dirty
         dirty = True
-        samples = np.asarray(block, dtype=np.float32)
-        pcm = np.rint(np.clip(samples, -1.0, 1.0) * 32767.0).astype(np.int16)
-        if pcm.size < BLOCK_SAMPLES:
-            pcm = np.pad(pcm, (0, BLOCK_SAMPLES - pcm.size))
-        return float(max(model.predict(pcm).values()))
+        return float(max(model.predict(_to_pcm_block(block)).values()))
 
     def reset():
         nonlocal dirty
         if dirty:
             model.reset()
+            dirty = False
+
+    score.reset = reset
+    return score
+
+
+def microwakeword_scorer(
+    model,
+    *,
+    sliding_window_size=DEFAULT_SLIDING_WINDOW_SIZE,
+    threshold=0.5,
+    phrase="",
+    threads=1,
+):
+    """Return ``score(block) -> float`` from a ``microWakeWord`` ``.tflite`` model.
+
+    Loads the INT8 ``.tflite`` model via ``pymicro_wakeword.MicroWakeWord.from_config``
+    (which picks up the wheel's bundled ``libtensorflowlite_c``) and extracts
+    10 ms spectral frames via ``pymicro_wakeword.MicroWakeWordFeatures``. Each
+    ``block`` is converted to little-endian 16-bit PCM padded to
+    :data:`BLOCK_SAMPLES` (eight 10 ms frames), and ``score(block)`` returns the
+    maximum finite probability reported across the frames yielded in that block.
+
+    ``threads`` is validated as a positive integer for parity with
+    :func:`openwakeword_scorer`; ``pymicro-wakeword`` 2.5.0 creates a
+    single-threaded ``TfLiteInterpreterCreate(model, None)`` and exposes no
+    thread-count argument.
+    """
+    model = _require_file(model, key="model")
+    sliding_window_size = _positive_int(sliding_window_size, name="sliding_window_size")
+    threshold = _check_threshold(threshold, context="microwakeword_scorer")
+    if not isinstance(phrase, str):
+        raise ValueError(  # noqa: TRY004 - keeps CLI scorer validation uniform on ValueError
+            f"phrase must be a string, got {phrase!r}"
+        )
+    _positive_int(threads, name="threads")
+
+    from pymicro_wakeword import MicroWakeWord, MicroWakeWordFeatures
+
+    config = {
+        "model": str(model.resolve()),
+        "wake_word": phrase,
+        "trained_languages": [],
+        "micro": {
+            "probability_cutoff": threshold,
+            "sliding_window_size": sliding_window_size,
+        },
+    }
+    with tempfile.TemporaryDirectory(prefix="hvk-mww-") as directory:
+        config_path = Path(directory) / "wake.json"
+        config_path.write_text(json.dumps(config), encoding="utf-8")
+        detector = MicroWakeWord.from_config(config_path)
+    features_extractor = MicroWakeWordFeatures()
+
+    dirty = False
+
+    def score(block):
+        nonlocal dirty
+        dirty = True
+        pcm_bytes = _to_pcm_block(block).astype("<i2", copy=False).tobytes()
+        best = 0.0
+        for features in features_extractor.process_streaming(pcm_bytes):
+            prob = detector.process_streaming_prob(features)
+            if prob is not None and math.isfinite(prob) and prob > best:
+                best = float(prob)
+        return best
+
+    def reset():
+        nonlocal dirty
+        if dirty:
+            features_extractor.reset()
+            detector.reset()
             dirty = False
 
     score.reset = reset

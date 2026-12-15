@@ -26,6 +26,8 @@ HEAVY_MODULES = (
     "pandas",
     "piper",
     "pyarrow",
+    "pymicro_features",
+    "pymicro_wakeword",
     "sherpa_onnx",
     "silero_vad",
     "soundfile",

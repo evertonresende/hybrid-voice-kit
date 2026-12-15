@@ -52,7 +52,7 @@ from hybrid_voice_kit.pipeline.llm import server_stage
 WAKE_REAL = "real"
 WAKE_STUB = "stub"
 WAKE_BACKENDS = (WAKE_REAL, WAKE_STUB)
-"""The wake word choice: the openWakeWord stage, or the stub of T20.
+"""The wake word choice: the real wake stage, or the stub of T20.
 
 The VAD is the real Silero segmenter either way: D-W1 and T23 leave only the
 wake word out of round 1, and the VAD stage already reads from sample zero
@@ -288,7 +288,8 @@ def wake_stages(
     """Return the ``(wake, vad)`` pair of the loop for the chosen wake backend.
 
     ``WAKE_REAL`` reads the manifest of ``wake_dir`` and builds the two stages
-    of :mod:`hybrid_voice_kit.pipeline.wake_vad` from the three files it names,
+    of :mod:`hybrid_voice_kit.pipeline.wake_vad` from the model file(s) it
+    names (either ``openwakeword-onnx/1`` or ``microwakeword-tflite/1``),
     handing the manifest's threshold, patience and warm-up to
     :func:`wake_vad.wake_stage` and sharing one :class:`wake_vad.WakeSignal`
     between the stages, so the VAD slices from the end of the block that fired.
@@ -311,9 +312,20 @@ def wake_stages(
 
     manifest = wake_vad.read_wake_manifest(wake_dir)
     signal = wake_vad.WakeSignal()
-    score = wake_vad.openwakeword_scorer(
-        manifest.head, manifest.melspec, manifest.embedding, threads=threads
-    )
+    if manifest.format == wake_vad.WAKE_FORMAT:
+        score = wake_vad.openwakeword_scorer(
+            manifest.head, manifest.melspec, manifest.embedding, threads=threads
+        )
+    elif manifest.format == wake_vad.MICROWAKEWORD_FORMAT:
+        score = wake_vad.microwakeword_scorer(
+            manifest.model,
+            sliding_window_size=manifest.sliding_window_size,
+            threshold=manifest.threshold,
+            phrase=manifest.phrase,
+            threads=threads,
+        )
+    else:
+        raise ValueError(f"unsupported wake manifest format {manifest.format!r}")
     return (
         wake_vad.wake_stage(
             score,

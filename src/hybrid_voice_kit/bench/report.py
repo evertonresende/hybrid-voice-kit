@@ -68,6 +68,9 @@ WAKE_STUB = "stub"
 WAKE_REAL = "real"
 """The wake word of an M4 document: the stub of T20, or the real head of D-W1."""
 
+MICROWAKEWORD_FORMAT = "microwakeword-tflite/1"
+"""The Round 2 commercial microWakeWord manifest format (R2-A1)."""
+
 TRAINING_VOICE_PAIRS = (
     (
         "e8f8617353694b9b00bcf00a04b4d44ba53c45e7d0e3013c033cc4a078e3809d",
@@ -260,6 +263,14 @@ def m4_turns_table(m4):
     return "\n".join(lines)
 
 
+def _wake_digest(model):
+    """Return the primary model SHA-256 hex digest from a ``wake_model`` record."""
+    digests = model["sha256"]
+    if "head" in digests:
+        return str(digests["head"])
+    return str(digests["model"])
+
+
 def m4_note(m4):
     """Return the bullet that names the wake word, its operating point and the machine.
 
@@ -291,7 +302,16 @@ def m4_note(m4):
             f"word stage is `not run`. {tail}"
         )
     model = m4["wake_model"]
-    head = str(model["sha256"]["head"])[:12]
+    if model.get("format") == MICROWAKEWORD_FORMAT:
+        model_digest = _wake_digest(model)[:12]
+        return stamp + (
+            f"The wake word is real (`{m4['wake']}`, microWakeWord, D-R2-1): its "
+            f"model is `{model_digest}`, at threshold {_exact_num(model['threshold'])}, "
+            f"sliding window {model['sliding_window_size']}, patience {model['patience']} "
+            f"and warm-up {model['warmup_blocks']} blocks. The run is latency and "
+            f"integration evidence, not accuracy. {tail}"
+        )
+    head = _wake_digest(model)[:12]
     note = stamp + (
         f"The wake word is real (`{m4['wake']}`, D-W1): its head is `{head}`, at "
         f"threshold {_exact_num(model['threshold'])}, patience {model['patience']} and "
@@ -311,7 +331,7 @@ def _is_training_voice(m4):
     voice = m4.get("turn_voice")
     if not isinstance(voice, str) or not voice:
         return False
-    digest = str(m4["wake_model"]["sha256"]["head"]).lower()
+    digest = _wake_digest(m4["wake_model"]).lower()
     return any(
         digest == head.lower() and voice == voice_id
         for head, voice_id in TRAINING_VOICE_PAIRS

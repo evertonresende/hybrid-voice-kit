@@ -137,7 +137,7 @@ def build_parser():
     parser.add_argument(
         "--wake-dir",
         default=None,
-        help="wake folder with wake.json and the three model files (real wake word)",
+        help="wake folder with wake.json and its model file(s) (real wake word)",
     )
     parser.add_argument(
         "--threads",

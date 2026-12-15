@@ -104,6 +104,12 @@ DEFAULT_REPS = 5
 PIPELINE_PACKAGES = ("torch", "transformers", "silero-vad")
 """The decision backbone and the VAD the loop loads on top of the STT and voice."""
 
+WAKE_FORMAT_PACKAGES = {
+    wake_vad.WAKE_FORMAT: ("openwakeword",),
+    wake_vad.MICROWAKEWORD_FORMAT: ("pymicro-wakeword", "pymicro-features"),
+}
+"""Runtime package names stamped for each real wake word manifest format."""
+
 STAGE_ORDER = ("wake", "vad", "stt", "decide", "server", "tts")
 """The stage names the CLI logs, in the order they run."""
 
@@ -393,13 +399,17 @@ def _check_turns(turns, wake):
 
 
 def _wake_model(manifest):
-    """Return the head's three digests and operating point, as the document holds them."""
-    return {
+    """Return the model digests and operating point, as the document holds them."""
+    record = {
         "sha256": dict(manifest.sha256),
         "threshold": manifest.threshold,
         "patience": manifest.patience,
         "warmup_blocks": manifest.warmup_blocks,
     }
+    if manifest.format != wake_vad.WAKE_FORMAT:
+        record["format"] = manifest.format
+        record["sliding_window_size"] = manifest.sliding_window_size
+    return record
 
 
 def make_turns(voice_id, out_dir, *, threads=1, load=None, wake=WAKE_STUB, wake_dir=None):
@@ -494,17 +504,22 @@ def read_turns(path):
     return json.loads(Path(path).read_text(encoding="utf-8"))
 
 
-def run_packages(stt_id, tts_id, *, wake=WAKE_STUB):
+def run_packages(stt_id, tts_id, *, wake=WAKE_STUB, wake_format=wake_vad.WAKE_FORMAT):
     """Return the package names the run's record stamps, in a stable order.
 
-    A real wake word (D-W1) adds ``openwakeword``, the runtime of the head;
-    the stub adds nothing.
+    A real wake word adds the runtime packages for ``wake_format``; the stub
+    adds nothing.
     """
     names = list(bench_stt.BACKEND_PACKAGES.get(stt_id, ()))
     names += list(bench_tts.BACKEND_PACKAGES.get(tts_id, ()))
     names += list(PIPELINE_PACKAGES)
     if wake == WAKE_REAL:
-        names.append("openwakeword")
+        if wake_format not in WAKE_FORMAT_PACKAGES:
+            raise ValueError(
+                f"unknown wake manifest format {wake_format!r}; "
+                f"known: {sorted(WAKE_FORMAT_PACKAGES)}"
+            )
+        names.extend(WAKE_FORMAT_PACKAGES[wake_format])
     return tuple(dict.fromkeys(names))
 
 
@@ -614,12 +629,13 @@ def run(turns, reps, cli_args, result_path, *, wake=WAKE_STUB, wake_dir=None, ru
             "the end of the loop, so the run measured no reply"
         )
 
+    wake_format = manifest.format if manifest is not None else wake_vad.WAKE_FORMAT
     document = {
         "wake": wake,
         "reps": reps,
         "stages": _stage_summary(collected),
         "turns": records,
-        "run": _run_record(run_packages(*_ids_from(cli_args), wake=wake)),
+        "run": _run_record(run_packages(*_ids_from(cli_args), wake=wake, wake_format=wake_format)),
     }
     if manifest is not None:
         document["wake_model"] = _wake_model(manifest)
@@ -709,7 +725,7 @@ def _add_wake_arguments(parser):
     parser.add_argument(
         "--wake-dir",
         default=None,
-        help=f"wake folder with {wake_vad.WAKE_MANIFEST_FILE} and the three model files (real wake)",
+        help=f"wake folder with {wake_vad.WAKE_MANIFEST_FILE} and its model file(s) (real wake)",
     )
 
 

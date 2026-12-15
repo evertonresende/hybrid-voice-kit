@@ -38,6 +38,8 @@ HEAVY_MODULES = (
     "pandas",
     "piper",
     "pyarrow",
+    "pymicro_features",
+    "pymicro_wakeword",
     "sherpa_onnx",
     "silero_vad",
     "soundfile",
@@ -218,8 +220,12 @@ def _no_heavy_loader(monkeypatch):
     def refuse_scorer(*_args, **_kwargs):
         raise AssertionError("the openWakeWord scorer was loaded; record it in the test")
 
+    def refuse_mww_scorer(*_args, **_kwargs):
+        raise AssertionError("the microWakeWord scorer was loaded; record it in the test")
+
     monkeypatch.setattr(wake_vad, "silero_segmenter", stubs.energy_vad)
     monkeypatch.setattr(wake_vad, "openwakeword_scorer", refuse_scorer)
+    monkeypatch.setattr(wake_vad, "microwakeword_scorer", refuse_mww_scorer)
 
 
 def test_build_stages_maps_each_flag_to_the_loader_it_names(tmp_path, monkeypatch):
@@ -984,3 +990,127 @@ def test_a_bad_out_is_refused_before_the_turn_runs(tmp_path, monkeypatch, out_ki
         )
 
     assert called == []
+
+
+def _microwakeword_folder(
+    tmp_path,
+    *,
+    threshold=0.85,
+    sliding_window_size=5,
+    patience=2,
+    warmup_blocks=3,
+    phrase="acorda",
+):
+    model_path = tmp_path / "wake.tflite"
+    model_path.write_bytes(b"tflite-bytes")
+    digest = hashlib.sha256(model_path.read_bytes()).hexdigest()
+    document = {
+        "format": wake_vad.MICROWAKEWORD_FORMAT,
+        "sample_rate": 16000,
+        "block_samples": 1280,
+        "model": "wake.tflite",
+        "threshold": threshold,
+        "sliding_window_size": sliding_window_size,
+        "patience": patience,
+        "warmup_blocks": warmup_blocks,
+        "phrase": phrase,
+        "sha256": {"wake.tflite": digest},
+    }
+    (tmp_path / "wake.json").write_text(json.dumps(document), encoding="utf-8")
+    return tmp_path
+
+
+def test_real_wake_stages_dispatches_microwakeword_manifest(tmp_path, monkeypatch):
+    folder = _microwakeword_folder(tmp_path, threshold=0.85, sliding_window_size=5)
+    scorer_calls = []
+    stage_calls = {}
+
+    def fake_mww_scorer(model, **kwargs):
+        scorer_calls.append((model, kwargs))
+
+        def score(_block):
+            return 0.0
+
+        return score
+
+    original_wake_stage = wake_vad.wake_stage
+
+    def recording_stage(score, **kwargs):
+        stage_calls.update(kwargs)
+        return original_wake_stage(score, **kwargs)
+
+    monkeypatch.setattr(wake_vad, "microwakeword_scorer", fake_mww_scorer)
+    monkeypatch.setattr(wake_vad, "wake_stage", recording_stage)
+
+    real.wake_stages(wake=real.WAKE_REAL, wake_dir=folder, threads=2)
+
+    assert scorer_calls == [
+        (
+            folder / "wake.tflite",
+            {
+                "sliding_window_size": 5,
+                "threshold": pytest.approx(0.85),
+                "phrase": "acorda",
+                "threads": 2,
+            },
+        )
+    ]
+    assert stage_calls["threshold"] == pytest.approx(0.85)
+    assert stage_calls["patience"] == 2
+    assert stage_calls["warmup_blocks"] == 3
+
+
+def test_real_wake_stages_pairs_microwakeword_and_vad_with_one_signal(tmp_path, monkeypatch):
+    block = wake_vad.BLOCK_SAMPLES
+    spoken = np.zeros(block * 4, dtype=np.float32)
+    spoken[block:] = 0.5
+    seen = {}
+
+    def fake_mww_scorer(*_args, **_kwargs):
+        def score(one_block):
+            return 1.0 if np.any(one_block) else 0.0
+
+        return score
+
+    def fake_segmenter():
+        def segment(samples):
+            seen["start"] = float(samples[0])
+            return samples[:10]
+
+        return segment
+
+    monkeypatch.setattr(wake_vad, "microwakeword_scorer", fake_mww_scorer)
+    monkeypatch.setattr(wake_vad, "silero_segmenter", fake_segmenter)
+    folder = _microwakeword_folder(
+        tmp_path, threshold=0.5, sliding_window_size=4, patience=1, warmup_blocks=0
+    )
+
+    wake, vad = real.wake_stages(wake=real.WAKE_REAL, wake_dir=folder)
+
+    assert wake(spoken) is True
+    speech = vad(spoken)
+    assert speech is not None and speech.size == 10
+    assert seen["start"] == pytest.approx(0.5)
+
+
+def test_real_wake_stages_rejects_unsupported_manifest_format(tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        wake_vad,
+        "read_wake_manifest",
+        lambda _dir: wake_vad.WakeManifest(
+            head=None,
+            melspec=None,
+            embedding=None,
+            threshold=0.5,
+            patience=1,
+            warmup_blocks=0,
+            phrase="acorda",
+            sha256={"model": "a" * 64},
+            format="other-format/1",
+            model=tmp_path / "wake.tflite",
+            sliding_window_size=5,
+        ),
+    )
+
+    with pytest.raises(ValueError, match="other-format/1"):
+        real.wake_stages(wake=real.WAKE_REAL, wake_dir=tmp_path)

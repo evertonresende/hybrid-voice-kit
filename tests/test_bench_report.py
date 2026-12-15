@@ -757,3 +757,40 @@ def test_a_real_m4_result_without_wake_model_is_rejected(tmp_path):
 
     with pytest.raises(ValueError, match="wake_model"):
         report.load_m4(tmp_path)
+
+
+def _m4_microwakeword_document(turn_voice="kokoro-pt-pf_dora-direct", model_digest=HEAD_DIGEST):
+    document = _m4_document()
+    document["wake"] = "real"
+    document["turn_voice"] = turn_voice
+    document["wake_model"] = {
+        "format": report.MICROWAKEWORD_FORMAT,
+        "sha256": {"model": model_digest},
+        "threshold": 0.85,
+        "sliding_window_size": 5,
+        "patience": 2,
+        "warmup_blocks": 3,
+    }
+    return document
+
+
+def test_the_m4_note_of_a_microwakeword_run_names_the_model_and_sliding_window():
+    note = report.m4_note(_m4_microwakeword_document())
+
+    assert "microWakeWord" in note
+    assert "D-R2-1" in note
+    assert f"`{HEAD_DIGEST[:12]}`" in note
+    assert "threshold 0.85" in note
+    assert "sliding window 5" in note
+    assert "patience 2" in note
+    assert "warm-up 3" in note
+    assert "latency and integration evidence, not accuracy" in note
+    assert VOICE_SENTENCE not in note
+
+
+def test_the_m4_pipeline_block_renders_a_microwakeword_run():
+    block = report.m4_block(_m4_microwakeword_document())
+
+    assert "microWakeWord" in block
+    assert f"`{HEAD_DIGEST[:12]}`" in block
+    assert "| `wake` |" in block

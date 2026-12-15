@@ -57,11 +57,12 @@ ALIASES = {
 }
 """Distributions whose row is named after the project, not the distribution."""
 
-UNRECORDED_EXTRAS = ()
-"""Extras that no recorded run installed; empty after T32b installed ``wake``.
+UNRECORDED_EXTRAS = ("wake-commercial",)
+"""Extras awaiting their first Colab run before entering ``installed.json``.
 
-Every optional extra in ``pyproject.toml`` now has its installed distributions
-recorded in ``benchmarks/results/installed.json``.
+``wake`` entered ``installed.json`` in T32b; ``wake-commercial`` (R2-A1) awaits
+its first Colab install in R2-A3b. Its pinned distribution must still have a
+row in ``THIRD_PARTY.md`` stating its ``==`` version.
 """
 
 RECORDS = ("local-dev", "t23b", "t32b")
